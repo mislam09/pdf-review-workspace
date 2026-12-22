@@ -4,13 +4,13 @@ This page is for people who can use Docker but do not know this project. The ser
 sharing and synchronization to the PDF reader. It consists of two containers: the application and
 a PostgreSQL database.
 
-You need Docker Engine 25 or later with Docker Compose 2.24 or later, and about 4 GB of free disk
-space for the first build. The two containers use about 150 MB of memory when idle. Checking an
+You need Docker with a current version of Docker Compose, and about 4 GB of free disk space for the
+first build. The two containers use about 150 MB of memory when idle. Checking an
 uploaded PDF can take up to 512 MB more, and two are checked at the same time.
 
 The commands on this page were run on macOS (Apple silicon) with Colima, Docker Engine 29.5 and
-Compose 5.8. The backup scripts were also run in Alpine and Ubuntu Linux. Windows was not tested;
-the scripts need a Linux shell there, such as WSL.
+Compose 5.8. Older versions were not tried. The backup scripts were also run in Alpine and Ubuntu
+Linux. Windows was not tested; the scripts need a Linux shell there, such as WSL.
 
 ## Start it on one computer
 
@@ -196,7 +196,7 @@ What to expect afterwards:
   that the server was restored and load its state. Edits they had not sent yet are kept and sent.
 - Use the version of the application that made the backup, or a newer one.
 
-This was tested with new volumes: sign-in, sessions from before the backup, identical SHA-256 of the
+This was tested with new volumes and with `--replace`: sign-in, sessions from before the backup, identical SHA-256 of the
 PDFs, marks, history and invitations, and also with damaged archives and interrupted runs.
 
 ## Put it on the internet with HTTPS
@@ -264,7 +264,10 @@ certificate as trusted inside its container. This has no effect. To check it wit
 ```bash
 docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
 curl --cacert caddy-root.crt https://review.localhost:8443/health/ready
+rm caddy-root.crt
 ```
+
+The redirect from HTTP leads to port 443 and therefore only works with the default ports.
 
 ### What was tested
 
@@ -275,7 +278,7 @@ With a `.localhost` name and Caddy's own certificate:
 - Live updates over a secure WebSocket, and refusal of connections from other origins
 - The limit on sign-ins counts two clients separately, and a client that sends a forged
   `X-Forwarded-For` header does not escape it
-- Backup while this setup is running
+- Backup and restore with this setup
 
 Not tested: a public certificate for a real domain, access over IPv6 and HTTP/3. Docker on macOS and
 Windows can hide the visitors' addresses behind its own, and then all of them share one limit on
