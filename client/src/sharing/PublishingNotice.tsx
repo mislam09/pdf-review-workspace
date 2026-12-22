@@ -1,0 +1,140 @@
+import { useState } from 'react';
+import { isAbortError } from '../api/errors';
+import { useAccountActions } from '../app/accountActions';
+import { useIsOnline, usePublishProgress, useSession } from '../app/hooks';
+import { ProgressBar } from '../app/ProgressBar';
+import { requestMessage } from '../app/requestMessage';
+import { useServices } from '../app/services';
+import type { SessionState } from '../auth/sessionState';
+import type { PublishRecord } from '../storage/records';
+import type { PublishOutcome, PublishProgress } from '../sync/publish';
+import { Button } from '../ui/Button';
+import { formatBytes } from '../ui/format';
+import { Notice } from '../ui/Notice';
+import styles from './PublishingNotice.module.css';
+
+interface PublishingNoticeProps {
+  readonly documentId: string;
+  /** The attempt as it is stored, which is what survives closing the browser. */
+  readonly publish: PublishRecord;
+}
+
+export function PublishingNotice({ documentId, publish }: PublishingNoticeProps) {
+  const publisher = useServices().online?.publisher;
+  const accountActions = useAccountActions();
+  const progress = usePublishProgress(documentId);
+  const session = useSession();
+  const isOnline = useIsOnline();
+  const [problem, setProblem] = useState<string | null>(null);
+  if (!publisher || !session) return null;
+
+  function follow(run: Promise<PublishOutcome>) {
+    setProblem(null);
+    // Being cancelled is not a failure; everything else has to stay visible.
+    run.catch((error: unknown) => {
+      if (!isAbortError(error)) setProblem(requestMessage(error));
+    });
+  }
+
+  const isCancelling = publish.cancelRequested || progress?.step === 'cancelling';
+  const cancel = (
+    <Button onClick={() => follow(publisher.cancel(documentId))} disabled={isCancelling}>
+      Cancel upload
+    </Button>
+  );
+  if (progress) {
+    return (
+      <Notice tone="info" actions={cancel}>
+        <Progress progress={progress} />
+      </Notice>
+    );
+  }
+
+  const pause = describePause(publish, session, isOnline);
+  return (
+    <Notice
+      tone="warning"
+      live
+      actions={
+        <>
+          {cancel}
+          {pause.needs === 'account' ? (
+            <Button variant="primary" onClick={() => accountActions?.signIn()}>
+              Sign in
+            </Button>
+          ) : (
+            <Button variant="primary" onClick={() => follow(publisher.publish(documentId))}>
+              Continue
+            </Button>
+          )}
+        </>
+      }
+    >
+      <strong>Upload paused.</strong> {problem ?? pause.reason} Editing continues after the upload or when you cancel it.
+    </Notice>
+  );
+}
+
+interface Pause {
+  readonly reason: string;
+  readonly needs: 'account' | 'decision';
+}
+
+function describePause(publish: PublishRecord, session: SessionState, isOnline: boolean): Pause {
+  if (!isOnline || session.status === 'offline') {
+    return { reason: 'There is no connection to the server.', needs: 'decision' };
+  }
+  if (session.status === 'anonymous' || session.status === 'expired') {
+    return { reason: 'You are not signed in.', needs: 'account' };
+  }
+  if (session.user && session.user.id !== publish.ownerUserId) {
+    return { reason: 'Another account started it. Sign in to that account to continue.', needs: 'account' };
+  }
+  return { reason: publish.error?.message ?? 'It was interrupted.', needs: 'decision' };
+}
+
+function Progress({ progress }: { readonly progress: PublishProgress }) {
+  const { step, sentBytes, totalBytes, acceptedOperations, totalOperations } = progress;
+  switch (step) {
+    case 'uploading':
+      return (
+        <ProgressLine
+          label="Uploading the PDF"
+          amount={sentBytes !== null && totalBytes !== null ? `${formatBytes(sentBytes)} of ${formatBytes(totalBytes)}` : null}
+          value={sentBytes}
+          max={totalBytes}
+        />
+      );
+    case 'ingesting':
+      return (
+        <ProgressLine
+          label="Sending marks and replies"
+          amount={`${acceptedOperations} of ${totalOperations}`}
+          value={acceptedOperations}
+          max={totalOperations}
+        />
+      );
+    case 'completing':
+      return <ProgressLine label="Finishing the upload" amount={null} value={null} max={null} />;
+    case 'cancelling':
+      return <ProgressLine label="Cancelling the upload" amount={null} value={null} max={null} />;
+  }
+}
+
+interface ProgressLineProps {
+  readonly label: string;
+  readonly amount: string | null;
+  readonly value: number | null;
+  readonly max: number | null;
+}
+
+function ProgressLine({ label, amount, value, max }: ProgressLineProps) {
+  return (
+    <div className={styles.progress}>
+      {/* Only the step is announced; reading out every number would never end. */}
+      <span role="status">{label}</span>
+      {amount && <span className={styles.amount}>{amount}</span>}
+      <ProgressBar label={label} value={value} max={max} />
+    </div>
+  );
+}

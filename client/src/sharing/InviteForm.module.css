@@ -1,0 +1,39 @@
+.form {
+  display: grid;
+  gap: var(--s2);
+}
+
+.form h3 {
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.controls label {
+  align-self: center;
+}
+
+.controls select {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.note {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+
+@media (pointer: coarse), (max-width: 899px) {
+  .controls select {
+    min-height: 40px;
+    font-size: 1rem;
+  }
+}

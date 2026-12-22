@@ -1,0 +1,56 @@
+.section {
+  display: grid;
+  gap: var(--s2);
+}
+
+.section h3 {
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 48px;
+  padding: 6px var(--s3);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+
+.role,
+.none {
+  color: var(--ink-2);
+}
+
+.question {
+  display: grid;
+  gap: var(--s3);
+  padding: 0 var(--s3) var(--s3);
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
