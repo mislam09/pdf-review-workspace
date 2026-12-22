@@ -55,7 +55,7 @@ describe('inspectPdf', () => {
 
   it('refuses a document PDF.js can repair but the exporter cannot read', async () => {
     const text = new TextDecoder('latin1').decode(fixture('active-content.pdf'));
-    // Without /Type the page is still displayed, but pdf-lib does not recognise it as a page.
+    // Without /Type the page is still displayed, but pdf-lib does not recognize it as a page.
     const broken = text.replace(/\/Type \/Page$/m, '');
     expect(broken).not.toBe(text);
     const bytes = Uint8Array.from(broken, (character) => character.charCodeAt(0));

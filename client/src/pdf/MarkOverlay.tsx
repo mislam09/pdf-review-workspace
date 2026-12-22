@@ -23,7 +23,7 @@ interface ViewportSize {
   readonly height: number;
 }
 
-/** The translucent colour of highlights and areas, below the text layer and blended with the page. */
+/** The translucent color of highlights and areas, below the text layer and blended with the page. */
 export function MarkTints({ placements, size }: { placements: readonly MarkPlacement[]; size: ViewportSize }) {
   return (
     <svg className={styles.tints} viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none" aria-hidden="true">

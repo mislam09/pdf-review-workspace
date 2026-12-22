@@ -312,7 +312,7 @@ describe('look of marks', () => {
     expect(darkest).toBeLessThan(50);
   });
 
-  it('uses outline colours that stand out from white paper', () => {
+  it('uses outline colors that stand out from white paper', () => {
     const luminance = (hex: string) => {
       const [red, green, blue] = rgb(hex).map((value) => {
         const share = value / 255;

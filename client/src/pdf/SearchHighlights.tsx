@@ -10,7 +10,7 @@ import { measureText } from './textSelection';
 import type { RenderedTextLayer } from './usePageRendering';
 
 /**
- * Marks search results on the page, in the interface's own colour so that they are not
+ * Marks search results on the page, in the interface's own color so that they are not
  * mistaken for review marks. Their position is measured on the text layer once and kept in
  * user space, which keeps it valid at every zoom.
  */

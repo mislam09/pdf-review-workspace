@@ -233,7 +233,7 @@ describe('buildReviewBundle', () => {
 });
 
 describe('declaresSignature', () => {
-  it('recognises the fixture with a signature field and no other', async () => {
+  it('recognizes the fixture with a signature field and no other', async () => {
     expect(await declaresSignature(fixture('signature-field.pdf'))).toBe(true);
     expect(await declaresSignature(fixture('text-mixed-sizes.pdf'))).toBe(false);
     expect(await declaresSignature(fixture('active-content.pdf'))).toBe(false);

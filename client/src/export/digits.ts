@@ -58,7 +58,7 @@ const DIGITS: readonly (readonly Segment[])[] = [
 /** Stroke width that suits these outlines, relative to the digits' height. */
 export const DIGIT_STROKE = 0.14;
 
-/** Path operators for a number centred on a point and upright along the given axes. */
+/** Path operators for a number centered on a point and upright along the given axes. */
 export function numberPath(
   number: number,
   center: PdfPoint,

@@ -38,7 +38,7 @@ export async function readWithPdfium(bytes: Uint8Array, scale = 2): Promise<Rend
   return pages;
 }
 
-/** Bounding box, in pixels, of everything that has (nearly) the given colour. */
+/** Bounding box, in pixels, of everything that has (nearly) the given color. */
 export function boundsOfColor(
   page: RenderedPage,
   [red, green, blue]: readonly [number, number, number],

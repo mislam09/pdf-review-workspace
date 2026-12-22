@@ -50,7 +50,7 @@ export interface PdfPageViewProps {
   /** Mark pointed at elsewhere, for example in the sidebar. */
   readonly hoveredMarkId?: string | null;
   readonly tool: ReviewTool;
-  /** Colour of new marks. */
+  /** Color of new marks. */
   readonly color: AnnotationColor;
   /** Turns the drawing tools off; marks and text can still be selected. */
   readonly readOnly?: boolean;

@@ -1,5 +1,5 @@
 /*
- * Layers of a page, from back to front: canvas, colour of marks, search results, text,
+ * Layers of a page, from back to front: canvas, color of marks, search results, text,
  * outlines and numbers of marks, drawing surface. They are stacked by their order in the
  * document. None of them may get a z-index, because that would stop the tints from
  * blending with the canvas.

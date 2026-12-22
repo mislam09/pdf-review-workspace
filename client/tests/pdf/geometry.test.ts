@@ -96,7 +96,7 @@ describe.each(FILES)('conversions on %s', (name) => {
 });
 
 describe('rectangles', () => {
-  it('normalises a drag in any direction', () => {
+  it('normalizes a drag in any direction', () => {
     const expected = { x: 10, y: 20, width: 30, height: 40 };
     expect(rectFromCorners({ x: 10, y: 20 }, { x: 40, y: 60 })).toEqual(expected);
     expect(rectFromCorners({ x: 40, y: 60 }, { x: 10, y: 20 })).toEqual(expected);
@@ -235,7 +235,7 @@ describe('page rules', () => {
     expect(isShapeOnPage({ kind: 'area', geometry: { quad: [0, 1, 50, 1, 50, 0.6, 0, 0.6] } }, page)).toBe(false);
   });
 
-  it('normalises rotation the way PDF readers do', () => {
+  it('normalizes rotation the way PDF readers do', () => {
     expect([0, 90, 360, 450, -90, 45].map(normalizeRotation)).toEqual([0, 90, 0, 90, 270, 0]);
   });
 

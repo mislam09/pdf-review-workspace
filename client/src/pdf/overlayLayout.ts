@@ -37,7 +37,7 @@ export interface MarkPlacement {
 /** Pins and tags stop shrinking with the page here, so that their numbers stay readable. */
 const MIN_PIN_RADIUS = 9;
 const MIN_TAG_HEIGHT = 12;
-/** Radius around a pin's centre that reacts to a click or tap. */
+/** Radius around a pin's center that reacts to a click or tap. */
 const MIN_PIN_HIT_RADIUS = 12;
 
 export function placeMark(mark: PageMark, viewport: PageViewport): MarkPlacement {

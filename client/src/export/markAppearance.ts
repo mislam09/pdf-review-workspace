@@ -35,7 +35,7 @@ export const GRAPHICS_STATES = { highlight: 'Highlight', areaFill: 'AreaFill', s
 
 type Rgb = [red: number, green: number, blue: number];
 
-/** Colour components as fractions, rounded so that they stay short in the content stream. */
+/** Color components as fractions, rounded so that they stay short in the content stream. */
 function rgb(hex: string): Rgb {
   const component = (start: number) => Math.round((parseInt(hex.slice(start, start + 2), 16) / 255) * 1000) / 1000;
   return [component(1), component(3), component(5)];
