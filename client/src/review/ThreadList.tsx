@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import type { VisibleMark } from '../sync/project';
 import { Button } from '../ui/Button';
 import { count } from '../ui/format';
-import { Thread, type LeavingReason } from './Thread';
+import { Thread } from './Thread';
 import styles from './ThreadList.module.css';
 
 interface ThreadListProps {
@@ -17,7 +17,7 @@ interface ThreadListProps {
   readonly onSelectMark: (markId: string, pageIndex: number) => void;
   readonly onHoverMark: (markId: string | null) => void;
   readonly onShowAll: () => void;
-  /** Called when the last thread, which had the focus, leaves the list. */
+  /** Called when the last thread leaves the list and takes the focus with it. Must be stable. */
   readonly onEmptied: () => void;
 }
 
@@ -47,29 +47,24 @@ export function ThreadList({
   });
   useEffect(() => showPage(pageIndex), [pageIndex]);
 
-  const emptied = useEffectEvent(onEmptied);
-  const lastLeaving = useRef(false);
-  const passFocusOn = useCallback(
-    (markId: string, reason: LeavingReason) => {
-      if (reason === 'resolved' && !hidesResolved) return;
+  const expectRemoval = useCallback(
+    (markId: string) => {
       const threads = [...(list.current?.querySelectorAll<HTMLElement>('[data-thread-id]') ?? [])];
       const index = threads.findIndex((thread) => thread.dataset.threadId === markId);
-      const leaving = threads[index];
-      if (!leaving?.contains(document.activeElement)) return;
       const neighbour = threads[index + 1] ?? threads[index - 1];
-      if (neighbour) neighbour.querySelector('button')?.focus();
-      else lastLeaving.current = true;
+      return () => {
+        const focused = document.activeElement;
+        // Depending on what is faster, the thread is still there with the focus or gone already.
+        if (focused !== document.body && !threads[index]?.contains(focused)) return;
+        if (neighbour) neighbour.querySelector('button')?.focus();
+        else onEmptied();
+      };
     },
-    [hidesResolved],
+    [onEmptied],
   );
-  const isEmpty = pages.length === 0;
-  useEffect(() => {
-    if (isEmpty && lastLeaving.current) emptied();
-    lastLeaving.current = false;
-  }, [isEmpty]);
 
   if (marks.length === 0) return <NoMarks canWrite={canWrite} />;
-  if (isEmpty) {
+  if (pages.length === 0) {
     return (
       <div className={styles.empty}>
         <p>{marks.length === 1 ? 'The only discussion is resolved.' : `All ${count(marks.length, 'discussion')} are resolved.`}</p>
@@ -92,7 +87,8 @@ export function ThreadList({
               isHovered={mark.id === hoveredMarkId}
               onSelect={onSelectMark}
               onHover={onHoverMark}
-              onLeaving={passFocusOn}
+              hidesResolved={hidesResolved}
+              expectRemoval={expectRemoval}
             />
           ))}
         </section>

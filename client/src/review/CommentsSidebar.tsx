@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import type { RefObject } from 'react';
+import { useCallback, type RefObject } from 'react';
 import type { ReviewState } from '../storage/profileStore';
 import { Button, IconButton } from '../ui/Button';
 import { RadioGroup } from '../ui/RadioGroup';
@@ -40,6 +40,7 @@ export function CommentsSidebar(props: CommentsSidebarProps) {
   const { review, filter, onFilterChange, composerOnly, onClose, headingRef } = props;
   const { drafts } = useReview();
   const { note, forms, discarded } = useDrafts(drafts);
+  const focusHeading = useCallback(() => headingRef.current?.focus(), [headingRef]);
   const { marks } = review;
   const unresolved = marks.filter((mark) => !mark.resolved).length;
 
@@ -80,7 +81,7 @@ export function CommentsSidebar(props: CommentsSidebarProps) {
             focusRequest={props.attentionRequest}
             onGoToPage={props.onGoToPage}
             onSelectMark={props.onSelectMark}
-            onEmpty={() => headingRef.current?.focus()}
+            onEmpty={focusHeading}
             onExport={props.onExport}
           />
         )}
@@ -95,7 +96,7 @@ export function CommentsSidebar(props: CommentsSidebarProps) {
           onSelectMark={props.onSelectMark}
           onHoverMark={props.onHoverMark}
           onShowAll={() => onFilterChange('all')}
-          onEmptied={() => headingRef.current?.focus()}
+          onEmptied={focusHeading}
         />
       </div>
       {discarded && (

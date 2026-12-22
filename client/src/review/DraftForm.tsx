@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Notice } from '../ui/Notice';
+import styles from './DraftForm.module.css';
 import { formKey, type FormDraft } from './drafts';
 import { LongText } from './LongText';
 import { useReview } from './reviewContext';
@@ -53,14 +54,12 @@ function NewerText({ text }: { text: string }): ReactNode {
   const { mode } = useReview();
   return (
     <Notice tone="warning" live>
+      <p>This text was changed in another place while you were writing. It now reads:</p>
+      <blockquote className={styles.newer}>{text === '' ? <p>No comment</p> : <LongText text={text} />}</blockquote>
       <p>
-        This text was changed in another window or on another device while you were writing.{' '}
-        {mode === 'shared'
-          ? 'If you save, both versions are kept until you choose one.'
-          : 'If you save, your text replaces it.'}{' '}
-        It now reads:
+        Saving replaces it with yours.
+        {mode === 'shared' && ' If it was changed on another device, you are asked to choose first.'}
       </p>
-      {text === '' ? <p>No comment</p> : <LongText text={text} />}
     </Notice>
   );
 }

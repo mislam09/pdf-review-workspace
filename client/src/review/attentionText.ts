@@ -47,16 +47,17 @@ function touchedParts({ op, mine, dependents }: AttentionItem): { text: boolean;
   };
 }
 
-const statusName = (mark: Annotation): string => (mark.resolved ? 'Resolved' : 'Open');
+const sentenceCase = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+const statusName = (mark: Annotation): string => (mark.resolved ? 'resolved' : 'open');
 
 function describeMine(item: AttentionItem): Version {
   const { mine, entityType } = item;
   if (mine === null) return { text: null, details: entityType === 'reply' ? 'Delete the reply' : 'Delete the mark' };
   const touched = touchedParts(item);
   const details = isMark(mine)
-    ? [touched.text && MARK_COLORS[mine.color].label, touched.status && statusName(mine)].filter(Boolean)
+    ? [touched.text && MARK_COLORS[mine.color].label, touched.status && statusName(mine)].filter((part) => part !== false)
     : [];
-  return { text: touched.text ? mine.body : null, details: details.join(', ') };
+  return { text: touched.text ? mine.body : null, details: sentenceCase(details.join(', ')) };
 }
 
 function describeServer(
@@ -93,7 +94,7 @@ function whoChanged(
   const isTextChanged =
     base === null || base.body !== remote.body || (isMark(base) && isMark(remote) && base.color !== remote.color);
   const isAuthorCertain = !remote.deleted && isTextChanged;
-  const nameOf = (id: string | null, name: string) => (id === userId ? 'you on another device or in another window' : name);
+  const nameOf = (id: string | null, name: string) => (id === userId ? 'you on another device' : name);
   const author = nameOf(remote.authorId, remote.authorName);
   if (isAuthorCertain || ownerId === null || ownerId === remote.authorId) return author;
   return `${author}, or by ${nameOf(ownerId, ownerName ?? 'the owner')}`;
@@ -138,7 +139,7 @@ function describeChoices(item: AttentionItem, waitingReplies: number): Choice[] 
   const reapply = (): string => {
     if (mine === null) return `Deletes the ${isReply ? 'reply' : 'mark'} for everyone, with what the server has now.`;
     if (isReply) return 'Replaces the text on the server for everyone.';
-    const status = isMark(mine) ? statusName(mine).toLowerCase() : '';
+    const status = isMark(mine) ? statusName(mine) : '';
     if (!touched.text) return `Sets the mark to ${status} for everyone. The comment on the server stays.`;
     return `Replaces the comment and color on the server for everyone${touched.status ? `, and sets the mark to ${status}` : ''}.`;
   };

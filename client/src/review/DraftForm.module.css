@@ -1,0 +1,5 @@
+.newer {
+  margin: var(--s1) 0;
+  padding-left: var(--s2);
+  border-left: 2px solid var(--warn-line);
+}

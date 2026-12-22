@@ -20,8 +20,6 @@ import { useReview } from './reviewContext';
 import styles from './Thread.module.css';
 import { useForm } from './useForm';
 
-export type LeavingReason = 'deleted' | 'resolved';
-
 interface ThreadProps {
   readonly mark: VisibleMark;
   readonly isSelected: boolean;
@@ -29,12 +27,25 @@ interface ThreadProps {
   readonly isHovered: boolean;
   readonly onSelect: (markId: string, pageIndex: number) => void;
   readonly onHover: (markId: string | null) => void;
-  /** Called when the thread may be about to leave the list, to save the keyboard focus. */
-  readonly onLeaving: (markId: string, reason: LeavingReason) => void;
+  /** A thread that gets resolved leaves the list. */
+  readonly hidesResolved: boolean;
+  /**
+   * To be called before the thread is removed. The function it returns moves the keyboard focus
+   * to a neighbour afterwards, because the focus would be lost together with the thread.
+   */
+  readonly expectRemoval: (markId: string) => () => void;
 }
 
 /** One mark with its comment and replies. The actions appear once it is selected. */
-export const Thread = memo(function Thread({ mark, isSelected, isHovered, onSelect, onHover, onLeaving }: ThreadProps) {
+export const Thread = memo(function Thread({
+  mark,
+  isSelected,
+  isHovered,
+  onSelect,
+  onHover,
+  hidesResolved,
+  expectRemoval,
+}: ThreadProps) {
   const { documentId, commands, drafts } = useReview();
   const article = useRef<HTMLElement>(null);
   const commentForm = useForm('comment', mark.id);
@@ -64,15 +75,17 @@ export const Thread = memo(function Thread({ mark, isSelected, isHovered, onSele
   const remove = () =>
     run(async () => {
       setIsConfirming(false);
+      const passFocusOn = expectRemoval(mark.id);
       await commands.deleteMark(documentId, mark.id, mark.revision);
       drafts.discardFormsOfMark(mark.id);
-      onLeaving(mark.id, 'deleted');
+      passFocusOn();
     });
 
   const toggleResolved = () =>
     run(async () => {
+      const passFocusOn = hidesResolved && !mark.resolved ? expectRemoval(mark.id) : null;
       await commands.setResolved(documentId, mark.id, !mark.resolved, mark.revision);
-      if (!mark.resolved) onLeaving(mark.id, 'resolved');
+      passFocusOn?.();
     });
 
   const losesOtherText = mark.replies.length > 0 || (!mark.isMine && mark.body !== '');
