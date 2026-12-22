@@ -1,0 +1,99 @@
+.search {
+  display: flex;
+  flex: 0 1 340px;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.box {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.box:focus-within {
+  box-shadow: var(--focus);
+}
+
+.icon {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.input:focus-visible {
+  box-shadow: none;
+}
+
+.input::placeholder {
+  color: var(--ink-3);
+}
+
+.input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.results {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress {
+  position: absolute;
+  right: 6px;
+  bottom: 0;
+  left: 6px;
+  width: calc(100% - 12px);
+  height: 2px;
+  border: 0;
+  appearance: none;
+  background: var(--line);
+}
+
+.progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+@media (max-width: 899px) {
+  .search {
+    flex: 1;
+  }
+
+  .box {
+    height: 40px;
+  }
+}
+
+@media (pointer: coarse) {
+  .input {
+    /* Below 16px, iOS zooms the page when the field receives focus. */
+    font-size: 1rem;
+  }
+}

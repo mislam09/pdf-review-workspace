@@ -1,0 +1,10 @@
+.sample {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid;
+  border-radius: 50%;
+  color: var(--ink);
+}

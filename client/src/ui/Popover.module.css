@@ -1,0 +1,32 @@
+.root {
+  position: relative;
+  display: inline-flex;
+}
+
+.panel {
+  position: absolute;
+  z-index: 30;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.start {
+  left: 0;
+}
+
+.end {
+  right: 0;
+}
+
+.below {
+  top: calc(100% + 4px);
+}
+
+.above {
+  bottom: calc(100% + 4px);
+}

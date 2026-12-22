@@ -1,0 +1,18 @@
+.workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--canvas);
+}
+
+.notices {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.notices:empty {
+  display: none;
+}

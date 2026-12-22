@@ -1,0 +1,72 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s2);
+  height: 44px;
+  padding: 0 var(--s2) 0 var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+
+.header h2 {
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.filter {
+  margin-left: auto;
+}
+
+.count {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.discarded {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s1) var(--s2) var(--s1) var(--s4);
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.discarded span {
+  flex: 1;
+}
+
+@media (max-width: 899px) {
+  .header {
+    height: 48px;
+  }
+}
+
+@media (max-width: 599px) {
+  .sidebar {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .sidebar[data-composer-only] {
+    overflow-y: auto;
+  }
+}

@@ -1,0 +1,89 @@
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.colors label {
+  min-width: 28px;
+  padding: 0;
+}
+
+.fromSelection {
+  padding-inline: 10px;
+}
+
+.colorTrigger {
+  border-color: transparent;
+  background: none;
+}
+
+.short {
+  display: none;
+}
+
+/* Where the toolbar gets tight, the tools keep their icons and lose their short labels. */
+@media (min-width: 900px) and (max-width: 1399px) {
+  .text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .fromSelection {
+    width: 32px;
+    padding: 0;
+    border-color: transparent;
+    background: none;
+  }
+}
+
+/* In the bar at the lower edge the labels are captions below the icons. */
+@media (max-width: 899px) {
+  .tools {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  .tools [role='radiogroup']:not(.colors) label,
+  .fromSelection,
+  .colorTrigger {
+    flex-direction: column;
+    gap: 2px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 2px;
+  }
+
+  .fromSelection {
+    border-color: transparent;
+    background: none;
+  }
+
+  /* As high as the icons beside it, so that all captions share one line. */
+  .colorTrigger > :first-child {
+    width: 17px;
+    height: 17px;
+  }
+
+  .text {
+    font-size: var(--text-xs);
+    line-height: 14px;
+  }
+
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+
+  .colors label {
+    min-width: 40px;
+  }
+}

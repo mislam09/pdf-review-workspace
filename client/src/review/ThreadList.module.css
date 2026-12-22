@@ -1,0 +1,50 @@
+.page + .page .heading {
+  border-top: 1px solid var(--line);
+}
+
+.page:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 5px var(--s4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.heading[data-current] {
+  color: var(--ink);
+}
+
+.empty {
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+  padding: var(--s4);
+  color: var(--ink-2);
+}
+
+.emptyTitle {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.empty dl {
+  display: grid;
+  gap: 2px;
+}
+
+.empty dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.empty dd {
+  margin-bottom: 6px;
+}

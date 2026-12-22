@@ -1,0 +1,23 @@
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-width: 0;
+  color: var(--ink-2);
+}
+
+.author {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pending {
+  font-style: italic;
+}
+
+.attention {
+  color: var(--warn);
+  font-weight: 600;
+}

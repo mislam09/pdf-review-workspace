@@ -1,0 +1,25 @@
+.keyboard {
+  color: var(--ink-2);
+}
+
+.touch {
+  display: none;
+}
+
+.control {
+  white-space: nowrap;
+}
+
+.control svg {
+  vertical-align: -3px;
+}
+
+@media (pointer: coarse) {
+  .pointer {
+    display: none;
+  }
+
+  .touch {
+    display: inline;
+  }
+}

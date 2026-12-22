@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect, useId, useState } from 'react';
 import { Download } from 'lucide-react';
 import type { ProfileStore } from '../storage/profileStore';
 import { Button } from '../ui/Button';
@@ -7,21 +6,23 @@ import { Dialog } from '../ui/Dialog';
 import { errorMessage } from '../ui/errorMessage';
 import { count } from '../ui/format';
 import { Notice } from '../ui/Notice';
+import { draftsOf, useDrafts } from './drafts';
 import styles from './ExportDialog.module.css';
 import { declaresSignature, exportReview, type ExportFormat } from './exportActions';
+import { useLiveReview } from './useLiveReview';
 
 const FORMATS: { readonly value: ExportFormat; readonly label: string; readonly description: string }[] = [
   {
     value: 'pdf',
     label: 'Annotated PDF',
     description:
-      'A copy of the document with highlights, areas and numbered notes drawn into the pages. The marks become part of the page and cannot be edited as annotations in other programs.',
+      'A copy of the document with the highlights, areas and numbered notes drawn into its pages. Other programs show them but cannot edit them as annotations. The comments are not in it.',
   },
   {
     value: 'bundle',
     label: 'Review bundle (ZIP)',
     description:
-      'The annotated PDF together with comments.txt, a plain text list of every comment and reply. The numbers in the list match the numbers on the pages.',
+      'The annotated PDF and comments.txt, a list of all comments and replies. The numbers in the list are the ones on the pages.',
   },
 ];
 
@@ -32,7 +33,10 @@ interface ExportDialogProps {
 }
 
 export function ExportDialog({ store, documentId, onClose }: ExportDialogProps) {
-  const review = useLiveQuery(() => store.readReview(documentId), [store, documentId]);
+  const { live } = useLiveReview(store, documentId);
+  const review = live.status === 'ready' ? live.review : null;
+  const hasUnsavedText = useDrafts(draftsOf(store, documentId), (drafts) => drafts.hasUnsavedText);
+  const id = useId();
   const [format, setFormat] = useState<ExportFormat>('pdf');
   const [isSigned, setIsSigned] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -63,6 +67,12 @@ export function ExportDialog({ store, documentId, onClose }: ExportDialogProps) 
     }
   }
 
+  const unreadable =
+    live.status === 'failed'
+      ? errorMessage(live.error)
+      : live.status === 'missing'
+        ? 'This document is not on this device any more.'
+        : null;
   const unsent = review?.counts.unsent ?? 0;
   const undecided = review?.attention.length ?? 0;
 
@@ -93,15 +103,20 @@ export function ExportDialog({ store, documentId, onClose }: ExportDialogProps) 
               name="format"
               value={value}
               checked={format === value}
+              aria-labelledby={`${id}-${value}`}
+              aria-describedby={`${id}-${value}-description`}
               onChange={() => setFormat(value)}
             />
             <span>
-              <strong>{label}</strong>
-              <small>{description}</small>
+              <strong id={`${id}-${value}`}>{label}</strong>
+              <small id={`${id}-${value}-description`}>{description}</small>
             </span>
           </label>
         ))}
       </fieldset>
+      {review?.marks.length === 0 && (
+        <Notice tone="info">There are no marks in this document, so the exported pages look like the original.</Notice>
+      )}
       {unsent > 0 && (
         <Notice tone="info">
           The export includes {count(unsent, 'change')} made on this device that the server has not received yet.
@@ -113,15 +128,18 @@ export function ExportDialog({ store, documentId, onClose }: ExportDialogProps) 
           included.
         </Notice>
       )}
+      {hasUnsavedText && (
+        <Notice tone="warning">You have written text that is not saved yet. It is not included.</Notice>
+      )}
       {isSigned && (
         <Notice tone="warning">
           This document contains a digital signature. The signature will not be valid in the exported copy. The original
           stays unchanged.
         </Notice>
       )}
-      {problem && (
+      {(problem ?? unreadable) && (
         <Notice tone="error" live>
-          {problem}
+          {problem ?? unreadable}
         </Notice>
       )}
     </Dialog>

@@ -27,6 +27,7 @@
   --mark-orange: #f3a65a;
 
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --text-xs: 0.6875rem;
   --text-s: 0.75rem;
   --text-m: 0.8125rem;
   --text-l: 0.9375rem;

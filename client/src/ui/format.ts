@@ -6,10 +6,13 @@ export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso));
 }
 
-/** Short form for lists: a time today, a date otherwise. Pair it with formatDateTime in a tooltip. */
+/** Short form for lists: a time today and yesterday, a date otherwise. Pair it with formatDateTime in a tooltip. */
 export function formatWhen(iso: string, now: Date = new Date()): string {
   const date = new Date(iso);
-  return date.toDateString() === now.toDateString() ? `Today, ${timeOnly.format(date)}` : dateOnly.format(date);
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (date.toDateString() === now.toDateString()) return `Today, ${timeOnly.format(date)}`;
+  if (date.toDateString() === yesterday.toDateString()) return `Yesterday, ${timeOnly.format(date)}`;
+  return dateOnly.format(date);
 }
 
 export function formatBytes(bytes: number): string {

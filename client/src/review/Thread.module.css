@@ -1,0 +1,155 @@
+.thread {
+  display: grid;
+  gap: 6px;
+  padding: 10px var(--s4) 12px 13px;
+  border-left: 3px solid transparent;
+  background: var(--surface);
+  cursor: default;
+  /* The heading with the page number stays in place and would cover the first line. */
+  scroll-margin-top: 30px;
+  /* Threads out of sight cost no layout, which keeps very long lists quick. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+
+.thread:hover,
+.thread[data-hovered] {
+  background: var(--surface-2);
+}
+
+.thread[data-selected] {
+  border-left-color: var(--accent);
+  background: var(--surface-2);
+}
+
+/* Above and not below: a neighbour that starts at a fraction of a pixel would cover the line. */
+.thread + .thread {
+  border-top: 1px solid var(--line);
+}
+
+/* An open menu or dialog has to be able to leave the thread's box. */
+.thread[data-selected],
+.thread:focus-within {
+  content-visibility: visible;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+
+.heading > p {
+  flex: 1;
+  padding-top: 1px;
+}
+
+.goTo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+}
+
+.resolved {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.bare {
+  color: var(--ink-2);
+}
+
+.content {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.thread[data-resolved] .content {
+  color: var(--ink-2);
+}
+
+.thread[data-resolved] form {
+  color: var(--ink);
+}
+
+.quote {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  padding-left: var(--s2);
+  border-left: 3px solid;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.replies {
+  display: grid;
+  gap: 10px;
+  margin-top: 2px;
+  padding-left: var(--s3);
+  border-left: 1px solid var(--line);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.markActions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin: -3px -4px -3px 0;
+}
+
+.color {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+}
+
+.color:hover {
+  background: var(--surface-3);
+}
+
+@media (max-width: 899px) {
+  .goTo,
+  .color {
+    width: 40px;
+    height: 40px;
+  }
+
+  .heading {
+    align-items: center;
+  }
+
+  .heading > p {
+    padding-top: 0;
+  }
+
+  .goTo {
+    margin: -6px -4px -6px -9px;
+  }
+
+  .markActions {
+    margin: -6px -10px -6px 0;
+  }
+}

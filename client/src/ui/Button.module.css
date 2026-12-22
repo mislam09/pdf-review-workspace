@@ -26,6 +26,20 @@
   flex: none;
 }
 
+.small {
+  min-height: 26px;
+  padding-block: 2px;
+}
+
+.button.small {
+  gap: 5px;
+  padding-inline: 8px;
+}
+
+.icon.small {
+  width: 26px;
+}
+
 .default:hover:enabled,
 .icon:hover:enabled {
   background: var(--surface-3);
@@ -75,13 +89,14 @@
   opacity: 0.5;
 }
 
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 899px) {
   .button,
   .icon {
     min-height: 40px;
   }
 
-  .icon {
+  .icon,
+  .icon.small {
     width: 40px;
   }
 }
