@@ -2,7 +2,7 @@ import { Component, type ReactNode } from 'react';
 import { Button } from '../ui/Button';
 import { errorMessage } from '../ui/errorMessage';
 import { PageFrame } from './PageFrame';
-import { libraryHref } from './routes';
+import { LibraryLink } from './StandaloneLink';
 
 interface ErrorBoundaryProps {
   readonly children: ReactNode;
@@ -44,9 +44,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             Reload
           </Button>
         </div>
-        <p>
-          <a href={libraryHref}>Go to your documents</a>
-        </p>
+        <LibraryLink />
       </PageFrame>
     );
   }

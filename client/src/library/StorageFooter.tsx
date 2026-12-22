@@ -1,5 +1,6 @@
 import { useOfflineSupport } from '../app/offlineSupport';
 import { useServices } from '../app/services';
+import { StandaloneLink } from '../app/StandaloneLink';
 import { formatBytes } from '../ui/format';
 import { useStorageFacts } from './storageFacts';
 import styles from './StorageFooter.module.css';
@@ -32,11 +33,9 @@ export function StorageFooter({ version }: { readonly version: unknown }) {
           .
         </p>
       )}
-      <p>
-        <a href={`${import.meta.env.BASE_URL}third-party-notices.txt`} target="_blank" rel="noreferrer">
-          Third-party notices
-        </a>
-      </p>
+      <StandaloneLink href={`${import.meta.env.BASE_URL}third-party-notices.txt`} newTab>
+        Third-party notices
+      </StandaloneLink>
     </footer>
   );
 }

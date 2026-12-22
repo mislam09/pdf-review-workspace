@@ -6,8 +6,9 @@ import { useAccount, useSession } from '../app/hooks';
 import { PageFrame } from '../app/PageFrame';
 import { usePageTitle } from '../app/pageTitle';
 import { requestMessage } from '../app/requestMessage';
-import { documentHref, hideInvitationToken, libraryHref, navigate } from '../app/routes';
+import { documentHref, hideInvitationToken, navigate } from '../app/routes';
 import { useServices } from '../app/services';
+import { LibraryLink, StandaloneLink } from '../app/StandaloneLink';
 import type { SharedLibrary } from '../auth/sharedLibrary';
 import type { AccountContext } from '../storage/profileStore';
 import { Button } from '../ui/Button';
@@ -175,9 +176,7 @@ function InvitationDetails({ token, account, library }: InvitationDetailsProps) 
       {preview.alreadyMember && preview.documentId ? (
         <>
           <p>You already have access to this document, so the invitation is not used up.</p>
-          <p>
-            <a href={documentHref(preview.documentId)}>Open the document</a>
-          </p>
+          <StandaloneLink href={documentHref(preview.documentId)}>Open the document</StandaloneLink>
         </>
       ) : (
         <div className={styles.actions}>
@@ -205,12 +204,4 @@ const FINAL_FAILURES: Readonly<Record<string, string>> = {
 function describeFailure(error: unknown): Failure {
   const final = error instanceof ApiError ? FINAL_FAILURES[error.code] : undefined;
   return final ? { message: final, canRetry: false } : { message: requestMessage(error), canRetry: true };
-}
-
-function LibraryLink() {
-  return (
-    <p>
-      <a href={libraryHref}>Go to your documents</a>
-    </p>
-  );
 }

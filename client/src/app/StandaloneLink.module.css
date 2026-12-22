@@ -1,0 +1,10 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (pointer: coarse), (max-width: 899px) {
+  .link {
+    min-height: 40px;
+  }
+}

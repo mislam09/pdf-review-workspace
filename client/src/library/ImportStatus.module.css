@@ -19,6 +19,10 @@
   overflow-wrap: anywhere;
 }
 
+.checking button {
+  margin-left: auto;
+}
+
 .failures {
   display: grid;
   gap: var(--s1);

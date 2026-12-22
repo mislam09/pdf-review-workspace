@@ -3,8 +3,8 @@ import { useAccountActions } from '../app/accountActions';
 import { useAccount, useSession } from '../app/hooks';
 import { PageFrame } from '../app/PageFrame';
 import { usePageTitle } from '../app/pageTitle';
-import { libraryHref } from '../app/routes';
 import { useServices } from '../app/services';
+import { LibraryLink } from '../app/StandaloneLink';
 import type { DocumentRecord } from '../storage/records';
 import { Button } from '../ui/Button';
 import { DocumentDownload } from './DocumentDownload';
@@ -38,9 +38,7 @@ export function SharedDocumentGate({ documentId, listed }: SharedDocumentGatePro
       <h1 dir="auto">{heading}</h1>
       <p>{text}</p>
       {action && <div>{action}</div>}
-      <p>
-        <a href={libraryHref}>Go to your documents</a>
-      </p>
+      <LibraryLink />
     </PageFrame>
   );
 
@@ -55,9 +53,7 @@ export function SharedDocumentGate({ documentId, listed }: SharedDocumentGatePro
         <PageFrame>
           <h1 dir="auto">{title}</h1>
           {account && <DocumentDownload key={account.user.id} documentId={documentId} account={account} online={online} />}
-          <p>
-            <a href={libraryHref}>Go to your documents</a>
-          </p>
+          <LibraryLink />
         </PageFrame>
       );
     case 'unknown':

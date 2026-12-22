@@ -16,12 +16,17 @@
 }
 
 .name {
-  flex: none;
+  /* As high as the bar allows, which makes it easy to hit. */
+  padding: 9px 0;
   border-radius: var(--radius-s);
   color: var(--ink);
   font-size: var(--text-l);
   font-weight: 600;
   text-decoration: none;
+}
+
+.name:hover {
+  text-decoration: underline;
 }
 
 .main {
