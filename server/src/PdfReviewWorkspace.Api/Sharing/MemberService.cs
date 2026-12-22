@@ -31,10 +31,16 @@ public sealed partial class MemberService(AppDbContext db, DocumentAccess access
             throw new ApiException(ApiProblem.Conflict("cannot_remove_owner", "The owner cannot be removed. Delete the document instead."));
         }
 
-        await db.DocumentMembers
+        var removed = await db.DocumentMembers
             .Where(member => member.DocumentId == documentId && member.UserId == memberId)
             .ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(CancellationToken.None);
+
+        if (removed == 0)
+        {
+            // A notification would tell a stranger's devices the ID of a document they have nothing to do with.
+            return;
+        }
 
         LogRemoved(memberId, documentId);
         await live.AccessRevokedAsync(documentId, memberId);

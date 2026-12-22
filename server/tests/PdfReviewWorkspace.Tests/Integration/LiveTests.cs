@@ -154,4 +154,19 @@ public sealed class LiveTests(PostgresServer postgres, KestrelTestApp app) : ICl
             Assert.True(live.IsConnected);
         }
     }
+
+    [Fact]
+    public async Task RemovingSomeoneWhoIsNotAMemberTellsThemNothing()
+    {
+        var shared = await SharedDocument.CreateAsync(app);
+        var own = await shared.Outsider.PublishAsync();
+        await using var outsider = await LiveClient.ConnectAsync(app, shared.Outsider);
+
+        await shared.Owner.SendAsync(HttpMethod.Delete, $"/api/documents/{shared.Id}/members/{shared.Outsider.User.Id}");
+        // Messages arrive in order, so once this one is here nothing else was sent before it.
+        await shared.Outsider.SendAsync(HttpMethod.Delete, $"/api/documents/{own.Id}");
+
+        await outsider.LosesOrGainsAccessAsync(own.Id);
+        Assert.Equal([own.Id], outsider.AccessChanges);
+    }
 }
