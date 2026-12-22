@@ -258,7 +258,8 @@ SETTINGS
 docker compose up --detach --build --wait
 ```
 
-Open <https://review.localhost:8443>. To check it without a warning, use Caddy's root certificate:
+Open <https://review.localhost:8443>. Caddy also logs an error, because it cannot install that
+certificate as trusted inside its container. This has no effect. To check it without a warning, use Caddy's root certificate:
 
 ```bash
 docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt

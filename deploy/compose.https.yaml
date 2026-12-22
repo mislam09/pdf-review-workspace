@@ -24,10 +24,11 @@ services:
     depends_on:
       app:
         condition: service_healthy
-    environment:
-      PUBLIC_HOST: ${PUBLIC_HOST}
+    # A name on the internet gets a public certificate. A name that only exists on this computer or
+    # in this network, such as review.localhost, gets one from Caddy's own authority. The host name
+    # is all there is to configure, and without a file nothing depends on which folders Docker can read.
+    command: ["caddy", "reverse-proxy", "--from", "${PUBLIC_HOST}", "--to", "app:8080"]
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       # Certificates and their keys. Without the volume every start would request new ones.
       - caddy-data:/data
     ports:
