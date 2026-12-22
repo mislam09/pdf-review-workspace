@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorBoundary } from '../../src/app/ErrorBoundary';
+import { documentHref } from '../../src/app/routes';
 import { StorageError } from '../../src/storage/errors';
 import { FakeServer } from '../sync/support/fakeServer';
 import { addLocalDocument, openLocalEdition, TestBrowser, user, visit } from './support/openApp';
@@ -24,6 +25,21 @@ describe('moving between pages', () => {
 
     await user.click(screen.getByRole('link', { name: 'Go to your documents' }));
     await waitFor(() => expect(document.activeElement?.textContent).toBe('Documents'));
+  });
+});
+
+describe('a file dropped outside the library', () => {
+  it('does not replace the application', async () => {
+    const browser = await TestBrowser.create(new FakeServer());
+    const { id } = await addLocalDocument(browser.local);
+    await browser.openApp(documentHref(id));
+    const review = await screen.findByTestId('review');
+    const dataTransfer = { types: ['Files'], files: [], dropEffect: 'copy' };
+    // False means that the browser's own reaction was prevented.
+    expect(fireEvent.dragOver(review, { dataTransfer })).toBe(false);
+    expect(dataTransfer.dropEffect).toBe('none');
+    expect(fireEvent.drop(review, { dataTransfer })).toBe(false);
+    expect(fireEvent.drop(review, { dataTransfer: { types: ['text/plain'] } })).toBe(true);
   });
 });
 

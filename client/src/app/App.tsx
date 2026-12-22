@@ -9,6 +9,7 @@ import { NotFoundPage } from './NotFoundPage';
 import { OnlineUiContext, type OnlineUi } from './onlineUi';
 import { useRoute, type Route } from './routes';
 import { useServices } from './services';
+import { useIgnoredFileDrops } from './useIgnoredFileDrops';
 
 export function App({ onlineUi }: { readonly onlineUi: OnlineUi | null }) {
   const { local } = useServices();
@@ -17,6 +18,7 @@ export function App({ onlineUi }: { readonly onlineUi: OnlineUi | null }) {
   const [importer] = useState(() => new Importer(local));
   const page = route.name === 'document' ? route.documentId : route.name;
   const content = useFocusOnPageChange(page);
+  useIgnoredFileDrops();
   const WithAccountDialogs = onlineUi?.AccountDialogs ?? Fragment;
 
   return (
