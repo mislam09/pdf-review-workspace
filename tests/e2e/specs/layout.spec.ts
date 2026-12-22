@@ -57,8 +57,11 @@ for (const { name, width, height } of SIZES) {
       await expectUsableLayout(page);
     }
     await page.getByRole('button', { name: 'Share', exact: true }).click();
+    const share = page.getByRole('dialog', { name: 'Share document' });
+    await expect(share).toBeVisible();
     await expectUsableLayout(page);
     await page.keyboard.press('Escape');
+    await expect(share).toHaveCount(0);
     await page.getByRole('link', { name: 'Library' }).click();
     await page.getByRole('button', { name: /^Actions for/ }).click();
     await expectUsableLayout(page);

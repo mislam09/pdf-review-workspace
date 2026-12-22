@@ -19,7 +19,7 @@ test('E11 an ended session keeps the draft and continues after signing in again'
   await sam.page.reload();
   await sam.viewer.ready(1);
   await expect(sam.viewer.thread(mark)).toContainText('Written after the session ended');
-  await sam.page.getByRole('button', { name: 'Sign in' }).first().click();
+  await sam.viewer.status.getByRole('button').click();
   await sam.signIn();
   await expectConverged(documentId, [alex, sam]);
   expect((await serverReview(documentId)).marks).toHaveLength(1);

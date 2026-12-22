@@ -28,7 +28,7 @@ test('E15 the static edition reviews and exports from a repository path, also of
   for (const name of [/sign in/i, /share/i, /account/i, /synchroni[sz]e/i]) {
     await expect(page.getByRole('button', { name })).toHaveCount(0);
   }
-  await expect(page.getByRole('link', { name: /server|other people|self-host/i })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'host the application yourself' })).toHaveAttribute(
     'href',
     'https://github.com/mislam09/pdf-review-workspace/blob/main/docs/deployment.md',
   );

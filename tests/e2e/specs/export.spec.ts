@@ -42,9 +42,13 @@ test('E04 the export keeps the original pages and puts numbered marks where they
   }
   const untouched = after[4]!;
   const reference = before[4]!;
+  let differences = 0;
   for (let y = 0; y < untouched.height; y += 3) {
-    for (let x = 0; x < untouched.width; x += 3) expect(untouched.pixel(x, y)).toEqual(reference.pixel(x, y));
+    for (let x = 0; x < untouched.width; x += 3) {
+      if (untouched.pixel(x, y).join() !== reference.pixel(x, y).join()) differences += 1;
+    }
   }
+  expect(differences, 'changed pixels on a page without marks').toBe(0);
 
   // The pin is a disc of 9 points around the anchor. Its rim is blue, whatever number it holds.
   const [across, down] = toDisplayed(turned, [400, 400]);

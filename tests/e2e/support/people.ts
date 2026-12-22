@@ -51,15 +51,16 @@ export class Person {
   /** Creates an account in the dialog that is already open, or after opening it from the library. */
   async register(): Promise<void> {
     if (!(await this.page.getByRole('dialog').isVisible())) {
-      await this.page.getByRole('button', { name: 'Sign in' }).first().click();
+      await this.page.getByRole('button', { name: 'Sign in', exact: true }).first().click();
     }
-    await this.page.getByRole('dialog').getByRole('button', { name: 'Create an account' }).click();
+    const signIn = this.page.getByRole('dialog', { name: 'Sign in' });
+    if (await signIn.isVisible()) await signIn.getByRole('button', { name: 'Create account' }).click();
     await this.fillAccountDialog('Create account');
   }
 
   async signIn(): Promise<void> {
     if (!(await this.page.getByRole('dialog').isVisible())) {
-      await this.page.getByRole('button', { name: 'Sign in' }).first().click();
+      await this.page.getByRole('button', { name: 'Sign in', exact: true }).first().click();
     }
     await this.fillAccountDialog('Sign in');
   }

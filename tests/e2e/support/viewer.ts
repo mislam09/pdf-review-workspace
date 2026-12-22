@@ -110,16 +110,19 @@ export class Viewer {
   /** Runs an action that creates one mark and returns the ID of that mark. */
   private async newMark(action: () => Promise<void>): Promise<string> {
     const marks = this.paper.locator('[data-mark-id]');
-    const ids = () => marks.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-mark-id')));
+    const ids = () => marks.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-mark-id') ?? ''));
     const before = new Set(await ids());
     let created: string | null | undefined;
     await action();
     await expect(async () => {
-      // An unsaved note already shows a pin, but only stored marks have a thread.
-      const candidates = (await ids()).filter((id) => !before.has(id));
-      expect(candidates).toHaveLength(1);
-      created = candidates[0];
-      await expect(this.thread(created ?? '')).toBeAttached({ timeout: 1_000 });
+      // An unsaved note already shows a pin, but only stored marks have a thread. Marks of other
+      // people can arrive at the same moment.
+      const mine: string[] = [];
+      for (const id of await ids()) {
+        if (!before.has(id) && (await this.thread(id).getByText(/^(You|\(you\))$/).count()) > 0) mine.push(id);
+      }
+      expect(mine).toHaveLength(1);
+      created = mine[0];
     }).toPass({ timeout: 10_000 });
     await this.chooseTool('Select');
     return created as string;
@@ -158,6 +161,8 @@ export class Viewer {
     await thread.getByRole('button', { name: /^(Add|Edit) comment$/ }).click();
     await thread.getByLabel('Comment', { exact: true }).fill(text);
     await thread.getByRole('button', { name: 'Save', exact: true }).click();
+    // The form closes once the text is stored on the device.
+    await expect(thread.getByRole('textbox')).toHaveCount(0);
     await expect(thread.getByText(text, { exact: true })).toBeVisible();
   }
 
@@ -166,6 +171,7 @@ export class Viewer {
     await thread.getByRole('button', { name: 'Reply', exact: true }).click();
     await thread.getByRole('textbox', { name: 'Reply' }).fill(text);
     await thread.getByRole('button', { name: 'Send reply' }).click();
+    await expect(thread.getByRole('textbox')).toHaveCount(0);
     await expect(thread.getByText(text, { exact: true })).toBeVisible();
   }
 

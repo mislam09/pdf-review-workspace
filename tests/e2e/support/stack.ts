@@ -4,7 +4,8 @@ import { promisify } from 'node:util';
 import { APP_PORT, APP_URL, repositoryRoot } from './environment';
 
 const run = promisify(execFile);
-const PROJECT = 'prw-e2e';
+/** Another name lets a second checkout run the tests at the same time, together with E2E_APP_PORT. */
+const PROJECT = process.env.E2E_PROJECT ?? 'pdf-review-workspace-e2e';
 
 /** Runs Docker Compose against the test project only: the shipped compose.yaml plus test overrides. */
 async function compose(...args: string[]): Promise<string> {
@@ -17,7 +18,7 @@ async function compose(...args: string[]): Promise<string> {
       '--file', join(repositoryRoot, 'tests/e2e/compose.e2e.yaml'),
       ...args,
     ],
-    { cwd: repositoryRoot, env: { ...process.env, APP_PORT: String(APP_PORT) }, maxBuffer: 32 * 1024 * 1024 },
+    { cwd: repositoryRoot, env: { ...process.env, APP_PORT: String(APP_PORT), E2E_IMAGE: `pdf-review-workspace:${PROJECT}` }, maxBuffer: 32 * 1024 * 1024 },
   );
   return stdout;
 }

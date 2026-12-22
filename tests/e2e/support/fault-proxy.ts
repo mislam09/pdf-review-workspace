@@ -22,7 +22,7 @@ type Matcher = (request: IncomingMessage) => boolean;
  */
 export class FaultProxy {
   readonly exchanges: ProxiedExchange[] = [];
-  private dropMatchers: Matcher[] = [];
+  private drops: { matches: Matcher; thenRefuse: boolean }[] = [];
   private refuseMatchers: Matcher[] = [];
   private readonly sockets = new Set<Socket>();
 
@@ -57,13 +57,14 @@ export class FaultProxy {
       upstream.on('error', () => request.socket.destroy());
       upstream.on('response', (answer) => {
         exchange.status = answer.statusCode ?? null;
-        const dropIndex = proxy.dropMatchers.findIndex((matches) => matches(request));
+        const dropIndex = proxy.drops.findIndex(({ matches }) => matches(request));
         if (dropIndex >= 0) {
-          proxy.dropMatchers.splice(dropIndex, 1);
+          const [drop] = proxy.drops.splice(dropIndex, 1);
           answer.resume();
           // Waiting for the end proves that the server completed the request, including its commit.
           answer.on('end', () => {
             exchange.dropped = true;
+            if (drop?.thenRefuse) proxy.refuseMatchers.push(drop.matches);
             request.socket.destroy();
           });
           return;
@@ -96,9 +97,12 @@ export class FaultProxy {
     return `http://localhost:${(this.server.address() as AddressInfo).port}/`;
   }
 
-  /** Loses the response to the next matching request, after the server has completed it. */
-  dropNextResponse(matches: Matcher): void {
-    this.dropMatchers.push(matches);
+  /**
+   * Loses the response to the next matching request, after the server has completed it. With
+   * `thenRefuse`, matching requests are refused from then on, so that repeating it has to wait.
+   */
+  dropNextResponse(matches: Matcher, { thenRefuse = false } = {}): void {
+    this.drops.push({ matches, thenRefuse });
   }
 
   /** Closes matching connections without contacting the server, until `allowAll` is called. */
@@ -107,7 +111,7 @@ export class FaultProxy {
   }
 
   allowAll(): void {
-    this.dropMatchers = [];
+    this.drops = [];
     this.refuseMatchers = [];
   }
 

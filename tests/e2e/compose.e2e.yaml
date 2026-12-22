@@ -3,7 +3,7 @@
 services:
   app:
     # A tag of its own, so that a test run never replaces the image of an installed copy.
-    image: pdf-review-workspace:e2e
+    image: ${E2E_IMAGE:-pdf-review-workspace:e2e}
     environment:
       RateLimits__Auth__Requests: "2000"
       RateLimits__Uploads__Requests: "2000"

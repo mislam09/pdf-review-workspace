@@ -61,7 +61,7 @@ CI runs all of them for every push to `main` and every pull request.
 ### End-to-end tests
 
 The tests use the production image, a real PostgreSQL database and Chromium. They have their own
-Compose project, `prw-e2e`, on port 8190, and remove it when they finish. An installed copy on
+Compose project, `pdf-review-workspace-e2e`, on port 8190, and remove it when they finish. An installed copy on
 port 8090 is not touched.
 
 ```bash
@@ -91,7 +91,7 @@ Every test title starts with the ID of the requirement it demonstrates:
 | E15 | The local edition works from a subdirectory, offline and without any API request |
 
 Useful variables: `E2E_SKIP_BUILD=1` reuses the existing image, `E2E_KEEP_STACK=1` leaves the
-containers running, `E2E_APP_PORT` changes the port. A single test runs with, for example,
+containers running, `E2E_APP_PORT` and `E2E_PROJECT` change the port and the project's name. A single test runs with, for example,
 `npm run e2e -- --grep E07`.
 
 Faults are not simulated inside the application. `tests/e2e/support/fault-proxy.ts` is a small

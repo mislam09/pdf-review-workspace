@@ -110,13 +110,15 @@ test('E09 a mark whose confirmation was lost is stored exactly once', async ({ b
   const proxy = await FaultProxy.start();
   try {
     const { alex, sam, documentId } = await shareDocument(browser, { samUrl: proxy.url });
-    proxy.dropNextResponse(operations);
+    proxy.dropNextResponse(operations, { thenRefuse: true });
     const mark = await sam.viewer.addNote(firstPage(), [300, 420], 'Sent once, confirmed later');
     await expect.poll(() => proxy.exchanges.filter(({ dropped }) => dropped).length).toBe(1);
     // The server has committed the mark, but this browser cannot know that.
     expect(await countRows('annotations', `document_id = '${documentId}'`)).toBe(1);
     const [waiting] = await outbox(sam.page);
+    expect(waiting).toBeDefined();
 
+    proxy.allowAll();
     await sam.page.reload();
     await sam.viewer.ready(1);
     await expectConverged(documentId, [alex, sam]);

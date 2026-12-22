@@ -89,7 +89,7 @@ test('E13 pending changes are announced before they could be lost, and accounts 
 
   // The next person at this browser sees the local file, but nothing of Sam's account.
   await sam.page.getByRole('button', { name: 'Sign in' }).first().click();
-  await sam.page.getByRole('dialog').getByRole('button', { name: 'Create an account' }).click();
+  await sam.page.getByRole('dialog').getByRole('button', { name: 'Create account' }).click();
   const dialog = sam.page.getByRole('dialog', { name: 'Create account' });
   await dialog.getByLabel('Username').fill(`${sam.username}-2`);
   await dialog.getByLabel('Display name').fill('Somebody else');

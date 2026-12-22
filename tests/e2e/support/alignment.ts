@@ -40,7 +40,9 @@ export function expectYellowOver(colorAt: Colorful, items: readonly TextItem[]):
     const samples = Array.from({ length: 60 }, (_, index) => colorAt(onText(item, (index + 0.5) / 60, 0.25)));
     const tinted = samples.filter(isYellowish).length;
     expect(tinted, `tinted samples on "${item.text}"`).toBeGreaterThan(30);
-    expect(isYellowish(colorAt(besideText(item, 0.5, 0.95))) || isYellowish(colorAt(besideText(item, 0.5, -0.1)))).toBe(true);
+    // Under the first letter, inside the tolerance. Single points can hit ink or the blended edge.
+    const start = [0.5, 1, 1.5, 2].map((points) => colorAt(besideText(item, points, -0.1)));
+    expect(start.some(isYellowish), `tint at the start of "${item.text}"`).toBe(true);
   }
 }
 

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { fixturePath } from '../support/pdf';
+import { fixturePage } from '../support/geometry';
+import { fixturePath, fixtures } from '../support/pdf';
 import { readTable } from '../support/storage';
 import { openPdf } from '../support/viewer';
 
@@ -44,22 +45,25 @@ test('E12 files that cannot be used are refused one by one and nothing is stored
 });
 
 test('E12 a full disk quota refuses the import and keeps what is there', async ({ page, context, baseURL }) => {
+  // The application itself takes about 8 MB of this, so a small document fits and a large one does not.
+  // The limit is set first, because the browser remembers for a while how much space was free.
+  const devtools = await context.newCDPSession(page);
+  await devtools.send('Storage.overrideQuotaForOrigin', { origin: new URL(baseURL ?? '').origin, quotaSize: 20 * MEBIBYTE });
   await page.goto('/');
   const viewer = await openPdf(page, 'text-mixed-sizes.pdf');
-  await viewer.addNote({ rotate: 0, mediaBox: [0, 0, 612, 792], cropBox: [0, 0, 612, 792], items: [] }, [300, 420], 'Kept');
+  await viewer.addNote(fixturePage(fixtures['text-mixed-sizes.pdf'], 0), [300, 420], 'Kept');
   await page.getByRole('link', { name: 'Library' }).click();
   const before = await readTable(page, 'annotations');
 
-  const devtools = await context.newCDPSession(page);
-  await devtools.send('Storage.overrideQuotaForOrigin', { origin: new URL(baseURL ?? '').origin, quotaSize: 1024 });
-  const large = Buffer.concat([readFileSync(fixturePath('text-mixed-sizes.pdf')), Buffer.alloc(8 * MEBIBYTE, '\n')]);
+  const large = Buffer.concat([readFileSync(fixturePath('text-mixed-sizes.pdf')), Buffer.alloc(22 * MEBIBYTE, '\n')]);
   await page.getByTestId('file-input').setInputFiles({ name: 'too much.pdf', mimeType: 'application/pdf', buffer: large });
   await expect(page.getByRole('alert').filter({ hasText: /storage space/i })).toBeVisible();
   expect(await readTable(page, 'documents')).toHaveLength(1);
   expect(await readTable(page, 'annotations')).toEqual(before);
 
-  await devtools.send('Storage.overrideQuotaForOrigin', { origin: new URL(baseURL ?? '').origin });
+  // What fits can still be stored.
   await page.getByRole('link', { name: 'text-mixed-sizes' }).click();
   await viewer.ready(1);
   await expect(page.getByRole('article')).toContainText('Kept');
+  await viewer.addNote(fixturePage(fixtures['text-mixed-sizes.pdf'], 0), [300, 300], 'Added afterwards');
 });
