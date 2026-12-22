@@ -182,4 +182,15 @@ public sealed class AccountTests(PostgresServer postgres, TestApp app) : IClassF
         Assert.Equal([document.Id], (await first.GetAsync<DocumentListResponse>("/api/documents")).Documents.Select(item => item.Id));
         Assert.Empty((await second.GetAsync<DocumentListResponse>("/api/documents")).Documents);
     }
+
+    [Theory]
+    [InlineData("nul\0byte")]
+    [InlineData("")]
+    [InlineData("no such name")]
+    public async Task SignInWithAnImpossibleNameFailsLikeAnyOther(string username)
+    {
+        using var client = app.CreateClient();
+
+        await client.LoginAsync(username, ApiClient.Password).ShouldBeProblemAsync(401, "invalid_credentials");
+    }
 }

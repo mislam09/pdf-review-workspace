@@ -49,12 +49,13 @@ public sealed partial class AccountService(
     /// </summary>
     public async Task<AppUser?> SignInAsync(LoginRequest request)
     {
-        if (request.Password.Length > CredentialRules.MaxPasswordLength || request.Username.Length > CredentialRules.MaxUsernameLength)
+        if (request.Password.Length > CredentialRules.MaxPasswordLength)
         {
             return null;
         }
 
-        var user = await users.FindByNameAsync(request.Username);
+        // A name that no account can have is not looked up. It may contain characters PostgreSQL rejects.
+        var user = CredentialRules.IsUsername(request.Username) ? await users.FindByNameAsync(request.Username) : null;
         if (user is null || await users.IsLockedOutAsync(user))
         {
             SpendVerificationTime(request.Password);
