@@ -90,7 +90,7 @@ public sealed class DocumentStorage
         {
             long size = 0;
             int read;
-            while ((read = await ReadUploadAsync(source, buffer, cancellationToken)) > 0)
+            while ((read = await ReadUploadAsync(source, buffer, maxBytes, cancellationToken)) > 0)
             {
                 size += read;
                 if (size > maxBytes)
@@ -114,11 +114,16 @@ public sealed class DocumentStorage
     /// A connection that breaks off surfaces as an IOException, just like a disk error would. Only the
     /// first is the client's doing, so the two are told apart where the bytes are read.
     /// </summary>
-    private static async ValueTask<int> ReadUploadAsync(Stream source, Memory<byte> buffer, CancellationToken cancellationToken)
+    private static async ValueTask<int> ReadUploadAsync(Stream source, Memory<byte> buffer, long maxBytes, CancellationToken cancellationToken)
     {
         try
         {
             return await source.ReadAsync(buffer, cancellationToken);
+        }
+        catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            // The web server counts the whole request, and it reads ahead of the check in CopyAsync.
+            throw new ApiException(FileTooLarge(maxBytes));
         }
         catch (IOException exception) when (exception is not BadHttpRequestException)
         {

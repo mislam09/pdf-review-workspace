@@ -55,6 +55,11 @@ public sealed class ProtectionTests(PostgresServer postgres)
         await client.SendOperationsAsync(document.Id, TestOperation.Note(body: new string('x', 17 * 1024 * 1024))).ShouldBeProblemAsync(413, "payload_too_large");
         await client.UploadAsync(HandmadePdf.OfSize((25 * 1024 * 1024) + 1)).ShouldBeProblemAsync(413, "file_too_large");
         Assert.Equal(HttpStatusCode.Created, (await client.UploadAsync(HandmadePdf.OfSize(25 * 1024 * 1024))).StatusCode);
+        // Without a declared length, the web server's own limit on the request notices first.
+        using var undeclared = ApiClient.UploadForm(
+            new Dictionary<string, string> { ["publishKey"] = Guid.NewGuid().ToString(), ["title"] = "T", ["originalName"] = "n.pdf", ["sha256"] = new('0', 64) },
+            new StreamContent(new UnseekableStream(new byte[26 * 1024 * 1024])));
+        await client.SendAsync(HttpMethod.Post, "/api/documents", undeclared).ShouldBeProblemAsync(413, "file_too_large");
 
         // The largest batch the rules allow still fits: 100 comments of 10,000 three-byte characters.
         var batch = Enumerable.Range(0, 100).Select(_ => TestOperation.Note(body: new string('審', 10_000))).ToArray();
@@ -143,6 +148,20 @@ public sealed class ProtectionTests(PostgresServer postgres)
             using var request = new HttpRequestMessage(HttpMethod.Post, "/api/documents") { Content = form };
             request.Headers.Add("X-CSRF-TOKEN", token);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.SendRawAsync(request, cancellation.Token));
+        }
+    }
+
+    /// <summary>A body whose length nobody knows in advance, so it is sent in chunks.</summary>
+    private sealed class UnseekableStream(byte[] content) : ReadOnlyStream
+    {
+        private int position;
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var count = Math.Min(buffer.Length, content.Length - position);
+            content.AsMemory(position, count).CopyTo(buffer);
+            position += count;
+            return ValueTask.FromResult(count);
         }
     }
 }
