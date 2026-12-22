@@ -25,6 +25,12 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 
 var services = builder.Services;
 var configuration = builder.Configuration;
+if (configuration["Secrets:Directory"] is { Length: > 0 } secrets)
+{
+    // One file per setting, named like the environment variable. Unlike variables, files do not
+    // show up in "docker inspect" and are not inherited by child processes.
+    configuration.AddKeyPerFile(secrets, optional: false);
+}
 
 // Two sections are needed while services are being registered. All of them are validated on start.
 var hosting = configuration.GetSection(HostingOptions.Section).Get<HostingOptions>() ?? new HostingOptions();

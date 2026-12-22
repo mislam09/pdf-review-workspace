@@ -179,6 +179,7 @@ public sealed class HostingTests(PostgresServer postgres)
     [InlineData("Storage:RootPath", "")]
     [InlineData("Storage:OrphanMinimumAge", "00:59:00")]
     [InlineData("RateLimits:ConcurrentUploads", "0")]
+    [InlineData("Secrets:Directory", "/does/not/exist")]
     [InlineData("RateLimits:Auth:Requests", "0")]
     [InlineData("Hosting:KnownProxies:0", "proxy.internal")]
     [InlineData("Accounts:SessionLifetime", "00:00:00")]
@@ -226,5 +227,19 @@ public sealed class HostingTests(PostgresServer postgres)
         Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
         Assert.Equal("same-origin", response.Headers.GetValues("Cross-Origin-Opener-Policy").Single());
         Assert.Contains("camera=()", response.Headers.GetValues("Permissions-Policy").Single(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SecretsCanComeFromFiles()
+    {
+        var secrets = Directory.CreateTempSubdirectory("prw-secrets-");
+        await File.WriteAllTextAsync(
+            Path.Combine(secrets.FullName, "ConnectionStrings__Default"), await postgres.CreateDatabaseAsync() + "\n", TestContext.Current.CancellationToken);
+
+        await using var app = await TestApp.StartAsync(postgres, ("ConnectionStrings:Default", ""), ("Secrets:Directory", secrets.FullName));
+
+        using var client = await app.CreateClient().RegisterAsync();
+        await client.PublishAsync();
+        secrets.Delete(recursive: true);
     }
 }
