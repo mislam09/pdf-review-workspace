@@ -12,6 +12,8 @@ export interface RenderedTextLayer {
   readonly element: HTMLElement;
   /** One element per text item, in the order of PdfHandle.getTextContent(). */
   readonly items: readonly HTMLElement[];
+  /** Rotation of the page in degrees; the elements only know their angle on the unrotated page. */
+  readonly pageRotation: number;
 }
 
 function subscribeToPixelRatio(onChange: () => void): () => void {
@@ -132,7 +134,6 @@ export function useTextLayer(
   hostRef: RefObject<HTMLElement | null>,
   page: PDFPageProxy,
   className: string,
-  endOfContentClassName: string,
   onError: (error: Error) => void,
 ): RenderedTextLayer | null | undefined {
   const [built, setBuilt] = useState<{ page: PDFPageProxy; layer: RenderedTextLayer | null } | null>(null);
@@ -159,11 +160,8 @@ export function useTextLayer(
       element.style.removeProperty('height');
       await textLayer.render();
       if (!isCurrent) return;
-      const endOfContent = document.createElement('div');
-      endOfContent.className = endOfContentClassName;
-      element.append(endOfContent);
       host.replaceChildren(element);
-      setBuilt({ page, layer: { element, items: textLayer.textDivs } });
+      setBuilt({ page, layer: { element, items: textLayer.textDivs, pageRotation: page.rotate } });
     };
     build().catch((reason: unknown) => {
       if (!isCurrent) return;
@@ -176,7 +174,7 @@ export function useTextLayer(
       textLayer?.cancel();
       host.replaceChildren();
     };
-  }, [hostRef, page, className, endOfContentClassName]);
+  }, [hostRef, page, className]);
 
   return built?.page === page ? built.layer : undefined;
 }

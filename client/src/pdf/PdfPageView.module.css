@@ -124,22 +124,11 @@
 }
 
 /*
- * While text is being selected this covers the empty parts of the page. Without it, moving
- * the pointer off the text would extend the selection to the end of the page.
+ * Set on the root element while text on the page is being selected. Only the page's text can
+ * be selected then, and useTextGestures decides what a pointer beside it refers to.
  */
-.endOfContent {
-  position: absolute;
-  inset: 100% 0 0;
-  cursor: default;
+.selecting {
   user-select: none;
-}
-
-.selecting .endOfContent {
-  top: 0;
-}
-
-.textLayer span {
-  z-index: 1;
 }
 
 /* --------------------------------------------------------------------------- marks */

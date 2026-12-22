@@ -157,13 +157,7 @@ function LoadedPage({
 
   const viewport = useMemo(() => page.getViewport({ scale: zoom }), [page, zoom]);
   const canvas = useCanvas(canvasRef, page, viewport, attempt);
-  const textLayer = useTextLayer(
-    textRef,
-    page,
-    styles.textLayer ?? '',
-    styles.endOfContent ?? '',
-    (error) => onError?.(error),
-  );
+  const textLayer = useTextLayer(textRef, page, styles.textLayer ?? '', (error) => onError?.(error));
   const state = canvas.state === 'ready' && textLayer === undefined ? 'rendering' : canvas.state;
 
   const reportOutcome = useEffectEvent(() => {
@@ -203,9 +197,7 @@ function LoadedPage({
     findMarkAt(placements, viewport, clientToPage({ element: event.currentTarget, viewport }, event.clientX, event.clientY));
 
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
-    // The second click of a double click and the end of a drag select text, not marks.
-    if (event.detail > 1 || !pointer.isClick(event) || (textLayer && selectedRange(textLayer.element))) return;
-    onSelectMark(markAt(event)?.id ?? null);
+    if (pointer.isPlainClick(event)) onSelectMark(markAt(event)?.id ?? null);
   };
 
   const hover = (id: string | null) => {

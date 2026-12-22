@@ -2,6 +2,7 @@ import { LIMITS } from '../domain/model';
 import { rotatePoint, type TextBox } from './geometry';
 import { clientToPage, type PageFrame } from './pageFrame';
 import { joinLines } from './textFlow';
+import type { RenderedTextLayer } from './usePageRendering';
 
 /** Part of the text of one text-layer element. */
 export interface TextSlice {
@@ -23,6 +24,41 @@ export function selectedRange(layer: HTMLElement): Range | null {
   if (!layer.contains(range.startContainer)) range.setStart(layer, 0);
   if (!layer.contains(range.endContainer)) range.setEnd(layer, layer.childNodes.length);
   return linesInRange(range, layer).some((line) => line.length > 0) ? range : null;
+}
+
+export interface TextPosition {
+  readonly node: Node;
+  readonly offset: number;
+}
+
+/**
+ * The place in the text that a pointer beside it refers to: on the line at the pointer's
+ * height, at the end nearest to it. Coordinates are those of pointer events. Returns null
+ * when the page has no text or the place is not on screen.
+ */
+export function nearestTextPosition(
+  { element, items, pageRotation }: RenderedTextLayer,
+  x: number,
+  y: number,
+): TextPosition | null {
+  let nearest: { box: DOMRect; toLine: number; alongLine: number } | null = null;
+  for (const item of items) {
+    if (!item.textContent.trim()) continue;
+    const box = item.getBoundingClientRect();
+    const across = Math.max(box.left - x, 0, x - box.right);
+    const down = Math.max(box.top - y, 0, y - box.bottom);
+    // Lines of sideways text stand next to each other instead of below each other.
+    const isSideways = Math.abs(Math.sin((displayedAngle(item, pageRotation) * Math.PI) / 180)) > Math.SQRT1_2;
+    const [toLine, alongLine] = isSideways ? [across, down] : [down, across];
+    if (!nearest || toLine < nearest.toLine || (toLine === nearest.toLine && alongLine < nearest.alongLine)) {
+      nearest = { box, toLine, alongLine };
+    }
+  }
+  if (!nearest) return null;
+  const { box } = nearest;
+  const within = (value: number, start: number, end: number) => Math.max(start + 1, Math.min(value, end - 1));
+  const caret = document.caretPositionFromPoint(within(x, box.left, box.right), within(y, box.top, box.bottom));
+  return caret && element.contains(caret.offsetNode) ? { node: caret.offsetNode, offset: caret.offset } : null;
 }
 
 /** Collects the selected text, grouped into the lines that PDF.js found on the page. */
