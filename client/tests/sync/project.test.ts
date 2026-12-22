@@ -142,3 +142,26 @@ describe('permissions', () => {
     expect(item?.options).toMatchObject({ restoreAsNew: false, discard: true });
   });
 });
+
+it('does not take more work per operation when there are more of them', () => {
+  const readsPerOperation = (marks: number): number => {
+    let reads = 0;
+    const counted = (target: OutboxRecord): OutboxRecord =>
+      new Proxy(target, {
+        get(record, field) {
+          reads += 1;
+          return Reflect.get(record, field) as unknown;
+        },
+      });
+    const operations = Array.from({ length: marks }, (_, index) => [
+      operation(create('refused'), `mark-${index}`, { state: 'rejected', code: 'entity_limit_reached' }),
+      operation({ type: 'reply.create', payload: { annotationId: `mark-${index}`, body: 'waiting' } }, `reply-${index}`, { parentId: `mark-${index}` }),
+      operation({ type: 'annotation.update', payload: { color: 'blue', body: 'edited' } }, `known-${index}`),
+    ]).flat();
+    const annotations = Array.from({ length: marks }, (_, index) => mark(`known-${index}`));
+    const { attention, marks: visible } = project({ viewer: viewer(), annotations, replies: [], operations: operations.map(counted) });
+    expect([attention.length, visible.length, attention[0]?.dependents.length]).toEqual([marks, marks, 1]);
+    return reads / operations.length;
+  };
+  expect(readsPerOperation(2000)).toBeLessThan(2 * readsPerOperation(20));
+});

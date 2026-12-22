@@ -118,15 +118,21 @@ export function compareAge(
   return a.id < b.id ? -1 : 1;
 }
 
-function groupByEntity(operations: readonly OutboxRecord[]): Map<string, OutboxRecord[]> {
+function groupBy(
+  operations: readonly OutboxRecord[],
+  keyOf: (operation: OutboxRecord) => string,
+): Map<string, OutboxRecord[]> {
   const groups = new Map<string, OutboxRecord[]>();
   for (const operation of operations) {
-    const group = groups.get(operation.entityId);
+    const key = keyOf(operation);
+    const group = groups.get(key);
     if (group) group.push(operation);
-    else groups.set(operation.entityId, [operation]);
+    else groups.set(key, [operation]);
   }
   return groups;
 }
+
+const entityOf = (operation: OutboxRecord): string => operation.entityId;
 
 /** Plays each entity's outbox over its canonical state, stopping at the first refused operation. */
 function projectEntities<T extends Annotation | Reply>(
@@ -231,8 +237,8 @@ function optionsFor(
 export function project(input: ProjectionInput): Projection {
   const { viewer } = input;
   const author: Author = viewer;
-  const markChains = groupByEntity(input.operations.filter((operation) => !isReplyOperation(operation)));
-  const replyChains = groupByEntity(input.operations.filter(isReplyOperation));
+  const markChains = groupBy(input.operations.filter((operation) => !isReplyOperation(operation)), entityOf);
+  const replyChains = groupBy(input.operations.filter(isReplyOperation), entityOf);
 
   const marks = projectEntities(input.annotations, markChains, applyToAnnotation, author);
   const replies = projectEntities(input.replies, replyChains, applyToReply, author);
@@ -288,6 +294,7 @@ function collectAttention(
   for (const entity of input.annotations) canonical.set(entity.id, entity);
   for (const entity of input.replies) canonical.set(entity.id, entity);
 
+  const repliesTo = groupBy(input.operations.filter(isReplyOperation), (operation) => operation.parentId ?? '');
   const items: AttentionItem[] = [];
   for (const [entityId, operations] of [...markChains, ...replyChains]) {
     const start = operations.findIndex(isBlocked);
@@ -298,8 +305,7 @@ function collectAttention(
     const remote = op.remote ?? canonical.get(entityId) ?? null;
     const isReply = isReplyOperation(op);
     const parent = isReply ? visibleMarks.get(op.parentId ?? '')?.entity : undefined;
-    const repliesBelow =
-      op.type === 'annotation.create' ? input.operations.filter((other) => other.parentId === entityId) : [];
+    const repliesBelow = op.type === 'annotation.create' ? (repliesTo.get(entityId) ?? []) : [];
     const shape = mine ?? remote ?? op.base;
     items.push({
       kind: op.state === 'conflict' ? 'conflict' : 'rejected',
