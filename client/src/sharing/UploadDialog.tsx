@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { isAbortError } from '../api/errors';
 import type { ServerLimits } from '../api/contract';
 import { useAccountActions } from '../app/accountActions';
-import { useIsOnline, useSession } from '../app/hooks';
+import { useIsServerReachable, useSession } from '../app/hooks';
+import { ReconnectButton } from '../app/ReconnectButton';
 import { requestMessage } from '../app/requestMessage';
 import { useServices } from '../app/services';
 import type { DocumentRecord } from '../storage/records';
@@ -11,6 +12,11 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { count, formatBytes } from '../ui/format';
 import { Notice } from '../ui/Notice';
+
+const ACCOUNT_NEEDED = {
+  anonymous: 'You need an account on this server.',
+  expired: 'Your session has ended, so you have to sign in again first.',
+};
 
 interface UploadDialogProps {
   readonly document: DocumentRecord;
@@ -22,7 +28,7 @@ interface UploadDialogProps {
 export function UploadDialog({ document, onClose, onStarted }: UploadDialogProps) {
   const { local, online } = useServices();
   const session = useSession();
-  const isConnected = useIsOnline();
+  const isReachable = useIsServerReachable();
   const accountActions = useAccountActions();
   const current = useLiveQuery(() => local.getDocument(document.id), [local, document.id]);
   const review = useLiveQuery(() => local.readReview(document.id), [local, document.id]);
@@ -50,9 +56,9 @@ export function UploadDialog({ document, onClose, onStarted }: UploadDialogProps
     }
   }
 
-  const isSignedIn = session?.status === 'signed-in';
+  const needsAccount = session?.status === 'anonymous' || session?.status === 'expired';
   const tooLarge = describeExcess(document, session?.limits ?? null);
-  const canUpload = isSignedIn && isConnected && tooLarge === null && !isStarting;
+  const canUpload = session?.status === 'signed-in' && isReachable && tooLarge === null && !isStarting;
 
   return (
     <Dialog
@@ -65,13 +71,13 @@ export function UploadDialog({ document, onClose, onStarted }: UploadDialogProps
           <Button onClick={onClose} disabled={isStarting}>
             Cancel
           </Button>
-          {isSignedIn ? (
-            <Button variant="primary" onClick={() => void upload()} disabled={!canUpload}>
-              Upload and share
+          {needsAccount ? (
+            <Button variant="primary" onClick={() => accountActions?.signIn()} disabled={!isReachable}>
+              Sign in
             </Button>
           ) : (
-            <Button variant="primary" onClick={() => accountActions?.signIn()}>
-              Sign in
+            <Button variant="primary" onClick={() => void upload()} disabled={!canUpload}>
+              Upload and share
             </Button>
           )}
         </>
@@ -87,8 +93,12 @@ export function UploadDialog({ document, onClose, onStarted }: UploadDialogProps
         the same account.
       </p>
       <p>Editing pauses during the upload. Afterwards the document stays available offline.</p>
-      {!isSignedIn && <p>You need an account on this server. Nothing is uploaded by signing in.</p>}
-      {!isConnected && <Notice tone="warning">Offline. The document can be uploaded when you are connected again.</Notice>}
+      {needsAccount && <p>{ACCOUNT_NEEDED[session.status]} Nothing is uploaded by signing in.</p>}
+      {!isReachable && (
+        <Notice tone="warning" live actions={<ReconnectButton />}>
+          The server cannot be reached. You can upload the document when the connection is back.
+        </Notice>
+      )}
       {tooLarge && <Notice tone="error">{tooLarge}</Notice>}
       {problem && (
         <Notice tone="error" live>

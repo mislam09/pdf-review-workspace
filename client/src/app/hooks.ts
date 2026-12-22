@@ -40,6 +40,12 @@ export function useSession(): SessionState | null {
   return useObservable(session, () => session?.state ?? null);
 }
 
+/** False while requests are bound to fail: the browser is offline, or the server did not answer the last time. */
+export function useIsServerReachable(): boolean {
+  const session = useSession();
+  return useIsOnline() && session?.status !== 'offline';
+}
+
 /**
  * The account whose shared documents are shown, with the store that holds them. It stays in
  * use while its session is expired or the server is out of reach; null when there is none.

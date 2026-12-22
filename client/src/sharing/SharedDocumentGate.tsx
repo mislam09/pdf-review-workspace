@@ -3,6 +3,7 @@ import { useAccountActions } from '../app/accountActions';
 import { useAccount, useSession } from '../app/hooks';
 import { PageFrame } from '../app/PageFrame';
 import { usePageTitle } from '../app/pageTitle';
+import { ReconnectButton } from '../app/ReconnectButton';
 import { useServices } from '../app/services';
 import { LibraryLink } from '../app/StandaloneLink';
 import type { DocumentRecord } from '../storage/records';
@@ -44,7 +45,7 @@ export function SharedDocumentGate({ documentId, listed }: SharedDocumentGatePro
 
   if (listed && listed.publishedAt === null) {
     const text =
-      'The upload of this document was started on another device and has not finished. Continue it there, or delete the unfinished copy in the list of shared documents.';
+      'The server holds an unfinished copy of this document that only you can see. If its upload was started on another device, continue it there. Otherwise delete the copy in the list of shared documents.';
     return page(title, text, null);
   }
   switch (session.status) {
@@ -62,9 +63,7 @@ export function SharedDocumentGate({ documentId, listed }: SharedDocumentGatePro
       return page(
         listed ? title : 'This document is not on this device',
         'It has to be downloaded first, and the server cannot be reached. It opens by itself when the connection is back.',
-        <Button onClick={() => void online.retryNow().catch((error: unknown) => console.error('Trying again failed', error))}>
-          Try again
-        </Button>,
+        <ReconnectButton />,
       );
     case 'expired':
       return page(

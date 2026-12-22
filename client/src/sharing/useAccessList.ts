@@ -12,8 +12,9 @@ export interface AccessList {
 /**
  * The people and invitations of a document, as the server lists them now. Read again whenever
  * the window receives the focus: somebody may have accepted an invitation in the meantime.
+ * `canAsk` is false while there is no session or no connection.
  */
-export function useAccessList(documentId: string, isOwner: boolean, isSignedIn: boolean) {
+export function useAccessList(documentId: string, isOwner: boolean, canAsk: boolean) {
   const { online } = useServices();
   const [access, setAccess] = useState<AccessList | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -26,7 +27,7 @@ export function useAccessList(documentId: string, isOwner: boolean, isSignedIn: 
   }, [reload]);
 
   useEffect(() => {
-    if (!online || !isSignedIn) return;
+    if (!online || !canAsk) return;
     const { api } = online;
     const controller = new AbortController();
     const { signal } = controller;
@@ -44,7 +45,7 @@ export function useAccessList(documentId: string, isOwner: boolean, isSignedIn: 
       },
     );
     return () => controller.abort();
-  }, [online, documentId, isOwner, isSignedIn, version]);
+  }, [online, documentId, isOwner, canAsk, version]);
 
   return { access, problem, reload };
 }

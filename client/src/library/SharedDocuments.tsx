@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useAccountActions } from '../app/accountActions';
-import { useIsOnline, useObservable, useSession } from '../app/hooks';
+import { useIsOnline, useIsServerReachable, useObservable, useSession } from '../app/hooks';
+import { ReconnectButton } from '../app/ReconnectButton';
 import type { OnlineServices } from '../auth/onlineServices';
 import type { AccountContext } from '../storage/profileStore';
 import { Button } from '../ui/Button';
@@ -69,13 +70,9 @@ function useRefreshedList(online: OnlineServices, { store }: AccountContext): bo
 function ConnectionNotice({ online, username }: { readonly online: OnlineServices; readonly username: string }) {
   const session = useSession();
   const isOnline = useIsOnline();
+  const isReachable = useIsServerReachable();
   const accountActions = useAccountActions();
   const libraryError = useObservable(online.sync, () => online.sync.libraryError);
-  const tryAgain = (
-    <Button onClick={() => void online.retryNow().catch((error: unknown) => console.error('Trying again failed', error))}>
-      Try again
-    </Button>
-  );
 
   if (session?.status === 'expired') {
     return (
@@ -85,9 +82,9 @@ function ConnectionNotice({ online, username }: { readonly online: OnlineService
       </Notice>
     );
   }
-  if (!isOnline || session?.status === 'offline') {
+  if (!isReachable) {
     return (
-      <Notice tone="info" live actions={isOnline ? tryAgain : undefined}>
+      <Notice tone="info" live actions={isOnline ? <ReconnectButton /> : undefined}>
         Offline. Documents that are available offline can be opened and edited. Changes are sent when the server can be
         reached again.
       </Notice>
@@ -95,7 +92,7 @@ function ConnectionNotice({ online, username }: { readonly online: OnlineService
   }
   if (libraryError !== null) {
     return (
-      <Notice tone="warning" live actions={tryAgain}>
+      <Notice tone="warning" live actions={<ReconnectButton />}>
         This list may be out of date. {libraryError}
       </Notice>
     );

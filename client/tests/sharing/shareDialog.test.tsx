@@ -2,6 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { documentHref } from '../../src/app/routes';
+import { SharedLibrary } from '../../src/auth/sharedLibrary';
 import { ReviewCommands } from '../../src/storage/reviewCommands';
 import { addLocalDocument, TestBrowser, user } from '../app/support/openApp';
 import { isUpload } from '../sync/support/fakeBrowser';
@@ -57,6 +58,22 @@ describe('sharing a local document', () => {
     expect(await within(dialog).findByRole('button', { name: 'Upload and share' })).toHaveProperty('disabled', false);
     expect(browser.network.count(isUpload)).toBe(0);
   });
+
+  it('does not ask for an account when only the connection is missing', async () => {
+    const browser = await TestBrowser.create(server, ana);
+    const { id } = await addLocalDocument(browser.local);
+    await (await browser.openTab()).services.stop();
+    browser.network.offline = true;
+    const dialog = await openShareDialog(browser, id);
+    expect(dialog.textContent).toContain('The server cannot be reached.');
+    expect(dialog.textContent).not.toContain('account on this server');
+    expect(within(dialog).queryByRole('button', { name: 'Sign in' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Upload and share' })).toHaveProperty('disabled', true);
+
+    browser.network.offline = false;
+    await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Upload and share' })).toHaveProperty('disabled', false));
+  });
 });
 
 describe('the owner of a shared document', () => {
@@ -105,6 +122,46 @@ describe('the owner of a shared document', () => {
     await within(dialog).findByText(/^None\. An invitation leaves this list/);
     expect(within(dialog).queryByLabelText('Invitation link')).toBeNull();
     expect(server.invitations.list(documentId)[0]?.status).toBe('revoked');
+  });
+
+  it('takes a link off the screen once somebody has used it', async () => {
+    const dialog = await openShareDialog(await TestBrowser.create(server, ana), documentId);
+    await user.click(await within(dialog).findByRole('button', { name: 'Create invitation link' }));
+    const link = await within(dialog).findByLabelText<HTMLInputElement>('Invitation link');
+    const { members } = server.document(documentId);
+    const invited = { id: documentId, title: 'Section 4 draft', ownerName: 'Ana', members };
+    server.invitations.accept(link.value.split('/').pop()!, invited, server.addUser('cleo'));
+
+    window.dispatchEvent(new Event('focus'));
+    await within(dialog).findByText('Cleo');
+    expect(within(dialog).queryByLabelText('Invitation link')).toBeNull();
+  });
+
+  it('is asked to sign in again after the session ended, and sees no names until then', async () => {
+    const browser = await TestBrowser.create(server, ana);
+    const dialog = await openShareDialog(browser, documentId);
+    await within(dialog).findByText('Ben');
+    browser.network.userId = null;
+    await user.click(within(dialog).getByRole('button', { name: 'Create invitation link' }));
+
+    await within(dialog).findByText(/^Your session has ended/);
+    expect(within(dialog).queryByText('Ben')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Create invitation link' })).toBeNull();
+  });
+
+  it('is told about a missing connection rather than asked to sign in', async () => {
+    const browser = await TestBrowser.create(server, ana);
+    const tab = await browser.openTab();
+    await new SharedLibrary(tab.services.api).download(tab.store, documentId);
+    await tab.services.stop();
+    browser.network.offline = true;
+    const dialog = await openShareDialog(browser, documentId);
+    await within(dialog).findByText(/^The server cannot be reached/);
+    expect(within(dialog).queryByRole('button', { name: 'Sign in' })).toBeNull();
+
+    browser.network.offline = false;
+    await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    await within(dialog).findByText('Ben');
   });
 
   it('removes a person only after reading what that means', async () => {
