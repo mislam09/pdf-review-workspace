@@ -29,8 +29,7 @@ public sealed partial class DocumentPublisher(
     public async Task<PublishResult> PublishAsync(Guid ownerId, PublishForm form, CancellationToken cancellationToken)
     {
         var metadata = form.Metadata;
-        var existing = await FindPublishedAsync(ownerId, metadata, cancellationToken);
-        if (existing is null)
+        if (await FindPublishedAsync(ownerId, metadata, cancellationToken) is null)
         {
             // Repeated under a lock before anything is saved. Asking now spares a pointless transfer.
             await RequireQuotaAsync(ownerId, additionalBytes: 0, cancellationToken);
@@ -42,9 +41,10 @@ public sealed partial class DocumentPublisher(
             throw new ApiException(ApiProblem.Unprocessable("checksum_mismatch", "The file that arrived differs from the one that was sent. Try again."));
         }
 
-        if (existing is not null)
+        // A transfer can take minutes. The document may have been published or deleted meanwhile.
+        if (await FindPublishedAsync(ownerId, metadata, cancellationToken) is { } existing)
         {
-            return new PublishResult(existing.Value, Created: false);
+            return new PublishResult(existing, Created: false);
         }
 
         var pageBoxes = await InspectAsync(upload, cancellationToken);

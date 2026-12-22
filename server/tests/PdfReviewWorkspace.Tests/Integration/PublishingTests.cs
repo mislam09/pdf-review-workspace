@@ -374,6 +374,57 @@ public sealed class PublishingTests(PostgresServer postgres, TestApp app) : ICla
         Assert.Equal(0, await app.QuerySqlAsync<long>($"SELECT count(*) FROM documents WHERE owner_id = '{client.User.Id}'"));
     }
 
+    [Fact]
+    public async Task DocumentDeletedDuringARepeatedUploadIsPublishedAgain()
+    {
+        using var client = await app.CreateClient().RegisterAsync();
+        var (pdf, publishKey) = (RepositoryFiles.ReadPdf("text-mixed-sizes.pdf"), Guid.NewGuid());
+        var first = await ApiClient.ReadAsync<DocumentDto>(await client.UploadAsync(pdf, publishKey));
+        var paused = new PausedStream(pdf);
+        using var form = ApiClient.UploadForm(
+            new Dictionary<string, string>
+            {
+                ["publishKey"] = publishKey.ToString(),
+                ["title"] = "Again",
+                ["originalName"] = "n.pdf",
+                ["sha256"] = first.Sha256,
+            },
+            new StreamContent(paused));
+
+        var sending = client.SendAsync(HttpMethod.Post, "/api/documents", form);
+        await Eventually.TrueAsync(() => app.ListUnfinishedUploads().Any(path => new FileInfo(path).Length == pdf.Length - 1));
+        await client.SendAsync(HttpMethod.Delete, $"/api/documents/{first.Id}");
+        paused.Resume();
+
+        var response = await sending;
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.NotEqual(first.Id, (await ApiClient.ReadAsync<DocumentDto>(response)).Id);
+    }
+
+    /// <summary>Holds back the last byte of a file until the test allows it.</summary>
+    private sealed class PausedStream(byte[] file) : ReadOnlyStream
+    {
+        private readonly TaskCompletionSource resumed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int position;
+
+        public void Resume() => resumed.SetResult();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var available = file.Length - 1 - position;
+            if (available == 0)
+            {
+                await resumed.Task.WaitAsync(cancellationToken);
+                available = 1;
+            }
+
+            var count = Math.Clamp(available, 0, Math.Min(buffer.Length, file.Length - position));
+            file.AsMemory(position, count).CopyTo(buffer);
+            position += count;
+            return count;
+        }
+    }
+
     /// <summary>Delivers its bytes and then never ends, like an upload over a connection that went silent.</summary>
     private sealed class StallingStream(byte[] start) : ReadOnlyStream
     {
