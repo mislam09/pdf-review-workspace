@@ -6,6 +6,7 @@ import { Dialog } from '../ui/Dialog';
 import { errorMessage } from '../ui/errorMessage';
 import { count } from '../ui/format';
 import { Notice } from '../ui/Notice';
+import { draftsOf, useDrafts } from './drafts';
 import styles from './ExportDialog.module.css';
 import { declaresSignature, exportReview, type ExportFormat } from './exportActions';
 import { useLiveReview } from './useLiveReview';
@@ -34,6 +35,7 @@ interface ExportDialogProps {
 export function ExportDialog({ store, documentId, onClose }: ExportDialogProps) {
   const { live } = useLiveReview(store, documentId);
   const review = live.status === 'ready' ? live.review : null;
+  const hasUnsavedText = useDrafts(draftsOf(store, documentId), (drafts) => drafts.hasUnsavedText);
   const id = useId();
   const [format, setFormat] = useState<ExportFormat>('pdf');
   const [isSigned, setIsSigned] = useState(false);
@@ -125,6 +127,9 @@ export function ExportDialog({ store, documentId, onClose }: ExportDialogProps) 
           {count(undecided, 'change')} listed under “Changes need attention” {undecided === 1 ? 'is' : 'are'} not
           included.
         </Notice>
+      )}
+      {hasUnsavedText && (
+        <Notice tone="warning">You have written text that is not saved yet. It is not included.</Notice>
       )}
       {isSigned && (
         <Notice tone="warning">

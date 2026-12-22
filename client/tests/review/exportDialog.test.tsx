@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { draftsOf } from '../../src/review/drafts';
 import { ExportDialog } from '../../src/review/ExportDialog';
 import { declaresSignature, exportReview } from '../../src/review/exportActions';
 import { CommandError } from '../../src/storage/commandError';
@@ -49,7 +50,11 @@ describe('ExportDialog', () => {
 
   it('says before exporting what the copy will lack', async () => {
     vi.mocked(declaresSignature).mockResolvedValue(true);
+    const drafts = draftsOf(local.store, local.documentId);
+    drafts.placeNote({ pageIndex: 0, point: [10, 10], color: 'blue' });
+    drafts.changeNoteText('Half a thought');
     await show();
+    expect(screen.getByText('You have written text that is not saved yet. It is not included.')).toBeDefined();
     expect(await screen.findByText(/There are no marks in this document/)).toBeDefined();
     expect(await screen.findByText(/signature will not be valid/)).toBeDefined();
   });

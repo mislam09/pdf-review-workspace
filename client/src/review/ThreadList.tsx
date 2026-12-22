@@ -110,11 +110,11 @@ function NoMarks({ canWrite }: { canWrite: boolean }) {
       <p>Choose a tool and mark something on the page.</p>
       <dl>
         <dt>Highlight text</dt>
-        <dd>Drag across a passage.</dd>
+        <dd>For a passage of the text.</dd>
         <dt>Highlight area</dt>
-        <dd>Drag a rectangle over a figure or a scanned page.</dd>
+        <dd>For a figure, or for part of a scanned page.</dd>
         <dt>Add note</dt>
-        <dd>Click a spot on the page and write a comment.</dd>
+        <dd>For a comment on one spot.</dd>
       </dl>
       <p>Every mark gets a number and is listed here with its comments.</p>
     </div>

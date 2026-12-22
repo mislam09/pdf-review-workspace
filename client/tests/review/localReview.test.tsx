@@ -209,13 +209,12 @@ describe('comments', () => {
     await user.click(thread.getByRole('button', { name: 'Reply' }));
     await user.keyboard('An answer');
     await user.click(thread.getByRole('button', { name: 'Send reply' }));
-    await thread.findByText('An answer');
-    await user.click(thread.getByRole('button', { name: 'Edit reply' }));
+    // These buttons are there only once the reply is stored and its form is gone.
+    await user.click(await thread.findByRole('button', { name: 'Edit reply' }));
     await user.clear(thread.getByRole('textbox', { name: 'Reply' }));
     await user.keyboard('A better answer');
     await user.click(thread.getByRole('button', { name: 'Save' }));
-    await thread.findByText('A better answer');
-    await user.click(thread.getByRole('button', { name: 'Delete reply' }));
+    await user.click(await thread.findByRole('button', { name: 'Delete reply' }));
     await waitFor(() => expect(thread.queryByText('A better answer')).toBeNull());
     expect(document.activeElement).toBe(thread.getByRole('button', { name: 'Reply' }));
   });
