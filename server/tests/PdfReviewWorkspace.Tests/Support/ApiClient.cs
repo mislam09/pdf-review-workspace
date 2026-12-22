@@ -76,9 +76,10 @@ public sealed class ApiClient : IDisposable
         return await SendRawAsync(request);
     }
 
-    public async Task<HttpResponseMessage> SendRawAsync(HttpRequestMessage request)
+    /// <summary>Sends a request exactly as given, apart from the cookies.</summary>
+    public async Task<HttpResponseMessage> SendRawAsync(HttpRequestMessage request, CancellationToken? cancellation = null)
     {
-        var response = await http.SendAsync(request, Cancellation);
+        var response = await http.SendAsync(request, cancellation ?? Cancellation);
         if (request.RequestUri!.ToString().Contains("/api/auth/", StringComparison.Ordinal))
         {
             // Tokens are bound to the signed-in user, so signing in or out makes the old one useless.

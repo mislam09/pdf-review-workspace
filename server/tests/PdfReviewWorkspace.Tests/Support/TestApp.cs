@@ -83,6 +83,23 @@ public class TestApp(PostgresServer postgres) : IAsyncLifetime
 
     public ApiClient CreateClient() => new(this);
 
+    public IReadOnlyList<string> ListStoredFiles() => [.. Directory.GetFiles(FilesPath).Select(path => Path.GetFileName(path)).Order()];
+
+    public IReadOnlyList<string> ListUnfinishedUploads() => Directory.GetFiles(UploadsPath);
+
+    /// <summary>
+    /// Makes every insert into a table fail, either right away or only when the transaction commits.
+    /// The latter is how a broken connection or a full disk shows up.
+    /// </summary>
+    public Task BreakInsertsAsync(string table, bool atCommit = false) => ExecuteSqlAsync(
+        $"""
+        CREATE OR REPLACE FUNCTION fail_on_purpose() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'failure injected by a test'; END $$;
+        CREATE CONSTRAINT TRIGGER break_inserts AFTER INSERT ON {table}
+            DEFERRABLE INITIALLY {(atCommit ? "DEFERRED" : "IMMEDIATE")} FOR EACH ROW EXECUTE FUNCTION fail_on_purpose();
+        """);
+
+    public Task RepairInsertsAsync(string table) => ExecuteSqlAsync($"DROP TRIGGER break_inserts ON {table}");
+
     /// <summary>Runs SQL directly against the application's database.</summary>
     public async Task ExecuteSqlAsync(string sql)
     {
