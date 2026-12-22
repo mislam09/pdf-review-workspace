@@ -1,0 +1,4 @@
+# Uploaded files and data-protection keys of a server started with "dotnet run"
+/src/PdfReviewWorkspace.Api/data/
+# The client build is copied here when the image is assembled
+/src/PdfReviewWorkspace.Api/wwwroot/
