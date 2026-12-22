@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Download } from 'lucide-react';
+import type { ProfileStore } from '../storage/profileStore';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { errorMessage } from '../ui/errorMessage';
+import { count } from '../ui/format';
+import { Notice } from '../ui/Notice';
+import styles from './ExportDialog.module.css';
+import { declaresSignature, exportReview, type ExportFormat } from './exportActions';
+
+const FORMATS: { readonly value: ExportFormat; readonly label: string; readonly description: string }[] = [
+  {
+    value: 'pdf',
+    label: 'Annotated PDF',
+    description:
+      'A copy of the document with highlights, areas and numbered notes drawn into the pages. The marks become part of the page and cannot be edited as annotations in other programs.',
+  },
+  {
+    value: 'bundle',
+    label: 'Review bundle (ZIP)',
+    description:
+      'The annotated PDF together with comments.txt, a plain text list of every comment and reply. The numbers in the list match the numbers on the pages.',
+  },
+];
+
+interface ExportDialogProps {
+  readonly store: ProfileStore;
+  readonly documentId: string;
+  readonly onClose: () => void;
+}
+
+export function ExportDialog({ store, documentId, onClose }: ExportDialogProps) {
+  const review = useLiveQuery(() => store.readReview(documentId), [store, documentId]);
+  const [format, setFormat] = useState<ExportFormat>('pdf');
+  const [isSigned, setIsSigned] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isCurrent = true;
+    declaresSignature(store, documentId).then(
+      (signed) => isCurrent && setIsSigned(signed),
+      (error: unknown) => isCurrent && setProblem(errorMessage(error)),
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [store, documentId]);
+
+  async function submit() {
+    if (!review) return;
+    setIsExporting(true);
+    setProblem(null);
+    try {
+      await exportReview(store, review, format);
+      onClose();
+    } catch (error) {
+      console.error('The export failed', error);
+      setProblem(errorMessage(error));
+      setIsExporting(false);
+    }
+  }
+
+  const unsent = review?.counts.unsent ?? 0;
+  const undecided = review?.attention.length ?? 0;
+
+  return (
+    <Dialog
+      title="Export review"
+      width="medium"
+      busy={isExporting}
+      onClose={onClose}
+      onSubmit={() => void submit()}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={isExporting}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" icon={Download} disabled={!review || isExporting}>
+            {isExporting ? 'Exporting' : 'Export'}
+          </Button>
+        </>
+      }
+    >
+      <fieldset className={styles.formats}>
+        <legend className="visually-hidden">Format</legend>
+        {FORMATS.map(({ value, label, description }) => (
+          <label key={value} className={styles.format}>
+            <input
+              type="radio"
+              name="format"
+              value={value}
+              checked={format === value}
+              onChange={() => setFormat(value)}
+            />
+            <span>
+              <strong>{label}</strong>
+              <small>{description}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {unsent > 0 && (
+        <Notice tone="info">
+          The export includes {count(unsent, 'change')} made on this device that the server has not received yet.
+        </Notice>
+      )}
+      {undecided > 0 && (
+        <Notice tone="warning">
+          {count(undecided, 'change')} listed under “Changes need attention” {undecided === 1 ? 'is' : 'are'} not
+          included.
+        </Notice>
+      )}
+      {isSigned && (
+        <Notice tone="warning">
+          This document contains a digital signature. The signature will not be valid in the exported copy. The original
+          stays unchanged.
+        </Notice>
+      )}
+      {problem && (
+        <Notice tone="error" live>
+          {problem}
+        </Notice>
+      )}
+    </Dialog>
+  );
+}
