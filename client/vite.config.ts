@@ -51,7 +51,7 @@ function licenseNotices(): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  const localEdition = mode === 'local';
+  const localEdition = mode === 'local-edition';
   const base = process.env.BASE_PATH ?? (localEdition ? '/pdf-review-workspace/' : '/');
   return {
     base,

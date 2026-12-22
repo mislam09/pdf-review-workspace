@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build": "tsc -b --noEmit && vite build",
-    "build:local": "tsc -b --noEmit && vite build --mode local",
+    "build:local": "tsc -b --noEmit && vite build --mode local-edition",
     "bundle": "vite build"
   },
   "dependencies": {

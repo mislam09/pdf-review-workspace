@@ -14,7 +14,8 @@ RUN npm run bundle --workspace client
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS server
 WORKDIR /src
-COPY server/global.json server/Directory.Build.props server/Directory.Packages.props ./
+# .editorconfig is part of the build: it exempts generated migrations from the code analysis rules.
+COPY server/global.json server/.editorconfig server/Directory.Build.props server/Directory.Packages.props ./
 COPY server/src/PdfReviewWorkspace.Api/PdfReviewWorkspace.Api.csproj server/src/PdfReviewWorkspace.Api/packages.lock.json src/PdfReviewWorkspace.Api/
 RUN dotnet restore src/PdfReviewWorkspace.Api --locked-mode
 COPY server/src/ src/
@@ -26,7 +27,8 @@ COPY --from=server /app ./
 COPY --from=client /src/client/dist ./wwwroot
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
 RUN mkdir -p /data && chown app:app /data
-ENV ASPNETCORE_HTTP_PORTS=8080 Storage__RootPath=/data Storage__KeysPath=/data/keys
+# Diagnostics would open a debugger socket in /tmp, which a deployed server does not need.
+ENV DOTNET_EnableDiagnostics=0 ASPNETCORE_HTTP_PORTS=8080 Storage__RootPath=/data Storage__KeysPath=/data/keys
 USER app
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=4s --start-period=40s --start-interval=1s --retries=5 \
