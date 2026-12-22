@@ -22,7 +22,8 @@
     "fixtures": "npm run generate -w tests/fixtures",
     "quickstart": "node scripts/build-quickstart.mjs",
     "notices": "node scripts/build-notices.mjs",
-    "e2e": "npm run e2e -w tests/e2e"
+    "e2e": "npm run e2e -w tests/e2e",
+    "screenshots": "npm run screenshots -w tests/e2e"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
