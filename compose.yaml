@@ -1,0 +1,73 @@
+# Starts the complete application on http://localhost:8090.
+#   docker compose up --detach --build --wait
+name: pdf-review-workspace
+
+services:
+  # Runs once per installation: writes a random database password and matching connection
+  # string to a private volume. Later starts find the files and change nothing.
+  secrets:
+    image: postgres:17-alpine
+    user: root
+    network_mode: none
+    entrypoint: ["/bin/sh", "-euc"]
+    command:
+      - |
+        cd /secrets
+        if [ ! -s ConnectionStrings__Default ]; then
+          umask 022
+          password="$$(head -c 48 /dev/urandom | base64 | tr -d '/+=\n' | head -c 48)"
+          printf '%s' "$$password" > db-password
+          printf 'Host=db;Port=5432;Database=pdf_review;Username=pdf_review;Password=%s' "$$password" > .pending
+          mv .pending ConnectionStrings__Default
+        fi
+    volumes:
+      - secrets:/secrets
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: pdf_review
+      POSTGRES_USER: pdf_review
+      POSTGRES_PASSWORD_FILE: /run/secrets/app/db-password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - secrets:/run/secrets/app:ro
+    healthcheck:
+      # The temporary server used while the database is initialized has no TCP listener, so checking over TCP waits for the real one.
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "pdf_review", "--dbname", "pdf_review"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    image: pdf-review-workspace:local
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      Secrets__Directory: /run/secrets/app
+    volumes:
+      # Uploaded PDFs and the keys that protect sign-in cookies.
+      - app-data:/data
+      - secrets:/run/secrets/app:ro
+    ports:
+      # Reachable from this computer only. See docs/deployment.md before exposing it further.
+      - "127.0.0.1:${APP_PORT:-8090}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  db-data:
+  app-data:
+  secrets:

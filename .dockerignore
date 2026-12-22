@@ -1,0 +1,20 @@
+# Allow-list: nothing reaches the build context unless it is named here.
+*
+!package.json
+!package-lock.json
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!client
+!server
+!tests/e2e/package.json
+!tests/fixtures/package.json
+client/tests
+client/dist
+client/dist-local
+**/node_modules
+server/tests
+**/bin
+**/obj
+**/.env*
+**/.DS_Store
+**/*.log
