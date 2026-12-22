@@ -1,0 +1,5 @@
+# Adds to the .editorconfig at the repository root.
+
+[src/PdfReviewWorkspace.Api/Persistence/Migrations/*.cs]
+# Written by "dotnet ef migrations add", so style and performance hints do not apply.
+generated_code = true
