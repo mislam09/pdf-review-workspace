@@ -11,10 +11,14 @@ describe('parseRoute', () => {
     [documentHref(ID), { name: 'document', documentId: ID }],
     ['#/invite/ab_C-9', { name: 'invitation', token: 'ab_C-9' }],
     ['#/invite', { name: 'invitation', token: null }],
+    ['#/invite/', { name: 'invitation', token: null }],
+    // Copied out of a sentence, with what followed the link there.
+    ['#/invite/ab_C-9.', { name: 'invitation', token: 'ab_C-9' }],
+    ['#/invite/ab_C-9%20', { name: 'invitation', token: 'ab_C-9' }],
+    ['#/invite/ab_C-9/', { name: 'invitation', token: 'ab_C-9' }],
     ['#/doc/not-an-id', { name: 'unknown' }],
     ['#/doc', { name: 'unknown' }],
     [`${documentHref(ID)}/more`, { name: 'unknown' }],
-    ['#/invite/a/b', { name: 'unknown' }],
     ['#/settings', { name: 'unknown' }],
   ])('reads %j', (hash, route) => {
     expect(parseRoute(hash)).toEqual(route);

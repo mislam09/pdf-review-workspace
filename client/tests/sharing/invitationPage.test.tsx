@@ -50,6 +50,12 @@ describe('InvitationPage', () => {
     expect(JSON.stringify([rows, { ...localStorage }, { ...sessionStorage }, history.state])).not.toContain(token);
   });
 
+  it('reads and hides a link that was copied with the end of a sentence', async () => {
+    await (await TestBrowser.create(server, ben)).openApp(`${inviteHref()}.`);
+    await screen.findByRole('button', { name: 'Accept invitation' });
+    expect(location.hash).toBe('#/invite');
+  });
+
   it('survives creating an account', async () => {
     await (await TestBrowser.create(server)).openApp(inviteHref());
     const main = await screen.findByRole('main');

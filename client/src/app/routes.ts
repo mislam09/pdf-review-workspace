@@ -18,8 +18,8 @@ export function parseRoute(hash: string): Route {
   if (parts.length === 2 && section === 'doc' && /^[0-9a-f-]{36}$/.test(value)) {
     return { name: 'document', documentId: value };
   }
-  if (section === 'invite' && parts.length === 1) return { name: 'invitation', token: null };
-  if (parts.length === 2 && section === 'invite' && /^[\w-]+$/.test(value)) return { name: 'invitation', token: value };
+  // A link copied out of a sentence may bring a period, a quotation mark or a space along.
+  if (section === 'invite') return { name: 'invitation', token: /[\w-]+/.exec(value)?.[0] ?? null };
   return { name: 'unknown' };
 }
 
@@ -37,6 +37,7 @@ export function navigate(href: string, options: { readonly replace?: boolean } =
  * the address, or presses Back on a shared computer, could otherwise use the invitation.
  */
 export function hideInvitationToken(): void {
+  if (location.hash === '#/invite') return;
   history.replaceState(history.state, '', '#/invite');
   // replaceState does not announce the change by itself.
   window.dispatchEvent(new HashChangeEvent('hashchange'));

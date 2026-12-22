@@ -5,6 +5,7 @@ import { useAccountActions } from '../app/accountActions';
 import { useAccount, useSession } from '../app/hooks';
 import { PageFrame } from '../app/PageFrame';
 import { usePageTitle } from '../app/pageTitle';
+import { ReconnectButton } from '../app/ReconnectButton';
 import { requestMessage } from '../app/requestMessage';
 import { documentHref, hideInvitationToken, navigate } from '../app/routes';
 import { useServices } from '../app/services';
@@ -25,9 +26,7 @@ export function InvitationPage({ linkToken }: { readonly linkToken: string | nul
   const [token, setToken] = useState(linkToken);
   // Another link was opened in the same tab.
   if (linkToken !== null && linkToken !== token) setToken(linkToken);
-  useEffect(() => {
-    if (linkToken !== null) hideInvitationToken();
-  }, [linkToken]);
+  useEffect(() => hideInvitationToken(), [linkToken]);
   usePageTitle('Invitation');
 
   return (
@@ -63,15 +62,7 @@ function Invitation({ token }: { readonly token: string }) {
   if (session.status === 'unknown') return <p role="status">Contacting the server</p>;
   if (session.status === 'offline') {
     return (
-      <Notice
-        tone="warning"
-        live
-        actions={
-          <Button onClick={() => void online.retryNow().catch((error: unknown) => console.error('Trying again failed', error))}>
-            Try again
-          </Button>
-        }
-      >
+      <Notice tone="warning" live actions={<ReconnectButton />}>
         The server at {location.host} cannot be reached. The invitation is still here when the connection is back.
       </Notice>
     );
@@ -175,7 +166,7 @@ function InvitationDetails({ token, account, library }: InvitationDetailsProps) 
       </dl>
       {preview.alreadyMember && preview.documentId ? (
         <>
-          <p>You already have access to this document, so the invitation is not used up.</p>
+          <p>You already have access to this document, so there is nothing to accept.</p>
           <StandaloneLink href={documentHref(preview.documentId)}>Open the document</StandaloneLink>
         </>
       ) : (
