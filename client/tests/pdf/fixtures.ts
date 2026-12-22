@@ -39,3 +39,23 @@ export function knownPages(name: string): readonly KnownPage[] {
   if (!pages) throw new Error(`No page data for ${name} in the fixture manifest`);
   return pages;
 }
+
+/**
+ * Displayed position of a user-space point in pixels at `zoom`, from the page's top-left
+ * corner. Worked out by hand for each rotation, independently of the code under test.
+ */
+export function displayedAt(
+  { rotate, cropBox: [x0, y0, x1, y1] }: KnownPage,
+  [x, y]: readonly [number, number],
+  zoom: number,
+): { x: number; y: number } {
+  const byRotation: Record<number, readonly [number, number]> = {
+    0: [x - x0, y1 - y],
+    90: [y - y0, x - x0],
+    180: [x1 - x, y - y0],
+    270: [y1 - y, x1 - x],
+  };
+  const position = byRotation[rotate];
+  if (!position) throw new Error(`Unexpected page rotation ${rotate}`);
+  return { x: position[0] * zoom, y: position[1] * zoom };
+}

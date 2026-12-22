@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { LIMITS, type AnnotationShape, type PdfPoint, type Quad } from '../../src/domain/model';
+import { LIMITS, type AnnotationShape, type Quad } from '../../src/domain/model';
 import { openPdf, type PdfHandle } from '../../src/pdf/engine';
 import {
   cssPointToPdf,
@@ -19,7 +19,7 @@ import {
   type PageViewportLike,
   type TextBox,
 } from '../../src/pdf/geometry';
-import { fixture, knownPages, type KnownPage } from './fixtures';
+import { displayedAt, fixture, knownPages } from './fixtures';
 
 vi.mock('../../src/pdf/pdfjsAssets', () => import('./nodePdfjsAssets'));
 
@@ -33,18 +33,6 @@ const plainPage: PageViewportLike = {
   convertToPdfPoint: (x, y) => [x, 800 - y],
   convertToViewportPoint: (x, y) => [x, 800 - y],
 };
-
-/** Displayed position worked out by hand for each rotation, independently of PDF.js. */
-function expectedCss({ rotate, cropBox: [x0, y0, x1, y1] }: KnownPage, [x, y]: PdfPoint, zoom: number) {
-  const byRotation: Record<number, [number, number]> = {
-    0: [x - x0, y1 - y],
-    90: [y - y0, x - x0],
-    180: [x1 - x, y - y0],
-    270: [y1 - y, x1 - x],
-  };
-  const [cssX, cssY] = byRotation[rotate] as [number, number];
-  return { x: cssX * zoom, y: cssY * zoom };
-}
 
 function expectClose(actual: readonly number[], expected: readonly number[], tolerance: number) {
   expect(actual).toHaveLength(expected.length);
@@ -71,7 +59,7 @@ describe.each(FILES)('conversions on %s', (name) => {
 
     for (const item of page.items) {
       const css = pdfPointToCss(viewport, [item.x, item.y]);
-      const expected = expectedCss(page, [item.x, item.y], zoom);
+      const expected = displayedAt(page, [item.x, item.y], zoom);
       expectClose([css.x, css.y], [expected.x, expected.y], 1e-6);
       expectClose(cssPointToPdf(viewport, css), [item.x, item.y], 0.0005 + 1e-9);
 
