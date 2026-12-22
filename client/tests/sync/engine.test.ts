@@ -224,6 +224,55 @@ describe('concurrent edits', () => {
     expect(await a.attention()).toMatchObject([{ kind: 'conflict', mine: { body: 'typed over the old text' } }]);
   });
 
+  describe('while an unsent edit covers a newer version', () => {
+    let openedOn: number;
+
+    beforeEach(async () => {
+      const laptop = await Device.open(server, alice, documentId);
+      await laptop.edit(mark, 'from the laptop');
+      await laptop.sync();
+      await a.edit(mark, 'from the desktop');
+      // The other version arrives, but only the own text is on screen.
+      await applyChanges(a.store.scope(documentId), await a.api.getChanges(documentId, 1, 200));
+      expect(await a.mark(mark)).toMatchObject({ body: 'from the desktop', pending: true });
+      openedOn = (await a.mark(mark)).revision;
+    });
+
+    const saveForm = async (): Promise<void> => {
+      await a.commands.updateMark(documentId, mark, { body: 'typed without knowing' }, openedOn);
+      await a.sync();
+      expect(server.state(documentId).annotations).toMatchObject([{ body: 'from the laptop' }]);
+      expect(await a.attention()).toMatchObject([
+        { kind: 'conflict', mine: { body: 'typed without knowing' }, remote: { body: 'from the laptop' } },
+      ]);
+    };
+
+    it('an edit form opened then does not overwrite it after the edit is discarded', async () => {
+      await a.commands.discardUnsynchronized(documentId);
+      await saveForm();
+    });
+
+    it('nor after the conflict is settled in favour of the server', async () => {
+      await a.sync();
+      await a.commands.resolveConflict(documentId, (await a.attention())[0]!.op.opId, 'keep', 2);
+      await saveForm();
+    });
+
+    it('nor when it is saved before the edit is sent', saveForm);
+  });
+
+  it('accepts further edits of an own change whose receipt was lost before a snapshot', async () => {
+    a.browser.dropNextResponse(isPush);
+    await a.edit(mark, 'arrived unnoticed');
+    await a.sync();
+    await applySnapshot(a.store.scope(documentId), await a.api.getSnapshot(documentId));
+    await a.edit(mark, 'edited further');
+    await a.sync();
+    expect(await a.attention()).toEqual([]);
+    expect(server.state(documentId).annotations).toMatchObject([{ body: 'edited further', revision: 3 }]);
+    await expectConverged(a);
+  });
+
   it('does not mistake own changes for somebody else\'s while the edit form is open', async () => {
     const { revision } = await a.mark(mark);
     await a.resolve(mark);

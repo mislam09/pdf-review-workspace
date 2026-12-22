@@ -22,7 +22,10 @@ export interface VisibleReply {
   readonly isMine: boolean;
   /** An edit of this reply is listed under "Changes need attention". */
   readonly needsAttention: boolean;
-  /** Pass this value back when saving an edit, as it was when the form was opened. */
+  /**
+   * Newest version the user can have seen. Pass this value back when saving an edit, as it was
+   * when the form was opened. It stays behind the server's while an unsent edit covers a newer version.
+   */
   readonly revision: number;
   readonly permissions: ReplyPermissions;
 }
@@ -93,6 +96,8 @@ interface Projected<T> {
   readonly entity: T;
   readonly pending: boolean;
   readonly blocked: boolean;
+  /** Newest version the user can have seen: an unsent edit covers whatever arrives beneath it. */
+  readonly seenRevision: number;
 }
 
 type ApplyEffect<T> = (current: T | null, effect: OutboxRecord, author: Author) => T | null;
@@ -142,21 +147,29 @@ function projectEntities<T extends Annotation | Reply>(
   author: Author,
 ): Map<string, Projected<T>> {
   const visible = new Map<string, Projected<T>>();
-  for (const entity of canonical) visible.set(entity.id, { entity, pending: false, blocked: false });
+  for (const entity of canonical) {
+    visible.set(entity.id, { entity, pending: false, blocked: false, seenRevision: entity.revision });
+  }
   for (const [entityId, chain] of chains) {
     let entity = visible.get(entityId)?.entity ?? null;
     let pending = false;
     let blocked = false;
+    let coveredFrom: number | null = null;
     for (const operation of chain) {
       if (isBlocked(operation)) {
         blocked = true;
         break;
       }
       entity = apply(entity, operation, author);
-      if (operation.state !== 'acked') pending = true;
+      if (operation.state === 'acked') continue;
+      pending = true;
+      coveredFrom ??= operation.baseRevision;
     }
     if (entity === null) visible.delete(entityId);
-    else visible.set(entityId, { entity, pending, blocked });
+    else {
+      const seenRevision = Math.min(entity.revision, coveredFrom ?? entity.revision);
+      visible.set(entityId, { entity, pending, blocked, seenRevision });
+    }
   }
   return visible;
 }
@@ -245,7 +258,7 @@ export function project(input: ProjectionInput): Projection {
 
   const threads = new Map<string, VisibleReply[]>();
   const orderedReplies = [...replies.values()].sort((a, b) => compareAge(a.entity, b.entity));
-  for (const { entity, pending, blocked } of orderedReplies) {
+  for (const { entity, pending, blocked, seenRevision } of orderedReplies) {
     if (!marks.has(entity.annotationId)) continue;
     const thread = threads.get(entity.annotationId) ?? [];
     threads.set(entity.annotationId, thread);
@@ -259,18 +272,19 @@ export function project(input: ProjectionInput): Projection {
       pending,
       isMine: isAuthor(viewer, entity.authorId),
       needsAttention: blocked,
-      revision: entity.revision,
+      revision: seenRevision,
       permissions: blocked ? { edit: false, delete: false } : permissions,
     });
   }
 
   const visibleMarks = [...marks.values()]
     .sort((a, b) => compareMarks(a.entity, b.entity))
-    .map(({ entity, pending, blocked }, index): VisibleMark => {
+    .map(({ entity, pending, blocked, seenRevision }, index): VisibleMark => {
       const { authorId, deleted: _deleted, ...shown } = entity;
       const permissions = markPermissions(viewer, authorId);
       return {
         ...shown,
+        revision: seenRevision,
         number: index + 1,
         pending,
         isMine: isAuthor(viewer, authorId),

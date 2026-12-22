@@ -83,10 +83,14 @@ function newOperation(
 export function planEdit(edit: Edit, context: EditContext, stamp: Stamp): OutboxPlan {
   const { chain, below } = context;
   const queued = chain.filter((operation) => operation.state === 'queued');
+  // An unsent edit covers any version that arrived after the one it was made on. That newer
+  // version is the unsent edit's own conflict and says nothing about what the author saw.
+  const coveredFrom = chain.find((operation) => operation.state !== 'acked')?.baseRevision ?? Infinity;
   // Somebody replaced this version after it was opened for editing. Keeping the old revision
   // makes the server report a conflict instead of accepting the overwrite. (An existing
   // entity has at least revision 1.)
-  const outdatedBase = context.foreignRevision > context.seenRevision ? Math.max(1, context.seenRevision) : null;
+  const isOutdated = Math.min(context.foreignRevision, coveredFrom) > context.seenRevision;
+  const outdatedBase = isOutdated ? Math.max(1, context.seenRevision) : null;
   const lowered = (revision: number | null): number | null =>
     outdatedBase === null ? revision : Math.min(revision ?? outdatedBase, outdatedBase);
 
