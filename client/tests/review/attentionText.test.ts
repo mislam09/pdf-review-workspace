@@ -31,7 +31,7 @@ async function described() {
   const [item] = attention;
   if (!item) throw new Error('Nothing needs attention');
   const number = marks.find((mark) => mark.id === (item.op.parentId ?? item.op.entityId))?.number ?? null;
-  return describeAttention(item, number, document, viewer);
+  return describeAttention(item, number, document, viewer, attention);
 }
 
 const consequences = ({ choices }: Awaited<ReturnType<typeof described>>) =>
@@ -98,6 +98,21 @@ describe('describeAttention', () => {
       server: { text: null, details: 'Not on the server', changedBy: null },
     });
     expect(consequences(text)).toEqual({ 'Discard my change': 'Deletes your version from this device for good.' });
+  });
+
+  it('says that a refused reply comes back together with its mark', async () => {
+    await bobs.edit(id, 'Much better');
+    await bobs.reply(id, 'A late answer');
+    await alices.remove(id);
+    await alices.sync();
+    expect(consequences(await described())['Restore as a new mark']).toBe(
+      'Adds your version and 1 reply to it as a new mark with its own number. The deleted one stays deleted.',
+    );
+    const { attention, document, viewer } = await bobs.review();
+    const reply = attention.find(({ entityType }) => entityType === 'reply');
+    expect(reply && describeAttention(reply, null, document, viewer, attention).explanation).toBe(
+      'The mark was deleted before your reply reached the server. If you restore the mark as a new one, this reply comes with it.',
+    );
   });
 
   it('lists the replies that wait for a mark the server did not take', async () => {

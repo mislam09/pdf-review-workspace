@@ -56,9 +56,12 @@ export function AttentionList({
 
   return (
     <section className={styles.region} aria-labelledby={headingId}>
-      <h3 id={headingId} ref={heading} tabIndex={-1}>
-        Changes need attention
-      </h3>
+      <div className={styles.heading}>
+        <h3 id={headingId} ref={heading} tabIndex={-1}>
+          Changes need attention
+        </h3>
+        {attention.length > 0 && <span>{attention.length}</span>}
+      </div>
       {unsendable > 0 && <UnsendableChanges count={unsendable} isRevoked={document.access === 'revoked'} onExport={onExport} />}
       {attention.length > 0 && (
         <ul className={styles.entries}>
@@ -66,6 +69,7 @@ export function AttentionList({
             <AttentionEntry
               key={item.op.opId}
               item={item}
+              attention={attention}
               markNumber={numberOf(item.op.parentId ?? item.op.entityId)}
               document={document}
               viewer={viewer}

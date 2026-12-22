@@ -2,11 +2,17 @@
   border-bottom: 1px solid var(--warn-line);
 }
 
-.region h3 {
+.heading {
+  display: flex;
+  justify-content: space-between;
   padding: 9px var(--s4);
   border-bottom: 1px solid var(--warn-line);
   background: var(--warn-soft);
   color: var(--warn);
+  font-variant-numeric: tabular-nums;
+}
+
+.heading h3 {
   font-size: var(--text-m);
   font-weight: 600;
 }

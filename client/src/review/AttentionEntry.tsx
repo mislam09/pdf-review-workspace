@@ -12,6 +12,8 @@ import { useReview } from './reviewContext';
 
 interface AttentionEntryProps {
   readonly item: AttentionItem;
+  /** All changes that need attention, this one included. */
+  readonly attention: readonly AttentionItem[];
   readonly markNumber: number | null;
   readonly document: AttentionDocument;
   readonly viewer: Pick<Viewer, 'userId'>;
@@ -21,12 +23,21 @@ interface AttentionEntryProps {
 }
 
 /** One change the server did not accept, with both versions and the ways to settle it. */
-export function AttentionEntry({ item, markNumber, document, viewer, onGoToPage, onSettled }: AttentionEntryProps) {
+export function AttentionEntry({
+  item,
+  attention,
+  markNumber,
+  document,
+  viewer,
+  onGoToPage,
+  onSettled,
+}: AttentionEntryProps) {
   const { documentId, commands } = useReview();
   const [problem, setProblem] = useState<string | null>(null);
   const [isSettling, setIsSettling] = useState(false);
   const id = useId();
-  const { heading, explanation, mine, server, waitingReplies, choices } = describeAttention(item, markNumber, document, viewer);
+  const description = describeAttention(item, markNumber, document, viewer, attention);
+  const { heading, explanation, mine, server, waitingReplies, choices } = description;
   const { op, pageIndex, remote, entityType } = item;
 
   const apply = async (option: keyof AttentionOptions): Promise<string | null> => {

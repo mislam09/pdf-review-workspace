@@ -108,7 +108,12 @@ function describeHeading({ op, mine, remote, entityType, pageIndex }: AttentionI
   return `${mark && isMark(mark) ? KIND_NAMES[mark.kind] : 'Mark'}${page}`;
 }
 
-function describeReason({ kind, op, mine, remote, entityType }: AttentionItem): string {
+/** My own reply that was refused because this mark had been deleted. */
+const isRefusedReplyTo = (mark: AttentionItem, { op }: AttentionItem): boolean =>
+  op.type === 'reply.create' && op.parentId === mark.op.entityId;
+
+function describeReason(item: AttentionItem, all: readonly AttentionItem[]): string {
+  const { kind, op, mine, remote, entityType } = item;
   const noun = entityType === 'reply' ? 'reply' : 'mark';
   if (kind === 'conflict') {
     if (remote === null || remote.deleted) return `This ${noun} was deleted before your change reached the server.`;
@@ -117,8 +122,11 @@ function describeReason({ kind, op, mine, remote, entityType }: AttentionItem): 
   }
   switch (op.code) {
     case 'parent_deleted':
-    case 'parent_not_found':
-      return 'The mark was deleted before your reply reached the server.';
+    case 'parent_not_found': {
+      const reason = 'The mark was deleted before your reply reached the server.';
+      const isRestorable = all.some((other) => other.options.restoreAsNew && isRefusedReplyTo(other, item));
+      return isRestorable ? `${reason} If you restore the mark as a new one, this reply comes with it.` : reason;
+    }
     case 'not_permitted':
       return 'Your role in this document does not allow this change any more.';
     case 'entity_limit_reached':
@@ -130,11 +138,12 @@ function describeReason({ kind, op, mine, remote, entityType }: AttentionItem): 
   }
 }
 
-function describeChoices(item: AttentionItem, waitingReplies: number): Choice[] {
+const andReplies = (replies: number): string => (replies > 0 ? ` and ${count(replies, 'reply', 'replies')} to it` : '');
+
+function describeChoices(item: AttentionItem, waitingReplies: number, refusedReplies: number): Choice[] {
   const { options, mine, entityType } = item;
   const isReply = entityType === 'reply';
   const touched = touchedParts(item);
-  const replies = waitingReplies > 0 ? ` and ${count(waitingReplies, 'reply', 'replies')} to it` : '';
 
   const reapply = (): string => {
     if (mine === null) return `Deletes the ${isReply ? 'reply' : 'mark'} for everyone, with what the server has now.`;
@@ -156,13 +165,13 @@ function describeChoices(item: AttentionItem, waitingReplies: number): Choice[] 
       label: isReply ? 'Restore as a new reply' : 'Restore as a new mark',
       consequence: isReply
         ? 'Adds your text as a new reply. The deleted one stays deleted.'
-        : `Adds your version${replies} as a new mark with its own number. The deleted one stays deleted.`,
+        : `Adds your version${andReplies(waitingReplies + refusedReplies)} as a new mark with its own number. The deleted one stays deleted.`,
     },
     { option: 'retry', label: 'Try again', consequence: 'Sends your change to the server once more.' },
     {
       option: 'discard',
       label: 'Discard my change',
-      consequence: mine === null ? 'Nothing is lost.' : `Deletes your version${replies} from this device for good.`,
+      consequence: mine === null ? 'Nothing is lost.' : `Deletes your version${andReplies(waitingReplies)} from this device for good.`,
     },
   ];
   return choices.filter(({ option }) => options[option]);
@@ -174,16 +183,18 @@ export function describeAttention(
   markNumber: number | null,
   document: AttentionDocument,
   viewer: Pick<Viewer, 'userId'>,
+  /** Every change that needs attention, because one decision can take another along. */
+  all: readonly AttentionItem[],
 ): AttentionDescription {
   const waitingReplies = item.dependents.flatMap((operation) =>
     operation.type === 'reply.create' && operation.entityId !== item.op.entityId ? [operation.payload.body] : [],
   );
   return {
     heading: describeHeading(item, markNumber),
-    explanation: describeReason(item),
+    explanation: describeReason(item, all),
     mine: describeMine(item),
     server: describeServer(item, document, viewer),
     waitingReplies,
-    choices: describeChoices(item, waitingReplies.length),
+    choices: describeChoices(item, waitingReplies.length, all.filter((other) => isRefusedReplyTo(item, other)).length),
   };
 }
