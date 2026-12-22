@@ -1,0 +1,20 @@
+.chip {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid;
+  border-radius: 3px;
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.chip[data-kind='note'] {
+  height: 22px;
+  border-radius: 11px;
+}

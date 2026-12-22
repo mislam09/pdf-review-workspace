@@ -1,12 +1,25 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useSyncStatus } from '../app/hooks';
-import { libraryHref } from '../app/routes';
-import { openPdf, type PdfHandle } from '../pdf/engine';
-import { PdfPageView } from '../pdf/PdfPageView';
+import { useServices } from '../app/services';
 import type { ProfileStore, ReviewState } from '../storage/profileStore';
+import { LOCAL_PROFILE } from '../storage/records';
 import { ReviewCommands } from '../storage/reviewCommands';
+import type { SyncStatus } from '../sync/status';
+import { Button } from '../ui/Button';
+import { errorMessage } from '../ui/errorMessage';
+import { Notice } from '../ui/Notice';
+import { needsAttention } from './AttentionList';
+import { draftsOf } from './drafts';
 import { ExportDialog } from './ExportDialog';
+import { downloadOriginal } from './exportActions';
+import { ReviewContext } from './reviewContext';
+import { ReviewScreen } from './ReviewScreen';
+import styles from './ReviewWorkspace.module.css';
+import { OpeningPanel, StatePanel } from './StatePanel';
+import { SyncStatusPanel } from './SyncStatusPanel';
+import { TopBar } from './TopBar';
+import { useLiveReview } from './useLiveReview';
+import { useOpenPdf } from './useOpenPdf';
 
 export interface ReviewWorkspaceProps {
   readonly store: ProfileStore;
@@ -18,55 +31,136 @@ export interface ReviewWorkspaceProps {
   readonly notices: ReactNode;
 }
 
-export function ReviewWorkspace({ store, documentId }: ReviewWorkspaceProps) {
-  const review = useLiveQuery(() => store.readReview(documentId), [store, documentId]);
-  const [pdf, setPdf] = useState<PdfHandle | null>(null);
+/** The review page of one document stored on this device. */
+export function ReviewWorkspace({ store, documentId, ...shell }: ReviewWorkspaceProps) {
+  const { live, retry } = useLiveReview(store, documentId);
 
-  useEffect(() => {
-    let handle: PdfHandle | null = null;
-    let isCurrent = true;
-    void (async () => {
-      const opened = await openPdf(await store.readFileBytes(documentId));
-      if (!isCurrent) return void opened.destroy();
-      handle = opened;
-      setPdf(opened);
-    })();
-    return () => {
-      isCurrent = false;
-      void handle?.destroy();
-    };
-  }, [store, documentId]);
-
-  return review && pdf ? <Workspace store={store} review={review} pdf={pdf} /> : <p role="status">Opening the document</p>;
+  switch (live.status) {
+    case 'loading':
+      return <OpeningPanel />;
+    case 'missing':
+      return (
+        <StatePanel standalone heading="This document is not on this device">
+          It may have been removed here, or the link comes from another browser or account.
+        </StatePanel>
+      );
+    case 'failed':
+      return (
+        <StatePanel standalone heading="The review could not be read" actions={<Button onClick={retry}>Try again</Button>}>
+          {errorMessage(live.error)}
+        </StatePanel>
+      );
+    case 'ready':
+      return <OpenReview key={documentId} store={store} review={live.review} {...shell} />;
+  }
 }
 
-function Workspace({ store, review, pdf }: { store: ProfileStore; review: ReviewState; pdf: PdfHandle }) {
-  const { document, marks, counts } = review;
-  const commands = useMemo(() => new ReviewCommands(store), [store]);
+interface OpenReviewProps extends Omit<ReviewWorkspaceProps, 'documentId'> {
+  readonly review: ReviewState;
+}
+
+function OpenReview({ store, review, onShare, onSignIn, notices }: OpenReviewProps) {
+  const { document, counts, marks } = review;
+  const { id: documentId, title, mode, publishKey } = document;
+  const { online } = useServices();
   const status = useSyncStatus(document, counts);
-  const [selected, setSelected] = useState<string | null>(null);
+  const { opening, retry } = useOpenPdf(store, documentId);
   const [isExporting, setIsExporting] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [attentionRequest, setAttentionRequest] = useState(0);
+  const [downloadProblem, setDownloadProblem] = useState<string | null>(null);
+
+  const drafts = draftsOf(store, documentId);
+  const context = useMemo(
+    () => ({ documentId, mode, drafts, commands: new ReviewCommands(store) }),
+    [documentId, mode, drafts, store],
+  );
+
+  // Publishing replaces a local document with a shared one. What was being written moves along.
+  useEffect(() => {
+    if (publishKey !== null) drafts.adopt(draftsOf({ profileId: LOCAL_PROFILE }, publishKey), marks);
+  }, [drafts, publishKey, marks]);
+
+  const download = async () => {
+    setDownloadProblem(null);
+    try {
+      await downloadOriginal(store, document);
+    } catch (error) {
+      setDownloadProblem(errorMessage(error));
+    }
+  };
+
+  const retrySync = () => {
+    online?.retryNow(documentId).catch((error: unknown) => console.error('Synchronizing again failed', error));
+  };
+
+  const startExport = () => setIsExporting(true);
+  // The wrapper collapses while the application has nothing to say about this document.
+  const allNotices = (
+    <div className={styles.notices}>
+      {notices}
+      {downloadProblem && (
+        <Notice tone="error" live actions={<Button onClick={() => setDownloadProblem(null)}>Close</Button>}>
+          {downloadProblem}
+        </Notice>
+      )}
+    </div>
+  );
 
   return (
-    <main>
-      <p>
-        <a href={libraryHref}>Library</a> {document.title} <span role="status">{status.label}</span>{' '}
-        <button onClick={() => setIsExporting(true)}>Export</button>
-      </p>
-      <PdfPageView
-        pdf={pdf}
-        pageIndex={0}
-        zoom={1}
-        marks={marks}
-        selectedMarkId={selected}
-        tool="highlight"
-        color="yellow"
-        onSelectMark={setSelected}
-        onCreate={(shape, quote, pageIndex) =>
-          void commands.createMark(document.id, { ...shape, quote, pageIndex, color: 'yellow', body: '' })
-        }
-      />
-      {isExporting && <ExportDialog store={store} documentId={document.id} onClose={() => setIsExporting(false)} />}
-    </main>
+    <ReviewContext value={context}>
+      <div className={styles.workspace}>
+        <TopBar
+          title={title}
+          status={
+            <SyncStatusPanel
+              status={status}
+              onRetry={online && canRetry(status, review) ? retrySync : null}
+              onSignIn={onSignIn}
+              onShowAttention={
+                needsAttention(review)
+                  ? () => {
+                      setIsDrawerOpen(true);
+                      setAttentionRequest((count) => count + 1);
+                    }
+                  : null
+              }
+            />
+          }
+          onShare={onShare}
+          onDownloadOriginal={() => void download()}
+          onExport={startExport}
+        />
+        {opening.status === 'open' ? (
+          <ReviewScreen
+            review={review}
+            pdf={opening.pdf}
+            notices={allNotices}
+            isDrawerOpen={isDrawerOpen}
+            onDrawerChange={setIsDrawerOpen}
+            attentionRequest={attentionRequest}
+            onExport={startExport}
+          />
+        ) : (
+          <>
+            {allNotices}
+            {opening.status === 'failed' ? (
+              <StatePanel heading="The document could not be displayed" actions={<Button onClick={retry}>Try again</Button>}>
+                {errorMessage(opening.error)} The file and its marks are still on this device. Download saves the file.
+              </StatePanel>
+            ) : (
+              <OpeningPanel />
+            )}
+          </>
+        )}
+      </div>
+      {isExporting && <ExportDialog store={store} documentId={documentId} onClose={() => setIsExporting(false)} />}
+    </ReviewContext>
   );
+}
+
+/** Whether another attempt right now could change the state, instead of a decision or a sign-in. */
+function canRetry({ state, nextRetryAt }: SyncStatus, review: ReviewState): boolean {
+  const isFailure = state === 'attention' && !needsAttention(review) && review.document.access === 'active';
+  return state === 'offline' || nextRetryAt !== null || isFailure;
 }

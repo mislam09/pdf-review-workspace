@@ -1,0 +1,17 @@
+.composer {
+  display: grid;
+  gap: var(--s2);
+  padding: 10px var(--s4) var(--s4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.heading strong {
+  font-weight: 600;
+}

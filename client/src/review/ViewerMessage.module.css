@@ -1,0 +1,35 @@
+.position {
+  position: absolute;
+  right: 0;
+  bottom: var(--s3);
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--s4);
+  pointer-events: none;
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 740px;
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-page);
+}
+
+.message[data-tone='error'] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.text {
+  padding: var(--s1) 0;
+}
+
+.message button {
+  pointer-events: auto;
+}

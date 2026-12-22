@@ -1,0 +1,19 @@
+.zoom {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.percent {
+  min-width: 42px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.trigger {
+  padding-inline: var(--s2);
+  border-color: transparent;
+  background: none;
+  font-variant-numeric: tabular-nums;
+}

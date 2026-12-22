@@ -1,0 +1,17 @@
+.draft {
+  display: grid;
+  gap: var(--s2);
+  padding: 10px var(--s4) var(--s3);
+  border-bottom: 1px solid var(--warn-line);
+  background: var(--warn-soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.result:empty {
+  display: none;
+}

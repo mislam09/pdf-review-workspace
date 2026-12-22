@@ -1,0 +1,14 @@
+.form {
+  display: grid;
+  gap: var(--s2);
+}
+
+.form textarea {
+  max-height: 40vh;
+  field-sizing: content;
+}
+
+.actions {
+  display: flex;
+  gap: var(--s2);
+}

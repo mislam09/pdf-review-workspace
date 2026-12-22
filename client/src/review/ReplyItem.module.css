@@ -1,0 +1,29 @@
+.reply {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.actions {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  margin: -4px -4px 0 0;
+}
+
+@media (max-width: 899px) {
+  .heading {
+    align-items: center;
+  }
+
+  .actions {
+    margin: -8px -10px -8px 0;
+  }
+}

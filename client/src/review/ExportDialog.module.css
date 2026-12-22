@@ -5,6 +5,7 @@
 
 .format {
   display: flex;
+  align-items: flex-start;
   gap: var(--s3);
   padding: var(--s3);
   border: 1px solid var(--line);

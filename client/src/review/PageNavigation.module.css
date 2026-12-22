@@ -1,0 +1,37 @@
+.pages {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.input {
+  width: 42px;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.count {
+  padding: 0 4px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 899px) {
+  .input {
+    height: 40px;
+  }
+}
+
+@media (pointer: coarse) {
+  .input {
+    /* Below 16px, iOS zooms the page when the field receives focus. */
+    font-size: 1rem;
+  }
+}

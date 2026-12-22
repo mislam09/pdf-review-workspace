@@ -1,0 +1,17 @@
+.keyboard {
+  color: var(--ink-2);
+}
+
+.touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .pointer {
+    display: none;
+  }
+
+  .touch {
+    display: inline;
+  }
+}
