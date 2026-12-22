@@ -20,8 +20,13 @@ export async function writeReport(result: BenchmarkResult): Promise<void> {
   const page = await readFile(DOCUMENT_FILE, 'utf8');
   const [before, rest] = split(page, START);
   const [, after] = split(rest, END);
-  await writeFile(RESULTS_FILE, `${JSON.stringify(result, null, 2)}\n`);
+  await writeFile(RESULTS_FILE, `${JSON.stringify(result, roundNumbers, 2)}\n`);
   await writeFile(DOCUMENT_FILE, `${before}${START}\n\n${renderResults(result)}\n\n${END}${after}`);
+}
+
+/** Times come with a dozen decimals that mean nothing. */
+function roundNumbers(_key: string, value: unknown): unknown {
+  return typeof value === 'number' ? Number(value.toFixed(3)) : value;
 }
 
 function split(text: string, separator: string): [string, string] {
