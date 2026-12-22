@@ -289,7 +289,7 @@ describe('changes that need attention', () => {
     expect(screen.queryByRole('button', { name: 'Show changes' })).toBeNull();
 
     opening.error = null;
-    button('Try again').click();
+    (await screen.findByRole('button', { name: 'Try again' })).click();
     await shown;
     expect(await screen.findByRole('button', { name: 'Show changes' })).toBeDefined();
   });
