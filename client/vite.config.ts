@@ -53,6 +53,7 @@ function licenseNotices(): Plugin {
 export default defineConfig(({ mode }) => {
   const localEdition = mode === 'local-edition';
   const base = process.env.BASE_PATH ?? (localEdition ? '/pdf-review-workspace/' : '/');
+  const api = process.env.API_ORIGIN ?? 'http://localhost:5080';
   return {
     base,
     define: { __LOCAL_EDITION__: JSON.stringify(localEdition) },
@@ -66,9 +67,9 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       strictPort: true,
       proxy: {
-        '/api': 'http://localhost:5080',
-        '/health': 'http://localhost:5080',
-        '/hubs': { target: 'http://localhost:5080', ws: true },
+        '/api': api,
+        '/health': api,
+        '/hubs': { target: api, ws: true },
       },
     },
     plugins: [
