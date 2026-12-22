@@ -176,16 +176,6 @@ public sealed class OperationTests(PostgresServer postgres, TestApp app) : IClas
         (await shared.Reviewer.ApplyAsync(shared.Id, valid)).OnlyResult().IsAccepted(1);
     }
 
-    [Fact]
-    public async Task BodyLargerThanAnyValidBatchIsRefused()
-    {
-        var shared = await SharedDocument.CreateAsync(app);
-        var response = await shared.Reviewer.SendOperationsAsync(shared.Id, Note(body: new string('x', 17 * 1024 * 1024)));
-
-        // The test server enforces no body limits, so here the payload rule catches it. KestrelTests covers the limit.
-        (await ApiClient.ReadAsync<OperationsResponse>(response)).OnlyResult().IsRejected(ResultCode.InvalidPayload);
-    }
-
     [Theory]
     [InlineData("<img src=x onerror=alert(1)><script>alert(1)</script>")]
     [InlineData("'; DROP TABLE annotations; --")]

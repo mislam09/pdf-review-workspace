@@ -35,6 +35,9 @@ public sealed record ApiProblem(
     public static ApiProblem UnsupportedMediaType { get; } =
         new(DefaultTitle, StatusCodes.Status415UnsupportedMediaType, "unsupported_media_type", "This address does not accept the content type of the request.");
 
+    public static ApiProblem PayloadTooLarge { get; } =
+        TooLarge("payload_too_large", "The request body is larger than this address accepts.");
+
     public static ApiProblem CsrfInvalid { get; } =
         new(DefaultTitle, StatusCodes.Status400BadRequest, "csrf_invalid", "The request token is missing or out of date. Fetch a new one and try again.");
 
@@ -67,6 +70,17 @@ public sealed record ApiProblem(
 
     public static ApiProblem Validation(string field, string message) =>
         Validation(new Dictionary<string, string[]> { [field] = [message] });
+
+    /// <summary>For errors that the framework reports with nothing but a status code.</summary>
+    public static ApiProblem ForStatus(int status) => status switch
+    {
+        StatusCodes.Status404NotFound => NotFound,
+        StatusCodes.Status405MethodNotAllowed => MethodNotAllowed,
+        StatusCodes.Status413PayloadTooLarge => PayloadTooLarge,
+        StatusCodes.Status415UnsupportedMediaType => UnsupportedMediaType,
+        >= 500 => Internal with { Status = status },
+        _ => BadRequest("validation_failed", "The request is not in the expected format.") with { Status = status },
+    };
 
     public IResult ToResult() =>
         Results.Json(this, ApiJson.Options, "application/problem+json", Status);

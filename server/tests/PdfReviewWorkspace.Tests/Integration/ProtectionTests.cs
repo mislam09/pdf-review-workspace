@@ -1,0 +1,98 @@
+using System.Net;
+using PdfReviewWorkspace.Api.Documents;
+using PdfReviewWorkspace.Tests.Support;
+
+namespace PdfReviewWorkspace.Tests.Integration;
+
+/// <summary>Limits against abuse, and what must not end up in the log.</summary>
+public sealed class ProtectionTests(PostgresServer postgres)
+{
+    [Fact]
+    public async Task SignInAttemptsAreLimitedPerAddress()
+    {
+        await using var app = await TestApp.StartAsync(new KestrelTestApp(postgres), ("RateLimits:Auth:Requests", "3"), ("RateLimits:Auth:WindowSeconds", "60"));
+        using var client = app.CreateClient();
+        for (var i = 0; i < 3; i++)
+        {
+            await client.LoginAsync("someone", ApiClient.Password).ShouldBeProblemAsync(401, "invalid_credentials");
+        }
+
+        // A fresh browser on the same address does not get a new allowance.
+        using var other = app.CreateClient();
+        var limited = await other.LoginAsync("someone.else", ApiClient.Password);
+        await limited.ShouldBeProblemAsync(429, "rate_limited");
+        Assert.InRange(limited.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 1, 60);
+        // Reading is not affected.
+        Assert.Equal(HttpStatusCode.OK, (await other.GetAsync("/api/auth/session")).StatusCode);
+    }
+
+    [Fact]
+    public async Task UploadsOperationsAndInvitationsAreLimitedPerAccount()
+    {
+        await using var app = await TestApp.StartAsync(
+            postgres, ("RateLimits:Uploads:Requests", "1"), ("RateLimits:Operations:Requests", "1"), ("RateLimits:Invitations:Requests", "1"));
+        using var client = await app.CreateClient().RegisterAsync();
+        using var other = await app.CreateClient().RegisterAsync();
+        var document = await client.PublishAsync();
+        await client.ApplyAsync(document.Id, TestOperation.Note());
+        await client.InviteAsync(document.Id, DocumentRole.Viewer);
+
+        await client.UploadAsync(RepositoryFiles.ReadPdf("text-mixed-sizes.pdf")).ShouldBeProblemAsync(429, "rate_limited");
+        await client.SendOperationsAsync(document.Id, TestOperation.Note()).ShouldBeProblemAsync(429, "rate_limited");
+        await client.AcceptAsync("x").ShouldBeProblemAsync(429, "rate_limited");
+        await other.AcceptAsync("x").ShouldBeProblemAsync(404, "invitation_invalid");
+        await other.PublishAsync();
+    }
+
+    [Fact]
+    public async Task BodiesLargerThanAnEndpointNeedsAreRefused()
+    {
+        await using var app = await TestApp.StartAsync(new KestrelTestApp(postgres));
+        using var client = await app.CreateClient().RegisterAsync();
+        var document = await client.PublishAsync();
+
+        await client.SendAsync(HttpMethod.Patch, $"/api/documents/{document.Id}", new { title = new string('x', 70 * 1024) }).ShouldBeProblemAsync(413, "payload_too_large");
+        await client.SendOperationsAsync(document.Id, TestOperation.Note(body: new string('x', 17 * 1024 * 1024))).ShouldBeProblemAsync(413, "payload_too_large");
+        await client.UploadAsync(HandmadePdf.OfSize((25 * 1024 * 1024) + 1)).ShouldBeProblemAsync(413, "file_too_large");
+        Assert.Equal(HttpStatusCode.Created, (await client.UploadAsync(HandmadePdf.OfSize(25 * 1024 * 1024))).StatusCode);
+
+        // The largest batch the rules allow still fits: 100 comments of 10,000 three-byte characters.
+        var batch = Enumerable.Range(0, 100).Select(_ => TestOperation.Note(body: new string('審', 10_000))).ToArray();
+        Assert.Equal(100, (await client.ApplyAsync(document.Id, batch)).LatestSequence);
+        Assert.False((await client.GetAsync("/api/auth/session")).Headers.Contains("Server"));
+    }
+
+    [Fact]
+    public async Task LogContainsNoPersonalContentOrSecrets()
+    {
+        await using var app = await TestApp.StartAsync(postgres);
+        const string comment = "Private-comment-text";
+        const string fileName = "Private-file-name.pdf";
+        const string title = "Private-title";
+        using var client = await app.CreateClient().RegisterAsync("Private-display-name");
+        using var guest = await app.CreateClient().RegisterAsync("Private-guest-name");
+        var document = await ApiClient.ReadAsync<DocumentDto>(
+            await client.UploadAsync(RepositoryFiles.ReadPdf("text-mixed-sizes.pdf"), title: title, originalName: fileName));
+        await client.PostAsync<DocumentDto>($"/api/documents/{document.Id}/publish/complete");
+        var csrfToken = await client.GetCsrfTokenAsync();
+        var invitation = await client.InviteAsync(document.Id, DocumentRole.Reviewer);
+        await guest.AcceptAsync(invitation);
+        await client.ApplyAsync(document.Id, TestOperation.Highlight(body: comment, quote: comment), TestOperation.Note(x: -5000, body: comment));
+        await client.SendAsync(HttpMethod.Post, "/api/auth/register", new { username = client.User.Username, displayName = "Private", password = ApiClient.Password });
+        await client.LoginAsync(client.User.Username, "wrong-" + ApiClient.Password);
+
+        // Database errors are logged in full, and their text could quote the values that were being written.
+        await app.BreakInsertsAsync("operation_receipts");
+        await client.SendOperationsAsync(document.Id, TestOperation.Note(body: comment)).ShouldBeProblemAsync(500, "internal_error");
+
+        var log = string.Join('\n', app.Log.Lines);
+        Assert.Contains("failure injected by a test", log, StringComparison.Ordinal);
+        Assert.Contains(document.Id.ToString(), log, StringComparison.Ordinal);
+        string[] secrets =
+        [
+            comment, fileName, title, "Private-", ApiClient.Password, invitation, csrfToken, client.User.Username, guest.User.Username,
+            .. client.Cookies.GetAllCookies().Select(cookie => cookie.Value),
+        ];
+        Assert.All(secrets, secret => Assert.DoesNotContain(secret, log, StringComparison.Ordinal));
+    }
+}

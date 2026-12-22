@@ -87,6 +87,7 @@ if (hosting.CreateForwardedHeadersOptions() is { } forwardedHeaders)
 
 app.UseSecurityHeaders();
 app.UseExceptionHandler();
+app.UseStatusCodePages(error => ApiProblem.ForStatus(error.HttpContext.Response.StatusCode).WriteAsync(error.HttpContext));
 if (hosting.Https)
 {
     app.UseHsts();

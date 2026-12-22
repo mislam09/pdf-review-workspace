@@ -18,10 +18,8 @@ public sealed partial class ProblemExceptionHandler(ILogger<ProblemExceptionHand
         {
             case ApiException api:
                 return api.Problem;
-            case BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge }:
-                return ApiProblem.TooLarge("payload_too_large", "The request body is larger than this endpoint accepts.");
-            case BadHttpRequestException:
-                return ApiProblem.BadRequest("validation_failed", "The request is not in the expected format.");
+            case BadHttpRequestException badRequest:
+                return ApiProblem.ForStatus(badRequest.StatusCode);
         }
 
         if (IsDatabaseUnavailable(exception))

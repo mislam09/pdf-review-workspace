@@ -46,19 +46,10 @@ public static class StaticSite
         {
             RouteEndpoint => next(context),
             null => Fallback(context, files).ExecuteAsync(context),
-            var refusal => RefuseAsync(context, refusal),
+            // The address exists, but not with this method or content type. Routing has put an
+            // endpoint of its own in place that sets the status code.
+            var refusal => refusal.RequestDelegate!(context),
         });
-    }
-
-    /// <summary>
-    /// Routing knows the address but not with this method or content type, and has put an endpoint of
-    /// its own in place that sets the status code. Only the problem document is missing.
-    /// </summary>
-    private static async Task RefuseAsync(HttpContext context, Endpoint refusal)
-    {
-        await refusal.RequestDelegate!(context);
-        var problem = context.Response.StatusCode == StatusCodes.Status405MethodNotAllowed ? ApiProblem.MethodNotAllowed : ApiProblem.UnsupportedMediaType;
-        await problem.WriteAsync(context);
     }
 
     private static IResult Fallback(HttpContext context, IFileProvider files)

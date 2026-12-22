@@ -23,11 +23,11 @@ public sealed class ApiClient : IDisposable
     private readonly HttpClient http;
     private string? csrfToken;
 
-    public ApiClient(TestApp app)
+    public ApiClient(TestApp app, Uri address)
     {
         http = new HttpClient(new CookieContainerHandler(Cookies) { InnerHandler = app.CreateHandler() })
         {
-            BaseAddress = app.BaseAddress,
+            BaseAddress = address,
             Timeout = TimeSpan.FromMinutes(2),
         };
     }

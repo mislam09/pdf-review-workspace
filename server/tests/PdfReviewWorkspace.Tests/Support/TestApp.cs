@@ -94,7 +94,7 @@ public class TestApp(PostgresServer postgres) : IAsyncLifetime
         GC.SuppressFinalize(this);
     }
 
-    public ApiClient CreateClient() => new(this);
+    public ApiClient CreateClient(Uri? address = null) => new(this, address ?? BaseAddress);
 
     /// <summary>The way to the server, without cookies and without following redirects.</summary>
     public HttpMessageHandler CreateHandler() =>
