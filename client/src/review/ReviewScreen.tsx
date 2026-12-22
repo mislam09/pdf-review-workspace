@@ -103,11 +103,13 @@ export function ReviewScreen({
     if (document.activeElement?.closest('[data-mark-id]')) focusThread(markId);
   };
 
-  const leaveTool = () => {
-    flushSync(() => changeTool('select'));
-    // The focus goes away with the drawing layer or the form of the note, if it was there.
+  /** For changes that may remove what has the focus. The page is where the reading goes on. */
+  const keepFocus = (change: () => void) => {
+    flushSync(change);
     if (document.activeElement === document.body) viewer.current?.focus();
   };
+
+  const leaveTool = () => keepFocus(() => changeTool('select'));
 
   const commentOnSavedMark = () => {
     if (!selected) return;
@@ -203,11 +205,11 @@ export function ReviewScreen({
           message={
             <PageMessage
               message={message}
-              onClose={() => setMessage(null)}
+              onClose={() => keepFocus(() => setMessage(null))}
               savedNumber={message?.kind === 'saved' && message.markId === selected?.id ? selected.number : null}
               onAddComment={!isCommentsVisible && selected?.body === '' ? commentOnSavedMark : null}
               onRestoreText={!isCommentsVisible && discarded ? restoreText : null}
-              onForgetText={() => drafts.forgetDiscarded()}
+              onForgetText={() => keepFocus(() => drafts.forgetDiscarded())}
               hasNoText={search.status === 'done' && !search.documentHasText}
               newTool={unavailable ? null : marking.newTool}
               isComposing={notePlace !== null}

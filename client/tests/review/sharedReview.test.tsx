@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Device } from '../sync/support/device';
 import { FakeServer, type ServerUser } from '../sync/support/fakeServer';
 import { installBrowserFeatures } from './support/browserFeatures';
-import { documentText } from './support/engineStandIn';
+import { documentText, opening } from './support/engineStandIn';
 import { showWorkspace, threads, threadWith } from './support/workspace';
 
 vi.mock('../../src/pdf/engine', () => import('./support/engineStandIn'));
@@ -275,6 +275,23 @@ describe('changes that need attention', () => {
     expect(region.getByText('An answer that took a while')).toBeDefined();
     await user.click(region.getByRole('button', { name: 'Discard my change' }));
     await waitFor(async () => expect(await bobs.operations()).toEqual([]));
+  });
+
+  it('does not lead to the changes while the document itself cannot be shown', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    await bobs.createNote('Written offline');
+    const scope = bobs.store.scope(documentId);
+    await scope.transact(() => scope.patchDocument({ access: 'revoked' }));
+    opening.error = new Error('Worker crashed');
+    const shown = show();
+    (await screen.findByRole('button', { name: 'Changes need attention' })).click();
+    expect(await screen.findByText(/no longer have access/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Show changes' })).toBeNull();
+
+    opening.error = null;
+    button('Try again').click();
+    await shown;
+    expect(await screen.findByRole('button', { name: 'Show changes' })).toBeDefined();
   });
 
   it('offers changes that can never be sent for export and asks before they are discarded', async () => {

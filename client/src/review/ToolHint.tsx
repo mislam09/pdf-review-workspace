@@ -14,7 +14,7 @@ interface Hint {
 const HINTS: Record<Exclude<ReviewTool, 'select'>, Hint> = {
   highlight: {
     pointer: 'Drag across text to highlight it.',
-    // The button may have no visible label where touch is used, so its icon is shown as well.
+    // On narrow screens the button shows only a part of its name, so its icon is shown as well.
     touch: (
       <>
         Press and hold to select text, then tap{' '}

@@ -335,6 +335,11 @@ describe('narrow screens', () => {
     await user.click(button('Cancel'));
     await user.click(button('Restore text'));
     expect(screen.getByLabelText('Comment')).toHaveProperty('value', 'Not so sure');
+
+    await user.click(button('Cancel'));
+    await user.click(button('Close message'));
+    expect(screen.queryByRole('button', { name: 'Restore text' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Page view' }));
   });
 });
 

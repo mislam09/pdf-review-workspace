@@ -122,7 +122,8 @@ function OpenReview({ store, review, onShare, onSignIn, notices }: OpenReviewPro
               onRetry={online && canRetry(status, review) ? retrySync : null}
               onSignIn={onSignIn}
               onShowAttention={
-                needsAttention(review)
+                // The list is part of the open document, so there is nothing to show without one.
+                needsAttention(review) && opening.status === 'open'
                   ? () => {
                       setIsDrawerOpen(true);
                       setIsAttentionRequested(true);
