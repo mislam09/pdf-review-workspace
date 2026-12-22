@@ -1,0 +1,13 @@
+.account {
+  max-width: min(260px, 50vw);
+  color: var(--ink);
+}
+
+.account svg {
+  flex: none;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

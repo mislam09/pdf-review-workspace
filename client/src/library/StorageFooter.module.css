@@ -1,0 +1,13 @@
+.footer {
+  display: grid;
+  gap: var(--s1);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-wrap: pretty;
+}
+
+.footer p {
+  max-width: 100ch;
+}

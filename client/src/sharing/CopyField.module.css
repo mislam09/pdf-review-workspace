@@ -1,0 +1,32 @@
+.field {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s2);
+  align-items: end;
+}
+
+/* The field and its button are equally high. */
+.row input,
+.row button {
+  min-height: 34px;
+}
+
+.hint {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+
+@media (pointer: coarse), (max-width: 899px) {
+  .row input,
+  .row button {
+    min-height: 40px;
+  }
+}

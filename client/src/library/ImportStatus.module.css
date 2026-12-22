@@ -1,0 +1,37 @@
+.status {
+  display: grid;
+  gap: var(--s2);
+}
+
+.checking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  padding: 6px 6px 6px var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.checking p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checking button {
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  /* The bar and the button share the line below the name. */
+  .checking p {
+    flex-basis: 100%;
+  }
+}
+
+.failures {
+  display: grid;
+  gap: var(--s1);
+  margin-top: var(--s1);
+}

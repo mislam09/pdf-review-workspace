@@ -1,0 +1,28 @@
+.section {
+  display: grid;
+  gap: var(--s2);
+}
+
+.heading {
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* Hidden overflow would cut off the menus, so the corners are rounded one by one. */
+.list > :first-child {
+  border-radius: 5px 5px 0 0;
+}
+
+.list > :last-child {
+  border-radius: 0 0 5px 5px;
+}
+
+.list > :only-child {
+  border-radius: 5px;
+}

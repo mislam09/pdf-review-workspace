@@ -7,7 +7,8 @@ import { useMemo, useSyncExternalStore } from 'react';
 export type Route =
   | { readonly name: 'library' }
   | { readonly name: 'document'; readonly documentId: string }
-  | { readonly name: 'invitation'; readonly token: string }
+  /** The token is null once it has been taken out of the address. */
+  | { readonly name: 'invitation'; readonly token: string | null }
   | { readonly name: 'unknown' };
 
 export function parseRoute(hash: string): Route {
@@ -17,7 +18,8 @@ export function parseRoute(hash: string): Route {
   if (parts.length === 2 && section === 'doc' && /^[0-9a-f-]{36}$/.test(value)) {
     return { name: 'document', documentId: value };
   }
-  if (parts.length === 2 && section === 'invite' && /^[\w-]+$/.test(value)) return { name: 'invitation', token: value };
+  // A link copied out of a sentence may bring a period, a quotation mark or a space along.
+  if (section === 'invite') return { name: 'invitation', token: /[\w-]+/.exec(value)?.[0] ?? null };
   return { name: 'unknown' };
 }
 
@@ -28,6 +30,17 @@ export const documentHref = (documentId: string): string => `#/doc/${documentId}
 export function navigate(href: string, options: { readonly replace?: boolean } = {}): void {
   if (options.replace) location.replace(href);
   else location.hash = href;
+}
+
+/**
+ * Takes an invitation token out of the address bar and this tab's history. Anyone who sees
+ * the address, or presses Back on a shared computer, could otherwise use the invitation.
+ */
+export function hideInvitationToken(): void {
+  if (location.hash === '#/invite') return;
+  history.replaceState(history.state, '', '#/invite');
+  // replaceState does not announce the change by itself.
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
 function subscribe(listener: () => void): () => void {

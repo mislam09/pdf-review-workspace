@@ -1,0 +1,11 @@
+.download {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+}
+
+.amount {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}

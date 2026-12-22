@@ -3,6 +3,8 @@ import type {
   AnnotationDto,
   ChangeDto,
   DocumentDto,
+  InvitationDto,
+  MemberDto,
   OperationResultDto,
   ReplyDto,
   ServerLimits,
@@ -10,6 +12,8 @@ import type {
 } from '../../../src/api/contract';
 import { ANNOTATION_COLORS, LIMITS, type DocumentRole } from '../../../src/domain/model';
 import type { Operation } from '../../../src/domain/operations';
+import { FakeInvitations, type InvitedDocument } from './fakeInvitations';
+import { HttpProblem } from './httpProblem';
 
 const PAGE_WIDTH = 612;
 const PAGE_HEIGHT = 792;
@@ -68,16 +72,6 @@ const LIMITS_BODY: ServerLimits = {
   documentsPerUser: 20,
 };
 
-class HttpProblem extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    readonly errors?: Record<string, string[]>,
-  ) {
-    super(code);
-  }
-}
-
 function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   if (typeof value === 'object' && value !== null) {
@@ -99,6 +93,7 @@ export class FakeServer {
   readonly acceptedTexts = new Set<string>();
   /** For every text that was accepted as an edit, the text it replaced. */
   readonly replacedTexts = new Map<string, string>();
+  readonly invitations = new FakeInvitations(() => this.tick());
   private readonly hubListeners = new Set<(message: HubMessage) => void>();
   private time = Date.parse('2026-01-05T09:00:00.000Z');
   private csrfGeneration = 0;
@@ -200,6 +195,7 @@ export class FakeServer {
       return { documents: own.map((document) => this.describe(document, user.id)) };
     }
     if (path === 'documents' && method === 'POST') return this.create(request.body as FormData, user.id);
+    if (parts[0] === 'invitations') return this.redeemInvitation(`${method} ${path}`, request.body as { token: string }, user);
 
     const document = this.documents.get(parts[1] ?? '');
     const role = document?.members.get(user.id);
@@ -227,6 +223,23 @@ export class FakeServer {
         requireOwner();
         document.publishedAt ??= this.tick();
         return this.describe(document, user.id);
+      case 'GET members':
+        return { members: this.members(document) };
+      case 'GET invitations':
+        requireOwner();
+        return { invitations: this.invitations.list(document.id) };
+      case 'POST invitations':
+        requireOwner();
+        if (!document.publishedAt) throw new HttpProblem(409, 'publication_incomplete');
+        return this.invitations.create(document.id, (request.body as { role: InvitationDto['role'] }).role);
+      case `DELETE invitations/${parts[3]}`:
+        requireOwner();
+        this.invitations.revoke(document.id, parts[3]!);
+        return undefined;
+      case `DELETE members/${parts[3]}`:
+        requireOwner();
+        this.removeMember(document, parts[3]!);
+        return undefined;
       case 'GET file':
         return new Response(document.bytes);
       case 'GET snapshot':
@@ -238,6 +251,35 @@ export class FakeServer {
       default:
         throw new HttpProblem(404, 'not_found');
     }
+  }
+
+  private redeemInvitation(route: string, { token }: { token: string }, user: ServerUser): unknown {
+    const document = this.documents.get(this.invitations.documentIdOf(token));
+    if (!document) throw new HttpProblem(404, 'invitation_invalid');
+    const invited: InvitedDocument = {
+      id: document.id,
+      title: document.title,
+      ownerName: this.users.get(document.ownerId)!.displayName,
+      members: document.members,
+    };
+    if (route === 'POST invitations/preview') return this.invitations.preview(token, invited, user.id);
+    if (route !== 'POST invitations/accept') throw new HttpProblem(404, 'not_found');
+    const alreadyMember = this.invitations.accept(token, invited, user);
+    if (!alreadyMember) this.emit({ type: 'access', documentId: document.id, userId: user.id });
+    return { document: this.describe(document, user.id), alreadyMember };
+  }
+
+  private members(document: ServerDocument): MemberDto[] {
+    return [...document.members].map(([userId, role]) => {
+      const { username, displayName } = this.users.get(userId)!;
+      return { userId, username, displayName, role, joinedAt: document.createdAt };
+    });
+  }
+
+  private removeMember(document: ServerDocument, userId: string): void {
+    if (userId === document.ownerId) throw new HttpProblem(409, 'cannot_remove_owner');
+    // Removing somebody who is not a member succeeds, so that a retry is harmless.
+    if (document.members.delete(userId)) this.emit({ type: 'access', documentId: document.id, userId });
   }
 
   private routeAuth(request: FakeRequest, userId: string | null, signInAs: (id: string | null) => void): unknown {
@@ -262,6 +304,9 @@ export class FakeServer {
         const input = request.body as { username: string; displayName: string; password: string };
         if (input.password.length < 10) {
           throw new HttpProblem(400, 'validation_failed', { password: ['Use at least 10 characters.'] });
+        }
+        if ([...this.users.values()].some(({ username }) => username === input.username)) {
+          throw new HttpProblem(409, 'username_taken');
         }
         const user = { id: randomUUID(), ...input };
         this.users.set(user.id, user);

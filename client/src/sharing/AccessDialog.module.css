@@ -1,0 +1,7 @@
+.intro {
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--ink-2);
+}
