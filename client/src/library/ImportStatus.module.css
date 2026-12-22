@@ -23,6 +23,13 @@
   margin-left: auto;
 }
 
+@media (max-width: 760px) {
+  /* The bar and the button share the line below the name. */
+  .checking p {
+    flex-basis: 100%;
+  }
+}
+
 .failures {
   display: grid;
   gap: var(--s1);

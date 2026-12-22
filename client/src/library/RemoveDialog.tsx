@@ -100,8 +100,8 @@ function Consequences({ review: { document, marks } }: { readonly review: Review
   }
   return (
     <p>
-      This permanently deletes {list}. They are stored only in this browser, so nothing can bring them back. The file you
-      opened them from is not touched.
+      This permanently deletes {list}. The application keeps no other copy, so this cannot be undone. The PDF file you
+      opened is not touched.
     </p>
   );
 }

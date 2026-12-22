@@ -83,11 +83,15 @@
   font-size: var(--text-s);
 }
 
-/* "Last opened Today, 14:05" in a line, but the time above its label in a column. */
+/* "Last opened: Today, 14:05" in a line, but the time above its label in a column. */
 .activity {
   display: flex;
   flex-direction: row-reverse;
   gap: 4px;
+}
+
+.activity small::after {
+  content: ':';
 }
 
 .actions {
@@ -147,7 +151,8 @@
     color: var(--ink-2);
   }
 
-  .facts > :not(time)::before {
+  .facts > :not(time)::before,
+  .activity small::after {
     content: none;
   }
 

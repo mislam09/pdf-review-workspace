@@ -31,8 +31,8 @@ export function EmptyLibrary({ onOpenFile }: { readonly onOpenFile: (files: read
   return (
     <div className={styles.empty}>
       <p>
-        No documents yet. Choose “Open PDF” to read a file, mark text and areas, and write notes. The original file is
-        never changed.
+        No local documents yet. Choose “Open PDF” to read a file, mark text and areas, and write notes. The original file
+        is never changed.
       </p>
       <p>
         <Button icon={BookOpen} onClick={() => void openQuickstart()} disabled={isLoading}>
