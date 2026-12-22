@@ -6,7 +6,7 @@ import { findTarget, formKey, type FormDraft } from './drafts';
 import { useReview } from './reviewContext';
 import styles from './StrandedDrafts.module.css';
 
-/** Forms whose mark or reply was deleted by somebody else while they were open. */
+/** Forms whose mark or reply does not exist any more, usually because somebody else deleted it. */
 export function strandedForms(forms: ReadonlyMap<string, FormDraft>, marks: readonly VisibleMark[]): FormDraft[] {
   return [...forms.values()].filter((form) => findTarget(form, marks) === null && form.text.trim() !== '');
 }
@@ -29,7 +29,7 @@ function StrandedDraft({ form }: { form: FormDraft }) {
 
   return (
     <section className={styles.draft} aria-label="Unsaved text">
-      <p role="alert">{what} was deleted while you were writing. Your text was not saved.</p>
+      <p role="alert">{what} was deleted. Your text was not saved.</p>
       <TextArea label="Your text" hideLabel readOnly rows={3} value={form.text} />
       <div className={styles.actions}>
         <Button onClick={() => void copy()}>Copy text</Button>

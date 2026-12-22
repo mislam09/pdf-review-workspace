@@ -53,6 +53,10 @@
   color: var(--ink-2);
 }
 
+.details time {
+  white-space: nowrap;
+}
+
 .choices {
   display: grid;
   gap: 10px;

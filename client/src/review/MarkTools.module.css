@@ -11,19 +11,20 @@
 }
 
 .fromSelection {
-  gap: 6px;
   padding-inline: 10px;
 }
 
 .colorTrigger {
-  gap: 4px;
-  padding-inline: 6px;
   border-color: transparent;
   background: none;
 }
 
-/* Where the row gets tight, the tools keep their icons and lose their short labels. */
-@media (max-width: 1399px) {
+.short {
+  display: none;
+}
+
+/* Where the toolbar gets tight, the tools keep their icons and lose their short labels. */
+@media (min-width: 900px) and (max-width: 1399px) {
   .text {
     position: absolute;
     width: 1px;
@@ -40,16 +41,47 @@
   }
 }
 
+/* In the bar at the lower edge the labels are captions below the icons. */
 @media (max-width: 899px) {
   .tools {
-    gap: var(--s1);
+    gap: 2px;
+  }
+
+  .tools [role='radiogroup']:not(.colors) label,
+  .fromSelection,
+  .colorTrigger {
+    flex-direction: column;
+    gap: 2px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 2px;
+  }
+
+  .fromSelection {
+    border-color: transparent;
+    background: none;
+  }
+
+  /* As high as the icons beside it, so that all captions share one line. */
+  .colorTrigger > :first-child {
+    width: 17px;
+    height: 17px;
+  }
+
+  .text {
+    font-size: var(--text-xs);
+    line-height: 14px;
+  }
+
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
   }
 
   .colors label {
     min-width: 40px;
-  }
-
-  .fromSelection {
-    width: 40px;
   }
 }

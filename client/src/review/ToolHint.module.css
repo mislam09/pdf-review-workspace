@@ -6,6 +6,14 @@
   display: none;
 }
 
+.control {
+  white-space: nowrap;
+}
+
+.control svg {
+  vertical-align: -3px;
+}
+
 @media (pointer: coarse) {
   .pointer {
     display: none;

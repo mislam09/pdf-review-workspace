@@ -19,7 +19,7 @@ interface ReplyItemProps {
 }
 
 export function ReplyItem({ reply, mark, showsActions }: ReplyItemProps) {
-  const { documentId, commands, drafts } = useReview();
+  const { documentId, commands, drafts, announce } = useReview();
   const item = useRef<HTMLLIElement>(null);
   const form = useForm('reply-edit', reply.id);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -30,6 +30,7 @@ export function ReplyItem({ reply, mark, showsActions }: ReplyItemProps) {
     setProblem(null);
     try {
       await commands.deleteReply(documentId, reply.id, reply.revision);
+      announce('Reply deleted.');
       // This entry is about to disappear, and the focus would go with it.
       item.current?.closest('article')?.querySelector<HTMLElement>('[data-opens="reply"]')?.focus();
     } catch (error) {

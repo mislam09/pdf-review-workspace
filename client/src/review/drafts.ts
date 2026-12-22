@@ -3,11 +3,16 @@ import type { AnnotationColor, PdfPoint } from '../domain/model';
 import type { ProfileStore } from '../storage/profileStore';
 import type { VisibleMark, VisibleReply } from '../sync/project';
 
-/** A note that has a place on the page but is not stored yet. */
-export interface NoteDraft {
+export interface NotePlace {
   readonly pageIndex: number;
   readonly point: PdfPoint;
   readonly color: AnnotationColor;
+}
+
+/** A note that has a place on the page but is not stored yet. */
+export interface NoteDraft {
+  /** Stays the same object while the text is written, so that the page is not drawn again for every letter. */
+  readonly place: NotePlace;
   readonly text: string;
 }
 
@@ -69,13 +74,18 @@ export class ReviewDrafts {
   }
 
   /** Starts a note, or moves the one being written to another place. */
-  placeNote(place: Omit<NoteDraft, 'text'>): void {
-    this.#change({ note: { ...place, text: this.#state.note?.text ?? '' }, discarded: null });
+  placeNote(place: NotePlace): void {
+    this.#change({ note: { place, text: this.#state.note?.text ?? '' }, discarded: null });
   }
 
-  changeNote(change: Partial<Pick<NoteDraft, 'text' | 'color'>>): void {
+  changeNoteText(text: string): void {
     const { note } = this.#state;
-    if (note) this.#change({ note: { ...note, ...change } });
+    if (note) this.#change({ note: { ...note, text } });
+  }
+
+  changeNoteColor(color: AnnotationColor): void {
+    const { note } = this.#state;
+    if (note) this.#change({ note: { ...note, place: { ...note.place, color } } });
   }
 
   /** To be called after the note was stored. */
@@ -199,13 +209,12 @@ export function draftsOf(store: Pick<ProfileStore, 'profileId'>, documentId: str
   return drafts;
 }
 
-export function useDrafts(drafts: ReviewDrafts): DraftState {
-  return useSyncExternalStore(drafts.subscribe, drafts.getState);
-}
-
-/** Only the new note, for parts of the screen that must not follow every keystroke in a form. */
-export function useNoteDraft(drafts: ReviewDrafts): NoteDraft | null {
-  return useSyncExternalStore(drafts.subscribe, () => drafts.getState().note);
+/**
+ * Follows one part of the drafts. Components that read only what they need are not rendered
+ * again for every letter typed elsewhere. `read` must return a stable value.
+ */
+export function useDrafts<Part>(drafts: ReviewDrafts, read: (drafts: ReviewDrafts) => Part): Part {
+  return useSyncExternalStore(drafts.subscribe, () => read(drafts));
 }
 
 function warnBeforeLeaving(event: BeforeUnloadEvent): void {

@@ -1,6 +1,6 @@
 import { MessageSquarePlus, Pencil, Trash2 } from 'lucide-react';
-import { memo, useEffect, useRef, useState } from 'react';
-import { ANNOTATION_COLORS } from '../domain/model';
+import { memo, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { ANNOTATION_COLORS, type AnnotationColor } from '../domain/model';
 import { MARK_COLORS } from '../pdf/markLayout';
 import { reveal } from '../pdf/reveal';
 import type { VisibleMark } from '../sync/project';
@@ -28,13 +28,6 @@ interface ThreadProps {
   readonly isHovered: boolean;
   readonly onSelect: (markId: string, pageIndex: number) => void;
   readonly onHover: (markId: string | null) => void;
-  /** A thread that gets resolved leaves the list. */
-  readonly hidesResolved: boolean;
-  /**
-   * To be called before the thread is removed. The function it returns moves the keyboard focus
-   * to a neighbour afterwards, because the focus would be lost together with the thread.
-   */
-  readonly expectRemoval: (markId: string) => () => void;
 }
 
 /** One mark with its comment and replies. The actions appear once it is selected. */
@@ -44,11 +37,10 @@ export const Thread = memo(function Thread({
   isHovered,
   onSelect,
   onHover,
-  hidesResolved,
-  expectRemoval,
 }: ThreadProps) {
-  const { documentId, commands, drafts } = useReview();
+  const { documentId, commands, drafts, announce } = useReview();
   const article = useRef<HTMLElement>(null);
+  const goToButton = useRef<HTMLButtonElement>(null);
   const commentForm = useForm('comment', mark.id);
   const replyForm = useForm('reply', mark.id);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -60,6 +52,12 @@ export const Thread = memo(function Thread({
     if (!isSelected && document.activeElement instanceof HTMLTextAreaElement) return;
     return reveal(article.current);
   }, [isSelected, isHovered]);
+
+  /** A press anywhere on the thread leads to its page, except on what is used without looking at the page. */
+  const select = (event: MouseEvent<HTMLElement>) => {
+    const control = event.target instanceof Element ? event.target.closest('button, form, dialog, [role="menu"]') : null;
+    if (control === null || control === goToButton.current) onSelect(mark.id, mark.pageIndex);
+  };
 
   /** After a form closes, the focus goes back to the button that opened it. */
   const focusOpener = (kind: FormKind) => article.current?.querySelector<HTMLElement>(`[data-opens="${kind}"]`)?.focus();
@@ -76,17 +74,21 @@ export const Thread = memo(function Thread({
   const remove = () =>
     run(async () => {
       setIsConfirming(false);
-      const passFocusOn = expectRemoval(mark.id);
       await commands.deleteMark(documentId, mark.id, mark.revision);
       drafts.discardFormsOfMark(mark.id);
-      passFocusOn();
+      announce(`Mark ${mark.number} deleted.`);
     });
 
   const toggleResolved = () =>
     run(async () => {
-      const passFocusOn = hidesResolved && !mark.resolved ? expectRemoval(mark.id) : null;
       await commands.setResolved(documentId, mark.id, !mark.resolved, mark.revision);
-      passFocusOn?.();
+      announce(`Mark ${mark.number} ${mark.resolved ? 'reopened' : 'resolved'}.`);
+    });
+
+  const changeColor = (color: AnnotationColor) =>
+    run(async () => {
+      await commands.updateMark(documentId, mark.id, { color }, mark.revision);
+      announce(`Mark ${mark.number} is ${MARK_COLORS[color].label.toLowerCase()} now.`);
     });
 
   const losesOtherText = mark.replies.length > 0 || (!mark.isMine && mark.body !== '');
@@ -104,13 +106,19 @@ export const Thread = memo(function Thread({
       data-hovered={isHovered || undefined}
       data-resolved={mark.resolved || undefined}
       aria-label={`Mark ${mark.number}`}
-      onClick={() => onSelect(mark.id, mark.pageIndex)}
+      onClick={select}
       onPointerEnter={() => onHover(mark.id)}
       onPointerLeave={() => onHover(null)}
     >
       <div className={styles.heading}>
         {/* The press reaches the thread, which selects itself. For the keyboard this is its way in. */}
-        <button type="button" className={styles.goTo} aria-label={`Go to mark ${mark.number}`} aria-current={isSelected}>
+        <button
+          ref={goToButton}
+          type="button"
+          className={styles.goTo}
+          aria-label={`Go to mark ${mark.number}`}
+          aria-current={isSelected}
+        >
           <NumberChip number={mark.number} color={mark.color} kind={mark.kind} resolved={mark.resolved} />
         </button>
         <Byline item={mark}>{mark.resolved && <span className={styles.resolved}>Resolved</span>}</Byline>
@@ -123,7 +131,7 @@ export const Thread = memo(function Thread({
                   label: MARK_COLORS[color].label,
                   sample: <ColorSample color={color} />,
                   checked: color === mark.color,
-                  onSelect: () => void run(() => commands.updateMark(documentId, mark.id, { color }, mark.revision)),
+                  onSelect: () => void changeColor(color),
                 }))}
                 trigger={(props) => (
                   <button type="button" className={styles.color} aria-label="Change color" title="Change color" {...props}>
@@ -151,11 +159,7 @@ export const Thread = memo(function Thread({
           </blockquote>
         )}
         {commentForm ? (
-          <DraftForm
-            draft={commentForm}
-            currentText={mark.body}
-            onClosed={() => focusOpener('comment')}
-          />
+          <DraftForm draft={commentForm} currentText={mark.body} onClosed={() => focusOpener('comment')} />
         ) : (
           mark.body && <LongText text={mark.body} />
         )}
@@ -169,13 +173,7 @@ export const Thread = memo(function Thread({
             ))}
           </ul>
         )}
-        {replyForm && (
-          <DraftForm
-            draft={replyForm}
-            currentText=""
-            onClosed={() => focusOpener('reply')}
-          />
-        )}
+        {replyForm && <DraftForm draft={replyForm} currentText="" onClosed={() => focusOpener('reply')} />}
 
         {problem && (
           <Notice tone="error" live>

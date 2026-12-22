@@ -69,9 +69,22 @@ describe('ReviewDrafts', () => {
   it('keeps the text of a note while the note is moved', () => {
     const drafts = new ReviewDrafts();
     drafts.placeNote({ pageIndex: 0, point: [10, 10], color: 'blue' });
-    drafts.changeNote({ text: 'Look here' });
+    drafts.changeNoteText('Look here');
     drafts.placeNote({ pageIndex: 2, point: [30, 40], color: 'blue' });
-    expect(drafts.getState().note).toEqual({ pageIndex: 2, point: [30, 40], color: 'blue', text: 'Look here' });
+    expect(drafts.getState().note).toEqual({
+      place: { pageIndex: 2, point: [30, 40], color: 'blue' },
+      text: 'Look here',
+    });
+  });
+
+  it('does not touch the place of a note while its text is written, so the page need not be drawn again', () => {
+    const drafts = new ReviewDrafts();
+    drafts.placeNote({ pageIndex: 0, point: [10, 10], color: 'blue' });
+    const place = drafts.getState().note?.place;
+    drafts.changeNoteText('Look here');
+    expect(drafts.getState().note?.place).toBe(place);
+    drafts.changeNoteColor('pink');
+    expect(drafts.getState().note).toMatchObject({ place: { color: 'pink' }, text: 'Look here' });
   });
 
   it('asks before the tab is closed only while there is unsaved text', () => {

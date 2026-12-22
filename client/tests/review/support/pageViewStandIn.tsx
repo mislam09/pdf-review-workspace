@@ -4,14 +4,19 @@
  * their own tests in tests/pdf and end to end.
  */
 import { useImperativeHandle } from 'react';
-import type { AnnotationShape } from '../../../src/domain/model';
+import type { AnnotationShape, PdfPoint } from '../../../src/domain/model';
 import type { PdfPageViewProps } from '../../../src/pdf/PdfPageView';
 
+/** Where the next note is placed. */
+export const noteSpot: { point: PdfPoint } = { point: [100, 200] };
+
 const SHAPES = {
-  note: { kind: 'note', geometry: { point: [100, 200] } },
   area: { kind: 'area', geometry: { quad: [72, 712, 210, 712, 210, 598, 72, 598] } },
   highlight: { kind: 'highlight', geometry: { quads: [[72, 712, 210, 712, 210, 698, 72, 698]] } },
 } as const satisfies Record<string, AnnotationShape>;
+
+const shapeFor = (tool: 'note' | keyof typeof SHAPES): AnnotationShape =>
+  tool === 'note' ? { kind: 'note', geometry: { point: noteSpot.point } } : SHAPES[tool];
 
 export const QUOTE = 'the words that were selected';
 
@@ -38,7 +43,7 @@ export function PdfPageView({
   return (
     <div data-testid="pdf-page" data-page-index={pageIndex} data-active-match={activeMatch?.matchIndex}>
       {!readOnly && tool !== 'select' && (
-        <button onClick={() => onCreate(SHAPES[tool], tool === 'highlight' ? QUOTE : null, pageIndex)}>Use the tool on the page</button>
+        <button onClick={() => onCreate(shapeFor(tool), tool === 'highlight' ? QUOTE : null, pageIndex)}>Use the tool on the page</button>
       )}
       <button onClick={() => onSelectMark(null)}>Empty part of the page</button>
       {marks

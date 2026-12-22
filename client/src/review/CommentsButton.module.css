@@ -1,0 +1,25 @@
+.button {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 60px;
+  padding: 0 var(--s1);
+  border-color: transparent;
+  background: none;
+}
+
+.button[aria-expanded='true'] {
+  background: var(--surface-3);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  line-height: 17px;
+}
+
+.caption {
+  font-size: var(--text-xs);
+  line-height: 14px;
+}

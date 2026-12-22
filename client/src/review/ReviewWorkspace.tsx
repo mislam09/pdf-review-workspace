@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSyncStatus } from '../app/hooks';
 import { useServices } from '../app/services';
 import type { ProfileStore, ReviewState } from '../storage/profileStore';
@@ -8,10 +8,12 @@ import type { SyncStatus } from '../sync/status';
 import { Button } from '../ui/Button';
 import { errorMessage } from '../ui/errorMessage';
 import { Notice } from '../ui/Notice';
+import { useAnnouncer } from './Announcer';
 import { needsAttention } from './AttentionList';
 import { draftsOf } from './drafts';
 import { ExportDialog } from './ExportDialog';
 import { downloadOriginal } from './exportActions';
+import { describeOpeningProblem } from './openingProblem';
 import { ReviewContext } from './reviewContext';
 import { ReviewScreen } from './ReviewScreen';
 import styles from './ReviewWorkspace.module.css';
@@ -67,13 +69,14 @@ function OpenReview({ store, review, onShare, onSignIn, notices }: OpenReviewPro
   const { opening, retry } = useOpenPdf(store, documentId);
   const [isExporting, setIsExporting] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [attentionRequest, setAttentionRequest] = useState(0);
+  const [isAttentionRequested, setIsAttentionRequested] = useState(false);
+  const { announce, announcer } = useAnnouncer();
   const [downloadProblem, setDownloadProblem] = useState<string | null>(null);
 
   const drafts = draftsOf(store, documentId);
   const context = useMemo(
-    () => ({ documentId, mode, drafts, commands: new ReviewCommands(store) }),
-    [documentId, mode, drafts, store],
+    () => ({ documentId, mode, drafts, announce, commands: new ReviewCommands(store) }),
+    [documentId, mode, drafts, announce, store],
   );
 
   // Publishing replaces a local document with a shared one. What was being written moves along.
@@ -95,6 +98,7 @@ function OpenReview({ store, review, onShare, onSignIn, notices }: OpenReviewPro
   };
 
   const startExport = () => setIsExporting(true);
+  const endAttentionRequest = useCallback(() => setIsAttentionRequested(false), []);
   // The wrapper collapses while the application has nothing to say about this document.
   const allNotices = (
     <div className={styles.notices}>
@@ -121,7 +125,7 @@ function OpenReview({ store, review, onShare, onSignIn, notices }: OpenReviewPro
                 needsAttention(review)
                   ? () => {
                       setIsDrawerOpen(true);
-                      setAttentionRequest((count) => count + 1);
+                      setIsAttentionRequested(true);
                     }
                   : null
               }
@@ -138,7 +142,8 @@ function OpenReview({ store, review, onShare, onSignIn, notices }: OpenReviewPro
             notices={allNotices}
             isDrawerOpen={isDrawerOpen}
             onDrawerChange={setIsDrawerOpen}
-            attentionRequest={attentionRequest}
+            isAttentionRequested={isAttentionRequested}
+            onAttentionShown={endAttentionRequest}
             onExport={startExport}
           />
         ) : (
@@ -146,13 +151,14 @@ function OpenReview({ store, review, onShare, onSignIn, notices }: OpenReviewPro
             {allNotices}
             {opening.status === 'failed' ? (
               <StatePanel heading="The document could not be displayed" actions={<Button onClick={retry}>Try again</Button>}>
-                {errorMessage(opening.error)} The file and its marks are still on this device. Download saves the file.
+                {describeOpeningProblem(opening.error)}
               </StatePanel>
             ) : (
               <OpeningPanel />
             )}
           </>
         )}
+        {announcer}
       </div>
       {isExporting && <ExportDialog store={store} documentId={documentId} onClose={() => setIsExporting(false)} />}
     </ReviewContext>

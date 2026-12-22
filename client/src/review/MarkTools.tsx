@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Highlighter, MapPin, MousePointer2, SquareDashed, TextSelect, type LucideIcon } from 'lucide-react';
+import { Check, Highlighter, MapPin, MousePointer2, SquareDashed, TextSelect, type LucideIcon } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { ANNOTATION_COLORS, type AnnotationColor } from '../domain/model';
 import { MARK_COLORS } from '../pdf/markLayout';
@@ -67,7 +67,7 @@ export function MarkTools({
           trigger={(props) => (
             <Button className={styles.colorTrigger} aria-label={`Color, ${MARK_COLORS[color].label}`} {...props}>
               <ColorSample color={color} />
-              <ChevronDown size={14} aria-hidden="true" />
+              <span className={styles.text}>Color</span>
             </Button>
           )}
         >
@@ -79,13 +79,15 @@ export function MarkTools({
       <Button
         icon={TextSelect}
         className={styles.fromSelection}
+        aria-label="Highlight selection"
         title="Highlight selection"
         // Pressing a button would normally take the selection away from the page.
         onPointerDown={(event) => event.preventDefault()}
         onMouseDown={(event) => event.preventDefault()}
         onClick={onHighlightSelection}
       >
-        <span className={styles.text}>Highlight selection</span>
+        <span className={`${styles.text} ${styles.long}`}>Highlight selection</span>
+        <span className={`${styles.text} ${styles.short}`}>Selection</span>
       </Button>
     </div>
   );

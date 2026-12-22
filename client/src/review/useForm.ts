@@ -1,9 +1,8 @@
-import { useSyncExternalStore } from 'react';
-import { formKey, type FormDraft, type FormKind } from './drafts';
+import { formKey, useDrafts, type FormDraft, type FormKind } from './drafts';
 import { useReview } from './reviewContext';
 
-/** The open form about one mark or reply, or null. Follows only that form, not every keystroke elsewhere. */
+/** The open form about one mark or reply, or null. */
 export function useForm(kind: FormKind, targetId: string): FormDraft | null {
   const { drafts } = useReview();
-  return useSyncExternalStore(drafts.subscribe, () => drafts.getState().forms.get(formKey(kind, targetId)) ?? null);
+  return useDrafts(drafts, ({ getState }) => getState().forms.get(formKey(kind, targetId)) ?? null);
 }

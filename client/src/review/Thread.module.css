@@ -2,7 +2,6 @@
   display: grid;
   gap: 6px;
   padding: 10px var(--s4) 12px 13px;
-  border-bottom: 1px solid var(--line);
   border-left: 3px solid transparent;
   background: var(--surface);
   cursor: default;
@@ -21,6 +20,11 @@
 .thread[data-selected] {
   border-left-color: var(--accent);
   background: var(--surface-2);
+}
+
+/* Above and not below: a neighbour that starts at a fraction of a pixel would cover the line. */
+.thread + .thread {
+  border-top: 1px solid var(--line);
 }
 
 /* An open menu or dialog has to be able to leave the thread's box. */

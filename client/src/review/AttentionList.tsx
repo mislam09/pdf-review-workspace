@@ -21,8 +21,9 @@ export function needsAttention(review: Pick<ReviewState, 'document' | 'counts' |
 
 interface AttentionListProps {
   readonly review: ReviewState;
-  /** Rises when the list was asked for from elsewhere, and then takes the focus. */
-  readonly focusRequest: number;
+  /** The list was asked for from elsewhere. It then takes the focus, once. */
+  readonly isRequested: boolean;
+  readonly onShown: () => void;
   readonly onGoToPage: (pageIndex: number) => void;
   readonly onSelectMark: (markId: string, pageIndex: number) => void;
   /** Called when the last entry was settled and this list, which has the focus, goes away. */
@@ -32,7 +33,8 @@ interface AttentionListProps {
 
 export function AttentionList({
   review,
-  focusRequest,
+  isRequested,
+  onShown,
   onGoToPage,
   onSelectMark,
   onEmpty,
@@ -44,10 +46,11 @@ export function AttentionList({
   const unsendable = unsendableChanges(review);
 
   useEffect(() => {
-    if (focusRequest === 0) return;
-    heading.current?.focus();
+    if (!isRequested) return;
+    heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'start' });
-  }, [focusRequest]);
+    onShown();
+  }, [isRequested, onShown]);
 
   const numberOf = (markId: string) => marks.find(({ id }) => id === markId)?.number ?? null;
 

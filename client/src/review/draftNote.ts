@@ -1,6 +1,6 @@
 import type { PageMark } from '../pdf/overlayLayout';
 import type { VisibleMark } from '../sync/project';
-import type { NoteDraft } from './drafts';
+import type { NotePlace } from './drafts';
 
 /** Stands in for an ID on the page while the note is not stored. */
 export const DRAFT_NOTE_ID = 'draft-note';
@@ -11,9 +11,9 @@ export function numberOfNewMark(marks: readonly Pick<VisibleMark, 'pageIndex'>[]
 }
 
 /** Shows the note being written at its place, with the number it will get. */
-export function withDraftNote(marks: readonly VisibleMark[], note: NoteDraft | null): readonly PageMark[] {
-  if (!note) return marks;
-  const { pageIndex, point, color } = note;
+export function withDraftNote(marks: readonly VisibleMark[], place: NotePlace | null): readonly PageMark[] {
+  if (!place) return marks;
+  const { pageIndex, point, color } = place;
   const draft: PageMark = {
     id: DRAFT_NOTE_ID,
     kind: 'note',

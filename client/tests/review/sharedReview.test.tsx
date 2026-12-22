@@ -102,10 +102,44 @@ describe('forms and live updates', () => {
     await alices.remove(id);
     await sync(alices, bobs);
     const rest = within(await screen.findByRole('region', { name: 'Unsaved text' }));
-    expect(rest.getByText(/Mark 1 on page 1 was deleted while you were writing/)).toBeDefined();
+    expect(rest.getByText('Mark 1 on page 1 was deleted. Your text was not saved.')).toBeDefined();
     expect(rest.getByLabelText('Your text')).toHaveProperty('value', 'A long answer');
     await user.click(rest.getByRole('button', { name: 'Discard text' }));
     expect(screen.queryByRole('region', { name: 'Unsaved text' })).toBeNull();
+  });
+
+  it('keeps the form of a discussion that is resolved elsewhere while the filter hides resolved ones', async () => {
+    const id = await noteBy(bobs, 'Is this right?');
+    await noteBy(bobs, 'Another one');
+    const { user } = await show();
+    await user.click(await screen.findByText('Is this right?'));
+    await user.click(screen.getByRole('radio', { name: 'Unresolved 2' }));
+    await user.click(button('Reply'));
+    await user.keyboard('I doubt it');
+    await alices.resolve(id, true);
+    await sync(alices, bobs);
+    expect(await screen.findByText('Resolved')).toBeDefined();
+    const field = screen.getByRole('textbox', { name: 'Reply' });
+    expect(document.activeElement).toBe(field);
+    await user.keyboard(', sorry');
+    expect(field).toHaveProperty('value', 'I doubt it, sorry');
+
+    // Nothing holds the thread in the list any more, and the focus goes to the one that is left.
+    await user.click(button('Cancel'));
+    expect(threads()).toHaveLength(1);
+    expect(document.activeElement).toBe(button('Go to mark 2'));
+  });
+
+  it('passes the focus on when the thread that has it is deleted by somebody else', async () => {
+    const id = await noteBy(alices, 'First');
+    await noteBy(alices, 'Second');
+    const { user } = await show();
+    await user.click(await screen.findByRole('button', { name: 'Go to mark 1' }));
+    await alices.remove(id);
+    await sync(alices, bobs);
+    await waitFor(() => expect(threads()).toHaveLength(1));
+    expect(document.activeElement).toBe(button('Go to mark 1'));
+    expect(threads()[0]?.textContent).toContain('Second');
   });
 
   it('leaves the text in the form when it cannot be saved', async () => {
@@ -182,6 +216,24 @@ describe('changes that need attention', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Changes need attention' })).toBeNull());
     expect((await bobs.mark(id)).body).toBe('Written elsewhere');
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Comments' }));
+  });
+
+  it('takes the focus when it is asked for, and not when a later change arrives while somebody writes', async () => {
+    const { user } = await conflict();
+    const second = await noteBy(bobs, 'Second note');
+    await user.click(button('Sign in to synchronize'));
+    await user.click(button('Show changes'));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Changes need attention' }));
+    await user.click(button('Keep the server version'));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Changes need attention' })).toBeNull());
+
+    await user.click(await screen.findByText('Second note'));
+    await user.click(button('Reply'));
+    await bobs.edit(second, 'Changed here');
+    await bobsOther.edit(second, 'Changed elsewhere');
+    await sync(bobsOther, bobs);
+    await attention();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Reply' }));
   });
 
   it('sends my version when I choose it', async () => {

@@ -12,6 +12,10 @@
   gap: 6px;
 }
 
+.heading button {
+  margin: -4px -8px -4px auto;
+}
+
 .heading strong {
   font-weight: 600;
 }

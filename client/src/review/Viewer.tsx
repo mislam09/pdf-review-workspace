@@ -9,12 +9,15 @@ import {
   type Ref,
 } from 'react';
 import { PdfPageView, type PdfPageViewProps } from '../pdf/PdfPageView';
+import { reveal } from '../pdf/reveal';
 import type { PageZoom, ViewRef } from './usePageZoom';
 import styles from './Viewer.module.css';
 
 export interface ViewerHandle {
   /** Moves the keyboard to the page: to the crosshair of a drawing tool, otherwise to scrolling. */
   focus(): void;
+  /** Scrolls to the selected mark if the view has become too small for it. Returns a way to call it off. */
+  revealSelectedMark(): (() => void) | undefined;
 }
 
 interface ViewerProps extends Omit<PdfPageViewProps, 'pageIndex' | 'zoom' | 'ref'> {
@@ -35,9 +38,11 @@ export function Viewer({ zoom, pageRef, viewRef, onTurnPage, message, ref, ...pa
   const scroller = useRef<HTMLDivElement | null>(null);
   /** How far the page is scrolled, from 0 at its start to 1 at its end. */
   const progress = useRef({ x: 0.5, y: 0 });
+  const isTouch = useRef(false);
 
   useImperativeHandle(ref, () => ({
     focus: () => (scroller.current?.querySelector<HTMLElement>('[role="application"]') ?? scroller.current)?.focus(),
+    revealSelectedMark: () => reveal(scroller.current?.querySelector('[data-mark-id][aria-pressed="true"]')),
   }));
 
   const setScroller = useCallback(
@@ -82,6 +87,8 @@ export function Viewer({ zoom, pageRef, viewRef, onTurnPage, message, ref, ...pa
     const turnsBack = event.key === 'PageUp' || (event.key === 'ArrowLeft' && !canScrollSideways);
     if (!turnsForward && !turnsBack) return;
     event.preventDefault();
+    // A mark or drawing layer that has the focus goes away with its page.
+    view.focus({ preventScroll: true });
     onTurnPage(turnsForward ? 1 : -1);
   };
 
@@ -95,6 +102,14 @@ export function Viewer({ zoom, pageRef, viewRef, onTurnPage, message, ref, ...pa
         tabIndex={0}
         onKeyDown={onKeyDown}
         onScroll={rememberProgress}
+        onPointerDown={(event) => {
+          isTouch.current = event.pointerType === 'touch';
+        }}
+        onMouseDown={(event) => {
+          // For a tap, browsers send this only after the note was placed and its text field has the
+          // focus. The page would take it back.
+          if (isTouch.current && page.tool === 'note') event.preventDefault();
+        }}
       >
         <div className={styles.sheet}>
           {zoom && <PdfPageView ref={pageRef} pageIndex={zoom.pageIndex} zoom={zoom.scale} {...page} />}

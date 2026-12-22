@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useCallback, type RefObject } from 'react';
+import { useCallback, useRef } from 'react';
 import type { ReviewState } from '../storage/profileStore';
 import { Button, IconButton } from '../ui/Button';
 import { RadioGroup } from '../ui/RadioGroup';
@@ -27,25 +27,32 @@ interface CommentsSidebarProps {
   readonly noteNumber: number;
   readonly onNoteSaved: (markId: string) => void;
   readonly onNoteCancelled: () => void;
-  readonly attentionRequest: number;
+  readonly isAttentionRequested: boolean;
+  readonly onAttentionShown: () => void;
   readonly onExport: () => void;
   /** Shows only the new note, where the list would leave no room for the page. */
   readonly composerOnly: boolean;
   /** Closes the drawer; null where the sidebar is always visible. */
   readonly onClose: (() => void) | null;
-  readonly headingRef: RefObject<HTMLHeadingElement | null>;
 }
 
 export function CommentsSidebar(props: CommentsSidebarProps) {
-  const { review, filter, onFilterChange, composerOnly, onClose, headingRef } = props;
+  const { review, pageIndex, filter, onFilterChange, onGoToPage, composerOnly, onClose } = props;
   const { drafts } = useReview();
-  const { note, forms, discarded } = useDrafts(drafts);
-  const focusHeading = useCallback(() => headingRef.current?.focus(), [headingRef]);
+  const { note, forms, discarded } = useDrafts(drafts, ({ getState }) => getState());
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusHeading = useCallback(() => heading.current?.focus(), []);
   const { marks } = review;
   const unresolved = marks.filter((mark) => !mark.resolved).length;
 
   const composer = note && (
-    <NoteComposer note={note} number={props.noteNumber} onSaved={props.onNoteSaved} onCancelled={props.onNoteCancelled} />
+    <NoteComposer
+      note={note}
+      number={props.noteNumber}
+      onGoToPage={note.place.pageIndex === pageIndex ? null : () => onGoToPage(note.place.pageIndex)}
+      onSaved={props.onNoteSaved}
+      onCancelled={props.onNoteCancelled}
+    />
   );
   if (composerOnly) {
     return (
@@ -58,7 +65,7 @@ export function CommentsSidebar(props: CommentsSidebarProps) {
   return (
     <aside className={styles.sidebar} aria-label="Comments">
       <div className={styles.header}>
-        <h2 ref={headingRef} tabIndex={-1}>
+        <h2 ref={heading} tabIndex={-1}>
           Comments
         </h2>
         <RadioGroup
@@ -78,8 +85,9 @@ export function CommentsSidebar(props: CommentsSidebarProps) {
         {needsAttention(review) && (
           <AttentionList
             review={review}
-            focusRequest={props.attentionRequest}
-            onGoToPage={props.onGoToPage}
+            isRequested={props.isAttentionRequested}
+            onShown={props.onAttentionShown}
+            onGoToPage={onGoToPage}
             onSelectMark={props.onSelectMark}
             onEmpty={focusHeading}
             onExport={props.onExport}
@@ -90,7 +98,7 @@ export function CommentsSidebar(props: CommentsSidebarProps) {
           marks={marks}
           hidesResolved={filter === 'unresolved'}
           canWrite={review.viewer.editable && review.viewer.role !== 'viewer'}
-          pageIndex={props.pageIndex}
+          pageIndex={pageIndex}
           selectedMarkId={props.selectedMarkId}
           hoveredMarkId={props.hoveredMarkId}
           onSelectMark={props.onSelectMark}
@@ -115,7 +123,7 @@ export function CommentsSidebar(props: CommentsSidebarProps) {
 function FilterText({ name, count }: { name: string; count: number }) {
   return (
     <>
-      {name} <span className={styles.count}>{count}</span>
+      {name} <span className={styles.count}>{count.toLocaleString()}</span>
     </>
   );
 }

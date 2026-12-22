@@ -1,23 +1,26 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import type { VisibleMark } from '../sync/project';
 import { Button } from '../ui/Button';
 import { count } from '../ui/format';
+import { useDrafts } from './drafts';
+import { useReview } from './reviewContext';
 import { Thread } from './Thread';
 import styles from './ThreadList.module.css';
+import { useRemovedThreadFocus } from './useRemovedThreadFocus';
 
 interface ThreadListProps {
   /** All marks of the document in the order of their numbers. */
   readonly marks: readonly VisibleMark[];
   readonly hidesResolved: boolean;
   readonly canWrite: boolean;
-  /** The page being read; its threads are brought into view when it changes. */
+  /** The page being read. Its threads are brought into view when it changes. */
   readonly pageIndex: number;
   readonly selectedMarkId: string | null;
   readonly hoveredMarkId: string | null;
   readonly onSelectMark: (markId: string, pageIndex: number) => void;
   readonly onHoverMark: (markId: string | null) => void;
   readonly onShowAll: () => void;
-  /** Called when the last thread leaves the list and takes the focus with it. Must be stable. */
+  /** Called when the last thread leaves the list and had the focus. Must be stable. */
   readonly onEmptied: () => void;
 }
 
@@ -33,35 +36,33 @@ export function ThreadList({
   onShowAll,
   onEmptied,
 }: ThreadListProps) {
+  const { drafts } = useReview();
   const list = useRef<HTMLDivElement>(null);
-  const pages = useMemo(() => {
-    const listed = hidesResolved ? marks.filter((mark) => !mark.resolved) : marks;
-    return [...Map.groupBy(listed, (mark) => mark.pageIndex)];
-  }, [marks, hidesResolved]);
+  // Joined to one string, which stays the same while only the text of a form changes.
+  const idsWithForms = useDrafts(drafts, ({ getState }) => [...getState().forms.values()].map(({ markId }) => markId).join());
+  const listed = useMemo(
+    // A discussion that somebody else resolves stays until what is being written in it is settled.
+    () => (hidesResolved ? marks.filter((mark) => !mark.resolved || idsWithForms.includes(mark.id)) : marks),
+    [marks, hidesResolved, idsWithForms],
+  );
+  const listedIds = useMemo(() => listed.map((mark) => mark.id), [listed]);
+  const pages = useMemo(() => [...Map.groupBy(listed, (mark) => mark.pageIndex)], [listed]);
+  const focusHandlers = useRemovedThreadFocus(list, listedIds, onEmptied);
 
   const showPage = useEffectEvent((shown: number) => {
-    // A thread that was just chosen is in view already, and one being written in must not move.
-    const isSelectionHere = marks.some((mark) => mark.id === selectedMarkId && mark.pageIndex === shown);
-    if (isSelectionHere || document.activeElement instanceof HTMLTextAreaElement) return;
+    // A thread that was just chosen is in view already.
+    if (marks.some((mark) => mark.id === selectedMarkId && mark.pageIndex === shown)) return;
+    // Whoever is writing or deciding something in the sidebar keeps it in view.
+    if (list.current?.closest('aside')?.contains(document.activeElement)) return;
     list.current?.querySelector(`[data-page="${shown}"]`)?.scrollIntoView({ block: 'start' });
   });
-  useEffect(() => showPage(pageIndex), [pageIndex]);
-
-  const expectRemoval = useCallback(
-    (markId: string) => {
-      const threads = [...(list.current?.querySelectorAll<HTMLElement>('[data-thread-id]') ?? [])];
-      const index = threads.findIndex((thread) => thread.dataset.threadId === markId);
-      const neighbour = threads[index + 1] ?? threads[index - 1];
-      return () => {
-        const focused = document.activeElement;
-        // Depending on what is faster, the thread is still there with the focus or gone already.
-        if (focused !== document.body && !threads[index]?.contains(focused)) return;
-        if (neighbour) neighbour.querySelector('button')?.focus();
-        else onEmptied();
-      };
-    },
-    [onEmptied],
-  );
+  // At first the sidebar shows its top, where changes that need attention are.
+  const shownPage = useRef(0);
+  useEffect(() => {
+    if (shownPage.current === pageIndex) return;
+    shownPage.current = pageIndex;
+    showPage(pageIndex);
+  }, [pageIndex]);
 
   if (marks.length === 0) return <NoMarks canWrite={canWrite} />;
   if (pages.length === 0) {
@@ -73,7 +74,7 @@ export function ThreadList({
     );
   }
   return (
-    <div ref={list}>
+    <div ref={list} {...focusHandlers}>
       {pages.map(([page, threads]) => (
         <section key={page} aria-label={`Page ${page + 1}`} data-page={page} className={styles.page}>
           <h3 className={styles.heading} data-current={page === pageIndex || undefined}>
@@ -87,8 +88,6 @@ export function ThreadList({
               isHovered={mark.id === hoveredMarkId}
               onSelect={onSelectMark}
               onHover={onHoverMark}
-              hidesResolved={hidesResolved}
-              expectRemoval={expectRemoval}
             />
           ))}
         </section>

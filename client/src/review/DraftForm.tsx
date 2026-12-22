@@ -17,9 +17,10 @@ interface DraftFormProps {
 
 /** Edits one text of a thread: the comment, a reply that exists, or a new reply. */
 export function DraftForm({ draft, currentText, onClosed }: DraftFormProps) {
-  const { documentId, commands, drafts } = useReview();
+  const { documentId, commands, drafts, announce } = useReview();
   const key = formKey(draft.kind, draft.targetId);
   const { kind, targetId, text, seenRevision } = draft;
+  const label = kind === 'comment' ? 'Comment' : 'Reply';
 
   const save = async () => {
     // The revision from when the form was opened: it tells the server which text this one replaces.
@@ -29,11 +30,12 @@ export function DraftForm({ draft, currentText, onClosed }: DraftFormProps) {
     // Rendered at once, because the button that takes over the focus appears only then.
     flushSync(() => drafts.finishForm(key));
     onClosed();
+    announce(`${label} saved on this device.`);
   };
 
   return (
     <TextForm
-      label={kind === 'comment' ? 'Comment' : 'Reply'}
+      label={label}
       text={text}
       submitLabel={kind === 'reply' ? 'Send reply' : 'Save'}
       emptyMessage={kind === 'comment' ? null : 'Write something before you send the reply.'}

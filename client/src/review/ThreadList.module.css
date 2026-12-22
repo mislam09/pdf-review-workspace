@@ -1,3 +1,11 @@
+.page + .page .heading {
+  border-top: 1px solid var(--line);
+}
+
+.page:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
 .heading {
   position: sticky;
   top: 0;

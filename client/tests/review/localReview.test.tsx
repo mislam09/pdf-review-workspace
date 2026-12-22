@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describeOpeningProblem } from '../../src/review/openingProblem';
+import { StorageError } from '../../src/storage/errors';
 import type { PublishRecord } from '../../src/storage/records';
 import { note } from '../sync/support/fixtures';
 import { installBrowserFeatures } from './support/browserFeatures';
 import { documentText, opening } from './support/engineStandIn';
-import { textSelection } from './support/pageViewStandIn';
+import { noteSpot, textSelection } from './support/pageViewStandIn';
 import { importLocalDocument, pageNumber, showWorkspace, threads, threadWith, tool } from './support/workspace';
 
 vi.mock('../../src/pdf/engine', () => import('./support/engineStandIn'));
@@ -20,6 +22,7 @@ beforeEach(async () => {
   installBrowserFeatures();
   documentText.pages = ['Alpha and beta', 'Nothing here', 'Beta and more beta'];
   textSelection.exists = false;
+  noteSpot.point = [100, 200];
   local = await importLocalDocument();
 });
 
@@ -69,6 +72,27 @@ describe('making marks', () => {
 
     await user.click(button('Restore text'));
     expect(screen.getByLabelText('Comment')).toHaveProperty('value', 'Not so sure');
+  });
+
+  it('brings the focus back to the text when the note is moved', async () => {
+    const { user } = await showWorkspace(local);
+    await user.click(tool('Add note'));
+    await user.click(await useToolOnPage());
+    await user.keyboard('Look');
+    noteSpot.point = [300, 300];
+    await user.click(await useToolOnPage());
+    await user.keyboard(' here');
+    expect(screen.getByLabelText('Comment')).toHaveProperty('value', 'Look here');
+  });
+
+  it('leads back to the page of a note that is being written', async () => {
+    const { user } = await showWorkspace(local);
+    await user.click(tool('Add note'));
+    await user.click(await useToolOnPage());
+    await user.click(button('Next page'));
+    await waitFor(() => expect(pageNumber()).toBe(2));
+    await user.click(button('Go to page 1'));
+    await waitFor(() => expect(pageNumber()).toBe(1));
   });
 
   it('gives a new note the number that it keeps', async () => {
@@ -161,6 +185,22 @@ describe('comments', () => {
     await waitFor(async () => expect(await storedMarks()).toEqual([]));
   });
 
+  it('stays on the page that is being read while a comment about another page is written', async () => {
+    await local.commands.createMark(local.documentId, note('About page one'));
+    const { user } = await showWorkspace(local);
+    await user.click(await screen.findByText('About page one'));
+    await user.click(button('Reply'));
+    await user.click(button('Next page'));
+    await waitFor(() => expect(pageNumber()).toBe(2));
+    await user.click(screen.getByRole('textbox', { name: 'Reply' }));
+    await user.keyboard('See the next page');
+    await user.click(button('Send reply'));
+    expect(await screen.findByText('See the next page', { selector: 'article p' })).toBeDefined();
+    expect(pageNumber()).toBe(2);
+    await user.click(button('Go to mark 1'));
+    await waitFor(() => expect(pageNumber()).toBe(1));
+  });
+
   it('answers, edits and deletes replies', async () => {
     await local.commands.createMark(local.documentId, note('A question'));
     const { user } = await showWorkspace(local);
@@ -210,6 +250,16 @@ describe('pages and search', () => {
     await user.keyboard('{PageUp}');
     await waitFor(() => expect(pageNumber()).toBe(2));
     await user.keyboard('{ArrowLeft}{PageDown}{PageDown}{PageDown}');
+    await waitFor(() => expect(pageNumber()).toBe(3));
+  });
+
+  it('keeps turning pages when the focus was on a mark, which goes away with its page', async () => {
+    await local.commands.createMark(local.documentId, note('On page one'));
+    const { user } = await showWorkspace(local);
+    (await screen.findByRole('button', { name: 'Mark 1, yellow note' })).focus();
+    await user.keyboard('{PageDown}');
+    await waitFor(() => expect(pageNumber()).toBe(2));
+    await user.keyboard('{PageDown}');
     await waitFor(() => expect(pageNumber()).toBe(3));
   });
 
@@ -274,8 +324,18 @@ describe('narrow screens', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Comment'));
     await user.keyboard('About this area');
     await user.click(button('Close comments'));
-    await user.click(button('Comments, 2'));
+    await user.click(button('Comments, 2, unsaved text'));
     expect(screen.getByLabelText('Comment')).toHaveProperty('value', 'About this area');
+  });
+
+  it('offers discarded text over the page while the comments are closed', async () => {
+    const { user } = await showWorkspace(local);
+    await user.click(tool('Add note'));
+    await user.click(await useToolOnPage());
+    await user.keyboard('Not so sure');
+    await user.click(button('Cancel'));
+    await user.click(button('Restore text'));
+    expect(screen.getByLabelText('Comment')).toHaveProperty('value', 'Not so sure');
   });
 });
 
@@ -310,5 +370,11 @@ describe('states of the document', () => {
     screen.getByRole('button', { name: 'Try again' }).click();
     await view;
     expect(pageNumber()).toBe(1);
+  });
+
+  it('says what is wrong with a stored file, and never that it is there when it is not', () => {
+    const damaged = Object.assign(new Error('Invalid PDF structure.'), { name: 'InvalidPDFException' });
+    expect(describeOpeningProblem(damaged)).toMatch(/^The stored file is damaged or incomplete\. The file and its marks/);
+    expect(describeOpeningProblem(new StorageError('not_found'))).toMatch(/^The file is missing .* marks and comments are still there\.$/);
   });
 });

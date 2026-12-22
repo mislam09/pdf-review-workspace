@@ -83,11 +83,10 @@ export function AttentionEntry({ item, markNumber, document, viewer, onGoToPage,
       <VersionText title="On the server" version={server}>
         {server.changedBy !== null && server.changedAt !== null && (
           <p className={styles.details}>
-            {server.changedBy} (
+            {server.changedBy},{' '}
             <time dateTime={server.changedAt} title={formatDateTime(server.changedAt)}>
               {formatWhen(server.changedAt)}
             </time>
-            )
           </p>
         )}
       </VersionText>
