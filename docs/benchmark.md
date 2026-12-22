@@ -16,7 +16,7 @@ npm run benchmark
 The first run also builds the application image. After that it takes about a minute.
 
 The script starts the shipped server and PostgreSQL with an empty database, in a Compose project
-of its own (`prw-ops-benchmark`) on port 8292. Set `BENCHMARK_PORT` if that port is in use. The
+of its own (`pdf-review-workspace-benchmark`) on port 8292. Set `BENCHMARK_PORT` if that port is in use. The
 only setting that differs from an installed copy is the limit on requests per minute, because the
 script edits faster than people do. At the end, also after an error or Ctrl+C, it removes the
 containers, volumes and image it created. An installed copy is not touched.

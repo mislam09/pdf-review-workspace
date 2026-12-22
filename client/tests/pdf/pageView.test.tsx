@@ -76,6 +76,8 @@ describe('mark overlay', () => {
     expect(buttons.map((button) => button.textContent)).toEqual(['1', '2', '12']);
     expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
     expect(buttons[2]?.hasAttribute('data-hovered')).toBe(true);
+    // Another mark on the same spot must not cover the number of the selected one.
+    expect(screen.getByRole('group', { name: 'Marks on this page' }).lastElementChild?.textContent).toBe('2');
 
     const user = userEvent.setup();
     await user.tab();

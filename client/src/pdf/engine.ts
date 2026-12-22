@@ -39,10 +39,10 @@ export type PdfInspection =
   | { readonly ok: false; readonly code: PdfProblemCode; readonly message: string };
 
 const MESSAGES: Record<PdfProblemCode, string> = {
-  file_too_large: `This file is larger than ${LIMITS.maxFileBytes / 1024 / 1024} MB, which is the largest size this app can open.`,
+  file_too_large: `This file is larger than ${LIMITS.maxFileBytes / 1024 / 1024} MB, which is the largest size this application can open.`,
   pdf_invalid: 'This file is not a readable PDF. It may be damaged or incomplete.',
   pdf_encrypted: 'This PDF is protected with a password or permission settings. Remove the protection and open it again.',
-  pdf_too_many_pages: `This PDF has more than ${LIMITS.maxPages} pages, which is the most this app can open.`,
+  pdf_too_many_pages: `This PDF has more than ${LIMITS.maxPages} pages, which is the most this application can open.`,
   pdf_unsupported: 'This PDF opens, but part of it cannot be displayed or exported reliably, so it was not added.',
 };
 

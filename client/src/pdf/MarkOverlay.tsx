@@ -100,6 +100,7 @@ export function MarkOverlay({
     event.preventDefault();
     onSelectMark(id);
   };
+  const selected = placements.find(({ mark }) => mark.id === selectedMarkId);
   return (
     <svg className={styles.marks} viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none" role="group" aria-label="Marks on this page">
       {placements.map((placement) => {
@@ -139,6 +140,12 @@ export function MarkOverlay({
           </g>
         );
       })}
+      {/* Marks on the same text put their numbers in the same place. The selected one is shown. */}
+      {selected && (
+        <g aria-hidden="true">
+          <Label {...selected} />
+        </g>
+      )}
     </svg>
   );
 }

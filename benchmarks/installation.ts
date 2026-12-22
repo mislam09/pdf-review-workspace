@@ -7,7 +7,7 @@ const run = promisify(execFile);
 
 export const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 
-const PROJECT = 'prw-ops-benchmark';
+const PROJECT = 'pdf-review-workspace-benchmark';
 const IMAGE = 'pdf-review-workspace:benchmark';
 const PORT = process.env.BENCHMARK_PORT ?? '8292';
 

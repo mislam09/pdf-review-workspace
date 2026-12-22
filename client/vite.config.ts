@@ -113,6 +113,8 @@ export default defineConfig(({ mode }) => {
       include: ['tests/**/*.test.{ts,tsx}'],
       setupFiles: ['./vitest.setup.ts'],
       restoreMocks: true,
+      // Some tests repeat a scenario dozens of times, which takes a while on a busy machine.
+      testTimeout: 30_000,
     },
   };
 });

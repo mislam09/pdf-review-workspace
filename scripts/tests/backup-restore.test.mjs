@@ -17,7 +17,7 @@ const port = process.env.BACKUP_TEST_PORT ?? '8293';
 const origin = `http://localhost:${port}`;
 const environment = {
   ...process.env,
-  COMPOSE_PROJECT_NAME: 'prw-ops-backup-test',
+  COMPOSE_PROJECT_NAME: 'pdf-review-workspace-backup-test',
   COMPOSE_FILE: 'compose.yaml:scripts/tests/compose.test.yaml',
   APP_PORT: port,
 };

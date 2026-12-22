@@ -53,7 +53,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={`${styles.dialog} ${styles[width]}`}
+      className={width === 'medium' ? `${styles.dialog} ${styles.medium}` : styles.dialog}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       onCancel={(event) => {
