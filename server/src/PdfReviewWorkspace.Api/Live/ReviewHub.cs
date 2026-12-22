@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using PdfReviewWorkspace.Api.Auth;
 using PdfReviewWorkspace.Api.Documents;
@@ -17,6 +18,7 @@ public interface IReviewClient
 }
 
 /// <summary>Lets a signed-in client follow the documents it has open.</summary>
+[Authorize]
 public sealed class ReviewHub(LiveConnections connections, DocumentAccess access) : Hub<IReviewClient>
 {
     public override Task OnConnectedAsync()

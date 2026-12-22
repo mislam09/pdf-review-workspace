@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using PdfReviewWorkspace.Tests.Support;
@@ -53,6 +54,18 @@ public sealed class AccessMatrixTests(TestApp app) : IClassFixture<TestApp>
             "POST /api/auth/logout",
         ];
         Assert.Equal(Matrix.Keys.Concat(publicRoutes).Order(), routes.Order());
+    }
+
+    [Fact]
+    public void HubDemandsASignedInAccountOnItsOwn()
+    {
+        var endpoints = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/hubs/", StringComparison.Ordinal))
+            .ToList();
+
+        // The fallback policy would protect it too, but one line in AuthSetup should not be all that does.
+        Assert.NotEmpty(endpoints);
+        Assert.All(endpoints, endpoint => Assert.NotEmpty(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()));
     }
 
     [Theory]
