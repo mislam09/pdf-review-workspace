@@ -8,3 +8,10 @@
   background: var(--surface);
   box-shadow: var(--shadow-pop);
 }
+
+/* On narrow screens a document has its tools in a bar of 48px at the bottom edge. */
+@media (max-width: 899px) {
+  .notices {
+    bottom: calc(48px + var(--s2) + env(safe-area-inset-bottom));
+  }
+}
