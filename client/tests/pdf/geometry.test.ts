@@ -147,9 +147,29 @@ describe('textBoxesToQuads', () => {
     ]);
   });
 
+  it('keeps a justified line whole although its gaps are as wide as a gutter', () => {
+    const left = [box(50, 100, 30), box(95, 100, 40), box(150, 100, 50), box(50, 112, 150)];
+    const right = [box(215, 100, 60), box(290, 100, 60)];
+    const expected = [
+      [50, 100, 200, 110],
+      [50, 112, 200, 122],
+      [215, 100, 350, 110],
+    ];
+    expect(merge(...left, ...right)).toEqual(expected);
+    // PDF.js may list the words of a right-to-left line from either end.
+    const [first, second, third, ...rest] = left;
+    expect(merge(third as TextBox, second as TextBox, first as TextBox, ...rest, ...right)).toEqual(expected);
+  });
+
+  it('keeps the cells of a table row apart', () => {
+    expect(merge(box(50, 100, 20), box(110, 100, 20), box(170, 100, 20))).toHaveLength(3);
+  });
+
   it('includes superscripts in their line', () => {
     // Six-point digit raised by about a third of the ten-point text beside it.
     expect(merge(box(50, 100, 40), box(90, 98, 5, 6), box(96, 100, 40))).toEqual([[50, 98, 136, 110]]);
+    // A footnote mark less than half as tall as the text.
+    expect(merge(box(50, 100, 40), box(90, 100, 3, 4), box(94, 100, 40))).toEqual([[50, 100, 134, 110]]);
   });
 
   it('does not let a drop cap swallow the lines beside it', () => {

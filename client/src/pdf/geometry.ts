@@ -146,10 +146,16 @@ const LINE_OVERLAP = 0.5;
 const LINE_HEIGHT_RATIO = 2;
 /** Widest gap bridged inside a line, relative to its height. Column gutters are wider. */
 const LINE_GAP = 1;
+/**
+ * The same for boxes that follow each other in the text. Justified lines of a narrow column
+ * have gaps between words as wide as a gutter, but only the words of one line are neighbors.
+ */
+const WORD_GAP = 3;
 
 interface LineBox extends CssRect {
-  /** Position in the selection, so that the result keeps the document's reading order. */
-  readonly order: number;
+  /** First and last position in the selection, which is the reading order of the document. */
+  readonly first: number;
+  readonly last: number;
 }
 
 /** Rotates about the page's top-left corner; positive angles turn clockwise on screen. */
@@ -178,7 +184,8 @@ function union(a: LineBox, b: LineBox): LineBox {
     y,
     width: Math.max(a.x + a.width, b.x + b.width) - x,
     height: Math.max(a.y + a.height, b.y + b.height) - y,
-    order: Math.min(a.order, b.order),
+    first: Math.min(a.first, b.first),
+    last: Math.max(a.last, b.last),
   };
 }
 
@@ -188,16 +195,19 @@ function onSameLine(a: CssRect, b: CssRect): boolean {
   return overlap >= smaller * LINE_OVERLAP && larger <= smaller * LINE_HEIGHT_RATIO;
 }
 
+/** Whether the space between two boxes of a line, the first one to the left, belongs to the line. */
+function isBridged(left: LineBox, right: LineBox): boolean {
+  const gap = (right.x - (left.x + left.width)) / Math.max(left.height, right.height);
+  // Right-to-left text runs against the order of the boxes on the page.
+  const areNeighbors = left.last + 1 === right.first || right.last + 1 === left.first;
+  return gap <= (areNeighbors ? WORD_GAP : LINE_GAP);
+}
+
 /** Merges the boxes of upright text into one box per line, or per column within a line. */
 function mergeUprightBoxes(boxes: readonly LineBox[]): LineBox[] {
-  const largestFirst = [...boxes].sort((a, b) => b.width * b.height - a.width * a.height || a.order - b.order);
-  const distinct: LineBox[] = [];
-  for (const box of largestFirst) {
-    if (!distinct.some((kept) => contains(kept, box))) distinct.push(box);
-  }
-
   const lines: { extent: LineBox; boxes: LineBox[] }[] = [];
-  for (const box of distinct.sort((a, b) => a.y + a.height / 2 - (b.y + b.height / 2) || a.order - b.order)) {
+  const topDown = [...boxes].sort((a, b) => a.y + a.height / 2 - (b.y + b.height / 2) || a.first - b.first);
+  for (const box of topDown) {
     const line = lines.find(({ extent }) => onSameLine(extent, box));
     if (line) {
       line.extent = union(line.extent, box);
@@ -207,19 +217,17 @@ function mergeUprightBoxes(boxes: readonly LineBox[]): LineBox[] {
     }
   }
 
-  return lines.flatMap(({ boxes: lineBoxes }) => {
-    const runs: LineBox[] = [];
+  const runs = lines.flatMap(({ boxes: lineBoxes }) => {
+    const merged: LineBox[] = [];
     for (const box of lineBoxes.sort((a, b) => a.x - b.x)) {
-      const previous = runs.at(-1);
-      const gap = previous ? box.x - (previous.x + previous.width) : Infinity;
-      if (previous && gap <= LINE_GAP * Math.max(previous.height, box.height)) {
-        runs[runs.length - 1] = union(previous, box);
-      } else {
-        runs.push(box);
-      }
+      const previous = merged.at(-1);
+      if (previous && isBridged(previous, box)) merged[merged.length - 1] = union(previous, box);
+      else merged.push(box);
     }
-    return runs;
+    return merged;
   });
+  // A very small footnote mark is not recognized as part of its line, but lies inside it.
+  return runs.filter((run, index) => !runs.some((other, at) => at !== index && contains(other, run)));
 }
 
 /** Lists the corners starting from the one nearest the displayed top-left. */
@@ -238,7 +246,7 @@ export function textBoxesToQuads(viewport: PageViewportLike, boxes: readonly Tex
   boxes.forEach(({ x, y, width, height, angle }, order) => {
     if (!(width > 0) || !(height > 0)) return;
     // Rotating the page the other way makes this text horizontal, so one merge handles all angles.
-    const upright = { ...rotatePoint({ x, y }, -angle), width, height, order };
+    const upright = { ...rotatePoint({ x, y }, -angle), width, height, first: order, last: order };
     const group = byAngle.get(angle);
     if (group) group.push(upright);
     else byAngle.set(angle, [upright]);
@@ -246,7 +254,7 @@ export function textBoxesToQuads(viewport: PageViewportLike, boxes: readonly Tex
 
   const merged = [...byAngle].flatMap(([angle, group]) => mergeUprightBoxes(group).map((box) => ({ angle, box })));
   return merged
-    .sort((a, b) => a.box.order - b.box.order)
+    .sort((a, b) => a.box.first - b.box.first)
     .flatMap(({ angle, box: { x, y, width, height } }) => {
       const corners = [
         { x, y },
