@@ -2,6 +2,8 @@ import Dexie from 'dexie';
 import { onTestFinished } from 'vitest';
 import { ReviewDb } from '../../../src/storage/db';
 
+const CLOSED = 'This tab was closed';
+
 /**
  * Closes a simulated tab between two of its steps, a step being one database or network
  * operation. From then on every step fails, which aborts the transaction it belongs to and
@@ -23,9 +25,9 @@ export class KillSwitch {
     if (!this.dead) this.stepsLeft = Number.POSITIVE_INFINITY;
   }
 
-  private step(): void {
+  private takeStep(): boolean {
     this.stepsLeft -= 1;
-    if (this.dead) throw new Dexie.DatabaseClosedError('This tab was closed');
+    return !this.dead;
   }
 
   /** The tab's own connection to a database. */
@@ -33,10 +35,9 @@ export class KillSwitch {
     const db = new ReviewDb(name);
     const guarded =
       <Request, Result>(operation: (request: Request) => Promise<Result>) =>
-      async (request: Request): Promise<Result> => {
-        this.step();
-        return operation(request);
-      };
+      (request: Request): Promise<Result> =>
+        // No native promises here: Dexie itself uses none at this level.
+        this.takeStep() ? operation(request) : Dexie.Promise.reject(new Dexie.DatabaseClosedError(CLOSED));
     db.use({
       stack: 'dbcore',
       name: 'kill-switch',
@@ -63,9 +64,9 @@ export class KillSwitch {
   /** A request can be sent without the tab living long enough to see the answer. */
   wrapFetch(fetcher: typeof fetch): typeof fetch {
     return async (input, init) => {
-      this.step();
+      if (!this.takeStep()) throw new TypeError(CLOSED);
       const response = await fetcher(input, init);
-      this.step();
+      if (!this.takeStep()) throw new TypeError(CLOSED);
       return response;
     };
   }
