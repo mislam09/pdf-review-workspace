@@ -59,6 +59,71 @@ results.
 ## Results
 
 <!-- results: written by npm run benchmark, do not edit -->
+
+Measured on 2026-12-22 with `npm run benchmark`, seed 20260101, commit `1ee2517cac90`.
+
+### Documents
+
+| Document | PDF | Pages | At the start | After 100 single edits | After 100 more in a batch |
+| --- | --- | --- | --- | --- | --- |
+| Small | 0.3 MB | 12 | 100 marks, 39 replies | 135 marks, 50 replies | 181 marks, 59 replies |
+| Medium | 3.1 MB | 60 | 300 marks, 119 replies | 340 marks, 129 replies | 369 marks, 137 replies |
+| Large | 15.4 MB | 200 | 600 marks, 267 replies | 632 marks, 279 replies | 674 marks, 291 replies |
+
+### Edits sent one at a time
+
+Size of the JSON bodies per edit in kB, median (smallest to largest):
+
+| Document | Operation sent | Outcome received | Own change fetched | Change fetched by the other person | All marks and replies | The same, gzip |
+| --- | --- | --- | --- | --- | --- | --- |
+| Small | 0.3 (0.2 to 0.9) | 0.2 (0.2 to 0.2) | 0.7 (0.5 to 1.2) | 0.7 (0.5 to 1.2) | 90.7 (76.6 to 101.9) | 14.7 (12.2 to 16.6) |
+| Medium | 0.3 (0.2 to 0.9) | 0.2 (0.2 to 0.2) | 0.7 (0.5 to 1.2) | 0.7 (0.5 to 1.2) | 242.8 (227.1 to 254.3) | 36.9 (34.3 to 38.9) |
+| Large | 0.3 (0.2 to 0.9) | 0.2 (0.2 to 0.2) | 0.7 (0.5 to 1.2) | 0.7 (0.5 to 1.2) | 476.0 (466.2 to 489.0) | 70.5 (69.0 to 72.6) |
+
+Kinds of edits: small 40 create, 28 edit comment, 13 resolve, 14 reply, 5 delete; medium 46 create, 18 edit comment, 17 resolve, 13 reply, 6 delete; large 36 create, 29 edit comment, 16 resolve, 15 reply, 4 delete.
+
+Total for 100 edits that one other person receives, and in brackets how it compares with the operations:
+
+| Document | Operations | Full state per edit | Full state per edit, gzip | Whole PDF per edit (manual baseline) |
+| --- | --- | --- | --- | --- |
+| Small | 206.6 kB | 18,069.7 kB (87×) | 2,938.6 kB (14×) | 64.5 MB |
+| Medium | 211.3 kB | 48,447.8 kB (229×) | 7,367.7 kB (35×) | 622.0 MB |
+| Large | 204.9 kB | 95,412.8 kB (466×) | 14,141.8 kB (69×) | 3,073.3 MB |
+
+### 100 edits sent together
+
+Total when the 100 edits go out in one request. The full state then has to be sent only once:
+
+| Document | Operations | Full state once | Full state once, gzip | Whole PDF once (manual baseline) |
+| --- | --- | --- | --- | --- |
+| Small | 196.9 kB | 265.7 kB (1.3×) | 42.6 kB (0.2×) | 0.6 MB |
+| Medium | 193.2 kB | 551.2 kB (2.9×) | 84.2 kB (0.4×) | 6.2 MB |
+| Large | 198.9 kB | 1,041.9 kB (5.2×) | 155.5 kB (0.8×) | 30.7 MB |
+
+### Times
+
+Medium document, 20 repetitions each after 3 that are not counted, from sending the request to the last byte of the answer. The batches made the document grow from 481 marks, 178 replies to 1119 marks, 467 replies.
+
+| Request | JSON body | Median | Range |
+| --- | --- | --- | --- |
+| Apply 100 operations | 35.3 kB sent | 39.6 ms | 24.9 to 48.6 ms |
+| Fetch 200 changes | 133.8 kB received | 2.7 ms | 2.1 to 3.2 ms |
+| Fetch the complete state | 853.3 kB received | 7.5 ms | 6.5 to 10.5 ms |
+
+The answer to a fetch that finds nothing new has 52 bytes.
+
+### Checks in the same run
+
+- Convergence: two people made 200 edits in a document with few marks, at the same time and over a connection that lost requests (4) and answers (11). Afterwards both devices and the server held the same 18 marks and 18 replies. 6 edits conflicted with somebody else's, or built on one that did, and were kept on the device for a decision.
+- One effect per operation: PostgreSQL held exactly one change, one receipt and one sequence number for each of the 188 accepted operations.
+- Repeated delivery: the same batch of 100 operations was sent 5 times, three of them at once. It was applied once, and every answer named the same outcomes. A known operation ID with other content was refused.
+
+### Environment
+
+- Computer: Apple M6, 12 cores, 32 GiB memory, Darwin 27.2.0 arm64, load average 6.6 at the start
+- Docker 29.5.2 on Ubuntu 24.04.4 LTS, 4 CPUs, 4.8 GiB memory
+- ASP.NET Core 10.0.16, PostgreSQL 17.12, client modules in Node.js 22.23.5
+
 <!-- end of results -->
 
 ## What follows from this
