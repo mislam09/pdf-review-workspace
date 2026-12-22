@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react';
 
 const carriesFiles = (event: DragEvent): boolean => event.dataTransfer?.types.includes('Files') ?? false;
 
-/** Accepts files dropped anywhere in the window. Returns true while files are dragged over it. */
+/** Opening a file leaves the page, and with it whatever has been typed into a dialog. */
+const isDialogOpen = (): boolean => document.querySelector('dialog[open]') !== null;
+
+/**
+ * Accepts files dropped anywhere in the window, except while a dialog waits for an answer.
+ * Returns true while files are dragged over it.
+ */
 export function useFileDrop(onDrop: (files: File[]) => void): boolean {
   const [isDragging, setIsDragging] = useState(false);
 
@@ -14,13 +20,13 @@ export function useFileDrop(onDrop: (files: File[]) => void): boolean {
       if (!carriesFiles(event)) return;
       event.preventDefault();
       depth += 1;
-      setIsDragging(true);
+      setIsDragging(!isDialogOpen());
     };
     const over = (event: DragEvent) => {
       if (!carriesFiles(event)) return;
       // Without this the browser would leave the application and open the file itself.
       event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      if (event.dataTransfer) event.dataTransfer.dropEffect = isDialogOpen() ? 'none' : 'copy';
     };
     const leave = (event: DragEvent) => {
       if (!carriesFiles(event)) return;
@@ -31,7 +37,7 @@ export function useFileDrop(onDrop: (files: File[]) => void): boolean {
       if (!carriesFiles(event)) return;
       event.preventDefault();
       stop();
-      onDrop([...(event.dataTransfer?.files ?? [])]);
+      if (!isDialogOpen()) onDrop([...(event.dataTransfer?.files ?? [])]);
     };
     const stop = () => {
       depth = 0;

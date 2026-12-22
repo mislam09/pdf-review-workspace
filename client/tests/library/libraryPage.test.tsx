@@ -7,6 +7,7 @@ import { SharedLibrary } from '../../src/auth/sharedLibrary';
 import { ReviewCommands } from '../../src/storage/reviewCommands';
 import { addLocalDocument, TestBrowser, user } from '../app/support/openApp';
 import { fixture } from '../pdf/fixtures';
+import { isUpload } from '../sync/support/fakeBrowser';
 import { FakeServer, type ServerUser } from '../sync/support/fakeServer';
 import { note } from '../sync/support/fixtures';
 
@@ -71,6 +72,22 @@ describe('opening files', () => {
     await screen.findByTestId('review');
   });
 
+  it('leaves a dialog and what was typed into it alone when a file is dropped', async () => {
+    const browser = await TestBrowser.create(server);
+    await addLocalDocument(browser.local);
+    await browser.openApp();
+    const dialog = await chooseAction('Site plan', 'Rename');
+    await user.type(within(dialog).getByLabelText('Title'), ' of 2027');
+
+    const dataTransfer = { types: ['Files'], files: [pdfFile('image-only.pdf')] };
+    fireEvent.dragEnter(dialog, { dataTransfer });
+    expect(screen.queryByText('Drop PDF files to open them')).toBeNull();
+    // Cancelled, so that the browser does not open the file in place of the application.
+    expect(fireEvent.drop(dialog, { dataTransfer })).toBe(false);
+    expect(within(dialog).getByLabelText<HTMLInputElement>('Title').value).toBe('Site plan of 2027');
+    expect(screen.queryByText(/^Checking/)).toBeNull();
+  });
+
   it('brings the quickstart guide', async () => {
     const guide = readFileSync(join(import.meta.dirname, '../../public/quickstart.pdf'));
     const fetchGuide = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(guide));
@@ -109,6 +126,23 @@ describe('a local document', () => {
     await user.clear(title);
     await user.type(title, 'Plan of the site{Enter}');
     expect(within(await row('Plan of the site')).getByText('Site plan.pdf')).toBeTruthy();
+  });
+
+  it('is called "being uploaded" only in the tab that uploads it', async () => {
+    const browser = await TestBrowser.create(server, ana);
+    const { id } = await addLocalDocument(browser.local);
+    const tab = await browser.openApp();
+    const upload = browser.network.holdNext(isUpload);
+    const otherTab = await browser.openTab();
+    const outcome = otherTab.services.publisher.publish(id);
+    await upload.waiting;
+    await within(await row('Site plan')).findByText('Upload not finished');
+
+    const ownOutcome = tab.services.publisher.publish(id);
+    await within(await row('Site plan')).findByText('Being uploaded');
+    upload.release();
+    await Promise.all([outcome, ownOutcome]);
+    await waitFor(() => expect(screen.queryByText('Being uploaded')).toBeNull());
   });
 
   it('is removed only after the dialog has said what is lost', async () => {
