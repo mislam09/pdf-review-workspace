@@ -1,0 +1,9 @@
+# Added to compose.yaml for the end-to-end tests. The suite signs up and shares far more often
+# from one address than people do, so only the request limits differ from the shipped setup.
+services:
+  app:
+    environment:
+      RateLimits__Auth__Requests: "2000"
+      RateLimits__Uploads__Requests: "2000"
+      RateLimits__Operations__Requests: "20000"
+      RateLimits__Invitations__Requests: "2000"
