@@ -61,6 +61,10 @@
   opacity: 0.55;
 }
 
+.menu .check {
+  margin-left: auto;
+}
+
 .menu small {
   display: block;
   color: var(--ink-2);

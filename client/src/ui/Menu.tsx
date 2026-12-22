@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import { Check, type LucideIcon } from 'lucide-react';
 import styles from './Menu.module.css';
 
 export interface MenuItem {
@@ -8,6 +8,10 @@ export interface MenuItem {
   label: string;
   description?: string;
   icon?: LucideIcon;
+  /** Drawn in the place of an icon, for example a color sample. */
+  sample?: ReactNode;
+  /** Set on every item of a menu that chooses one of several values. */
+  checked?: boolean;
   danger?: boolean;
   disabled?: boolean;
   onSelect: () => void;
@@ -33,7 +37,8 @@ export function Menu({ items, trigger, align = 'end' }: MenuProps) {
 
   useEffect(() => {
     if (!open) return;
-    enabledItems(root.current)[0]?.focus();
+    const items = enabledItems(root.current);
+    (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0])?.focus();
     const closeOnOutsidePress = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -74,11 +79,12 @@ export function Menu({ items, trigger, align = 'end' }: MenuProps) {
       })}
       {open && (
         <div id={id} role="menu" className={`${styles.menu} ${styles[align]}`} onKeyDown={onKeyDown}>
-          {items.map(({ id: itemId, label, description, icon: Icon, danger, disabled, onSelect }) => (
+          {items.map(({ id: itemId, label, description, icon: Icon, sample, checked, danger, disabled, onSelect }) => (
             <button
               key={itemId}
               type="button"
-              role="menuitem"
+              role={checked === undefined ? 'menuitem' : 'menuitemradio'}
+              aria-checked={checked}
               tabIndex={-1}
               disabled={disabled}
               className={danger ? styles.danger : undefined}
@@ -88,10 +94,12 @@ export function Menu({ items, trigger, align = 'end' }: MenuProps) {
               }}
             >
               {Icon && <Icon size={16} aria-hidden="true" />}
+              {sample}
               <span>
                 {label}
                 {description && <small>{description}</small>}
               </span>
+              {checked && <Check size={16} aria-hidden="true" className={styles.check} />}
             </button>
           ))}
         </div>
@@ -101,5 +109,5 @@ export function Menu({ items, trigger, align = 'end' }: MenuProps) {
 }
 
 function enabledItems(root: HTMLElement | null): HTMLElement[] {
-  return root ? [...root.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')] : [];
+  return root ? [...root.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')] : [];
 }
