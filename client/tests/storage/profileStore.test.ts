@@ -5,7 +5,7 @@ import type { ReviewDb } from '../../src/storage/db';
 import { ProfileStore } from '../../src/storage/profileStore';
 import type { AccountUser, DocumentRecord } from '../../src/storage/records';
 import { ReviewCommands } from '../../src/storage/reviewCommands';
-import { highlight, note, openTestDb } from '../sync/support/fixtures';
+import { highlight, note, openTestDb, tickingEnvironment } from '../sync/support/fixtures';
 
 const ALICE: AccountUser = { id: '0190c0de-0000-7000-8000-000000000001', username: 'alice', displayName: 'Alice' };
 const BOB: AccountUser = { id: '0190c0de-0000-7000-8000-000000000002', username: 'bob', displayName: 'Bob' };
@@ -13,14 +13,10 @@ const BOB: AccountUser = { id: '0190c0de-0000-7000-8000-000000000002', username:
 let db: ReviewDb;
 let local: ProfileStore;
 let commands: ReviewCommands;
-let clock: number;
 
 beforeEach(async () => {
   db = await openTestDb();
-  clock = Date.parse('2026-01-05T09:00:00.000Z');
-  // Every call is a little later than the one before, so the order of events is visible.
-  const environment = { now: () => new Date((clock += 1000)).toISOString(), newId: () => crypto.randomUUID() };
-  local = ProfileStore.local(db, environment);
+  local = ProfileStore.local(db, tickingEnvironment());
   commands = new ReviewCommands(local);
 });
 

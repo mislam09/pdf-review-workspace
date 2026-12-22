@@ -1,8 +1,9 @@
 import type { OperationResultDto } from '../api/contract';
-import { LIMITS } from '../domain/model';
+import { LIMITS, type Annotation, type Reply } from '../domain/model';
 import { CommandError } from '../storage/commandError';
 import type { DocumentScope } from '../storage/documentScope';
 import { toAnnotation, toReply, type OutboxRecord } from '../storage/records';
+import { isAnnotation } from './effects';
 import {
   markSent,
   planDrop,
@@ -126,7 +127,24 @@ async function settle(
       throw new CommandError('not_available', 'This choice is not available for the change any more.');
     }
     await executePlan(scope, plan(item, operations));
+    if (choice === 'keepServer' || choice === 'reapply') await adoptRemote(scope, item.remote);
   });
+}
+
+/**
+ * Stores the server version a decision was based on. It came with the refusal, so it can be
+ * ahead of the change feed. Without this, an edit form opened on the older version would
+ * still look current and could overwrite the version the user has just been shown.
+ */
+async function adoptRemote(scope: DocumentScope, remote: Annotation | Reply | null): Promise<void> {
+  if (remote === null || remote.deleted) return;
+  if (isAnnotation(remote)) {
+    const known = (await scope.annotation(remote.id))?.revision ?? 0;
+    if (remote.revision > known) await scope.putAnnotation(remote, remote.revision);
+  } else {
+    const known = (await scope.reply(remote.id))?.revision ?? 0;
+    if (remote.revision > known) await scope.putReply(remote, remote.revision);
+  }
 }
 
 /** Drops a refused change and the edits that depend on it. */

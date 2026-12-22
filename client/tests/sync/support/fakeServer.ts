@@ -95,6 +95,10 @@ function canonicalJson(value: unknown): string {
 export class FakeServer {
   readonly users = new Map<string, ServerUser>();
   readonly documents = new Map<string, ServerDocument>();
+  /** Every text that was ever accepted, unlike the change feed, which forgets deleted ones. */
+  readonly acceptedTexts = new Set<string>();
+  /** For every text that was accepted as an edit, the text it replaced. */
+  readonly replacedTexts = new Map<string, string>();
   private readonly hubListeners = new Set<(message: HubMessage) => void>();
   private time = Date.parse('2026-01-05T09:00:00.000Z');
   private csrfGeneration = 0;
@@ -441,6 +445,7 @@ export class FakeServer {
     if (operation.type === 'annotation.delete' || operation.type === 'reply.delete') {
       return this.accept(document, opId, tombstone(next), now);
     }
+    if (next.body !== entity.body) this.replacedTexts.set(next.body, entity.body);
     return this.accept(document, opId, next, now);
   }
 
@@ -448,6 +453,7 @@ export class FakeServer {
     const sequence = document.latestSequence + 1;
     document.latestSequence = sequence;
     document.modifiedAt = at;
+    this.acceptedTexts.add(entity.body);
     if (entity.deleted) this.blankHistory(document, entity.id);
     if ('kind' in entity) {
       document.annotations.set(entity.id, entity);
