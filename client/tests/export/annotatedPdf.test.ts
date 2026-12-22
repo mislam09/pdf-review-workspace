@@ -290,6 +290,19 @@ describe('pages with unusual structure', () => {
     expect(boundsOfColor(page as RenderedPage, rgb(MARK_COLORS.pink.fill)).count).toBeGreaterThan(100);
   });
 
+  it('tells apart pages for which the file repeats one page object', async () => {
+    const pdf = await PDFDocument.create();
+    const { ref } = pdf.addPage([300, 200]);
+    pdf.addPage([300, 200]);
+    pdf.catalog.Pages().Kids().push(ref);
+    pdf.catalog.Pages().set(PDFName.of('Count'), pdf.context.obj(3));
+    const marks = [mark, noteAt('b', 50, 50, { color: 'blue', pageIndex: 2 })];
+    const pages = await readWithPdfium(await exportAnnotatedPdf(await pdf.save(), marks), SCALE);
+    const shows = (color: AnnotationColor) => pages.map((page) => boundsOfColor(page, rgb(MARK_COLORS[color].fill)).count > 0);
+    expect(shows('pink')).toEqual([true, false, false]);
+    expect(shows('blue')).toEqual([false, false, true]);
+  });
+
   it('leaves resources that pages share or inherit as they were for the other pages', async () => {
     const pdf = await PDFDocument.create();
     const font = await pdf.embedFont(StandardFonts.Helvetica);

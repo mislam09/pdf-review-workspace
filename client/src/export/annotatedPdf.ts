@@ -4,6 +4,8 @@ import {
   PDFHeader,
   PDFName,
   PDFNumber,
+  PDFPageLeaf,
+  PDFPageTree,
   PDFRawStream,
   PDFStream,
   beginMarkedContent,
@@ -122,6 +124,24 @@ function addMarksToPage(pdf: PDFDocument, page: PDFPage, marks: readonly Numbere
   node.set(PDFName.Contents, context.obj([context.register(before), ...contents, context.register(after)]));
 }
 
+/**
+ * Gives every page an object of its own. Some files list one page object several times, and
+ * marks added to it would then appear on each of those pages.
+ */
+function separateRepeatedPages(pdf: PDFDocument): void {
+  const seen = new Set<PDFPageLeaf>();
+  const visit = (tree: PDFPageTree) => {
+    const kids = tree.Kids();
+    for (let index = 0; index < kids.size(); index++) {
+      const node = kids.lookup(index);
+      if (node instanceof PDFPageTree) visit(node);
+      else if (node instanceof PDFPageLeaf && seen.has(node)) kids.set(index, pdf.context.register(node.clone()));
+      else if (node instanceof PDFPageLeaf) seen.add(node);
+    }
+  };
+  visit(pdf.catalog.Pages());
+}
+
 /** Blend modes and object streams, both used here, need at least these PDF versions. */
 function raiseVersion(pdf: PDFDocument): void {
   const version = /%PDF-(\d+\.\d+)/.exec(pdf.context.header.toString())?.[1];
@@ -138,6 +158,7 @@ export async function exportAnnotatedPdf(
   marks: readonly ExportMark[],
 ): Promise<Uint8Array> {
   const pdf = await openForExport(originalBytes);
+  separateRepeatedPages(pdf);
   const pages = pdf.getPages();
   const numbers = numberMarks(marks);
 
