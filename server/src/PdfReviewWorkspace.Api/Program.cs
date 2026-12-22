@@ -95,6 +95,7 @@ if (hosting.Https)
 app.UseStaticSite();
 app.UseHttpLogging();
 app.UseRouting();
+app.UseUnmatchedRequests();
 app.UseHubOriginCheck();
 app.UseAuthentication();
 app.UseRateLimiter();
@@ -109,7 +110,6 @@ api.MapReview();
 api.MapSharing();
 app.MapHub<ReviewHub>("/hubs/review", hub => hub.CloseOnAuthenticationExpiration = true);
 app.MapServerHealthChecks();
-app.MapStaticSiteFallback();
 
 if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOnStartup)
 {

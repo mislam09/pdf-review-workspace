@@ -29,6 +29,12 @@ public sealed record ApiProblem(
     public static ApiProblem NotFound { get; } =
         new(DefaultTitle, StatusCodes.Status404NotFound, "not_found", "There is nothing at this address.");
 
+    public static ApiProblem MethodNotAllowed { get; } =
+        new(DefaultTitle, StatusCodes.Status405MethodNotAllowed, "method_not_allowed", "This address does not support the request method.");
+
+    public static ApiProblem UnsupportedMediaType { get; } =
+        new(DefaultTitle, StatusCodes.Status415UnsupportedMediaType, "unsupported_media_type", "This address does not accept the content type of the request.");
+
     public static ApiProblem CsrfInvalid { get; } =
         new(DefaultTitle, StatusCodes.Status400BadRequest, "csrf_invalid", "The request token is missing or out of date. Fetch a new one and try again.");
 

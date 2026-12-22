@@ -34,11 +34,31 @@ public static class StaticSite
         });
     }
 
-    /// <summary>Answers everything no other endpoint matched: page navigations get the client, the rest is a 404.</summary>
-    public static void MapStaticSiteFallback(this IEndpointRouteBuilder endpoints)
+    /// <summary>
+    /// Answers every request that routing found no endpoint for: page navigations get the client,
+    /// the rest is an error. This is not a fallback endpoint, because routing would then also pick it
+    /// for API requests with a wrong method or content type and report them as missing addresses.
+    /// </summary>
+    public static IApplicationBuilder UseUnmatchedRequests(this IApplicationBuilder app)
     {
-        var files = endpoints.ServiceProvider.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider;
-        endpoints.MapFallback("{**path}", (HttpContext context) => Fallback(context, files)).AllowAnonymous();
+        var files = app.ApplicationServices.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider;
+        return app.Use((context, next) => context.GetEndpoint() switch
+        {
+            RouteEndpoint => next(context),
+            null => Fallback(context, files).ExecuteAsync(context),
+            var refusal => RefuseAsync(context, refusal),
+        });
+    }
+
+    /// <summary>
+    /// Routing knows the address but not with this method or content type, and has put an endpoint of
+    /// its own in place that sets the status code. Only the problem document is missing.
+    /// </summary>
+    private static async Task RefuseAsync(HttpContext context, Endpoint refusal)
+    {
+        await refusal.RequestDelegate!(context);
+        var problem = context.Response.StatusCode == StatusCodes.Status405MethodNotAllowed ? ApiProblem.MethodNotAllowed : ApiProblem.UnsupportedMediaType;
+        await problem.WriteAsync(context);
     }
 
     private static IResult Fallback(HttpContext context, IFileProvider files)
