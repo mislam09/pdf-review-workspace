@@ -158,8 +158,11 @@ public sealed class SharingTests(PostgresServer postgres, TestApp app) : IClassF
 
         await owner.SendAsync(HttpMethod.Post, path, new { role = "viewer" }).ShouldBeProblemAsync(409, "publication_incomplete");
         await owner.PostAsync<DocumentDto>($"/api/documents/{document.Id}/publish/complete");
-        await owner.SendAsync(HttpMethod.Post, path, new { role = "owner" }).ShouldBeProblemAsync(400, "validation_failed");
-        await owner.SendAsync(HttpMethod.Post, path, new { role = "admin" }).ShouldBeProblemAsync(400, "validation_failed");
+        foreach (var role in new[] { "owner", "admin", "reviewer,viewer", "Viewer", "" })
+        {
+            await owner.SendAsync(HttpMethod.Post, path, new { role }).ShouldBeProblemAsync(400, "validation_failed");
+        }
+
         Assert.Empty(await ListInvitationsAsync(owner, document.Id));
     }
 
