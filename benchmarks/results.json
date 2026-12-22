@@ -1,13 +1,13 @@
 {
-  "measuredAt": "2026-12-22T22:51:42.892Z",
+  "measuredAt": "2026-12-22T23:15:05.692Z",
   "command": "npm run benchmark",
   "seed": 20260101,
   "environment": {
-    "commit": "1ee2517cac90",
+    "commit": "9ce08734e83b",
     "host": "Darwin 27.2.0 arm64",
     "processor": "Apple M6, 12 cores",
     "memoryGiB": 32,
-    "loadAverage": 6.6,
+    "loadAverage": 3.2,
     "docker": "29.5.2 on Ubuntu 24.04.4 LTS, 4 CPUs, 4.8 GiB memory",
     "node": "22.23.5",
     "aspNetCore": "10.0.16",
@@ -62,6 +62,13 @@
             "median": 695,
             "max": 1167,
             "total": 75386
+          },
+          "headers": {
+            "count": 300,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 506900
           }
         },
         "fullState": {
@@ -73,10 +80,10 @@
         },
         "fullStateGzip": {
           "count": 100,
-          "min": 12246,
-          "median": 14674,
-          "max": 16647,
-          "total": 1469309
+          "min": 12256,
+          "median": 14639.5,
+          "max": 16638,
+          "total": 1468196
         }
       },
       "batch": {
@@ -123,6 +130,13 @@
             "median": 71576,
             "max": 71576,
             "total": 71576
+          },
+          "headers": {
+            "count": 3,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 5069
           }
         },
         "fullState": {
@@ -134,10 +148,10 @@
         },
         "fullStateGzip": {
           "count": 1,
-          "min": 21288,
-          "median": 21288,
-          "max": 21288,
-          "total": 21288
+          "min": 21265,
+          "median": 21265,
+          "max": 21265,
+          "total": 21265
         }
       }
     },
@@ -189,6 +203,13 @@
             "median": 698,
             "max": 1191,
             "total": 77219
+          },
+          "headers": {
+            "count": 300,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 506900
           }
         },
         "fullState": {
@@ -200,10 +221,10 @@
         },
         "fullStateGzip": {
           "count": 100,
-          "min": 34347,
-          "median": 36873,
-          "max": 38922,
-          "total": 3683839
+          "min": 34387,
+          "median": 36931.5,
+          "max": 38962,
+          "total": 3689033
         }
       },
       "batch": {
@@ -250,6 +271,13 @@
             "median": 71855,
             "max": 71855,
             "total": 71855
+          },
+          "headers": {
+            "count": 3,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 5069
           }
         },
         "fullState": {
@@ -261,10 +289,10 @@
         },
         "fullStateGzip": {
           "count": 1,
-          "min": 42100,
-          "median": 42100,
-          "max": 42100,
-          "total": 42100
+          "min": 42109,
+          "median": 42109,
+          "max": 42109,
+          "total": 42109
         }
       }
     },
@@ -316,6 +344,13 @@
             "median": 691.5,
             "max": 1155,
             "total": 75436
+          },
+          "headers": {
+            "count": 300,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 506900
           }
         },
         "fullState": {
@@ -327,10 +362,10 @@
         },
         "fullStateGzip": {
           "count": 100,
-          "min": 68959,
-          "median": 70528,
-          "max": 72632,
-          "total": 7070886
+          "min": 68968,
+          "median": 70543.5,
+          "max": 72640,
+          "total": 7071893
         }
       },
       "batch": {
@@ -377,6 +412,13 @@
             "median": 72286,
             "max": 72286,
             "total": 72286
+          },
+          "headers": {
+            "count": 3,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 5069
           }
         },
         "fullState": {
@@ -388,10 +430,10 @@
         },
         "fullStateGzip": {
           "count": 1,
-          "min": 77751,
-          "median": 77751,
-          "max": 77751,
-          "total": 77751
+          "min": 77781,
+          "median": 77781,
+          "max": 77781,
+          "total": 77781
         }
       }
     }
@@ -414,39 +456,39 @@
     },
     "applyMs": {
       "count": 20,
-      "min": 24.877,
-      "median": 39.647,
-      "max": 48.621,
-      "total": 786.985
+      "min": 32.256,
+      "median": 40.242,
+      "max": 48.427,
+      "total": 810.206
     }
   },
   "pullTiming": {
     "changesMs": {
       "count": 20,
-      "min": 2.061,
-      "median": 2.679,
-      "max": 3.223,
-      "total": 52.537
+      "min": 2.288,
+      "median": 3.006,
+      "max": 5.635,
+      "total": 69.782
     },
     "changesBytes": 133806,
     "snapshotMs": {
       "count": 20,
-      "min": 6.45,
-      "median": 7.488,
-      "max": 10.484,
-      "total": 151.245
+      "min": 5.753,
+      "median": 6.346,
+      "max": 10.027,
+      "total": 132.227
     },
     "snapshotBytes": 853274,
     "emptyBytes": 52
   },
   "convergence": {
     "edits": 200,
-    "lostRequests": 4,
-    "lostResponses": 11,
-    "refusedEdits": 6,
-    "acceptedOperations": 188,
-    "marks": 18,
-    "replies": 18
+    "lostRequests": 1,
+    "lostResponses": 14,
+    "refusedEdits": 7,
+    "acceptedOperations": 185,
+    "marks": 17,
+    "replies": 21
   },
   "duplicates": {
     "operations": 100,
