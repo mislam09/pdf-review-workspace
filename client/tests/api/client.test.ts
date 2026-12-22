@@ -95,6 +95,20 @@ describe('antiforgery token', () => {
     expect(browser.count(isPush)).toBe(0);
   });
 
+  it('does not hand over answers that were given to another account', async () => {
+    const id = server.addDocument(alice, [[bob, 'reviewer']]);
+    const unauthorized = vi.fn();
+    api.onUnauthorized(unauthorized);
+    browser.userId = bob.id;
+    const options = { actingUserId: alice.id };
+    for (const request of [api.listDocuments(options), api.getDocument(id, options), api.getSnapshot(id, options)]) {
+      expect((await failure(request)).code).toBe('account_changed');
+    }
+    expect(unauthorized).toHaveBeenCalledTimes(3);
+    browser.userId = alice.id;
+    expect(await api.listDocuments(options)).toMatchObject([{ id, role: 'owner' }]);
+  });
+
   it('keeps acting for the same account when signing in to another one fails', async () => {
     const id = server.addDocument(alice);
     expect(await failure(api.login({ username: 'bob', password: 'wrong' }))).toMatchObject({ status: 401, code: 'invalid_credentials' });
@@ -137,6 +151,42 @@ describe('failures', () => {
     const slow = new ApiClient({ baseUrl: '/', fetch: browser.fetch, timeoutMs: 10 });
     browser.intercept = () => new Promise(() => undefined);
     expect(await failure(slow.listDocuments())).toMatchObject({ kind: 'network', code: 'timeout' });
+  });
+
+  it('waits for a long answer as long as it keeps arriving, but not for one that stops', async () => {
+    const text = '{"documents":[]}';
+    /** Sends one letter at a time and stops after `length` of them. */
+    const patient = (length: number): ApiClient => {
+      let sent = 0;
+      const fetcher: typeof fetch = async (_input, init) => {
+        const letters = new ReadableStream<Uint8Array<ArrayBuffer>>({
+          async pull(controller) {
+            await new Promise((resolve) => setTimeout(resolve, 15));
+            if (sent < length) controller.enqueue(new TextEncoder().encode(text[sent]));
+            else if (sent === text.length) controller.close();
+            sent += 1;
+          },
+        });
+        // As in a browser, aborting the request also ends the body.
+        return new Response(letters.pipeThrough(new TransformStream(), { signal: init?.signal ?? undefined }));
+      };
+      return new ApiClient({ baseUrl: '/', fetch: fetcher, timeoutMs: 100 });
+    };
+    expect(await patient(text.length).listDocuments()).toEqual([]);
+    expect(await failure(patient(5).listDocuments())).toMatchObject({ kind: 'network', code: 'timeout' });
+  });
+
+  it('reads letters that are split between two parts of an answer', async () => {
+    const id = server.addDocument(alice);
+    server.document(id).title = 'Größe 📐';
+    browser.intercept = (_request, forward) => {
+      const response = forward();
+      const byteByByte = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+        transform: (part, controller) => part.forEach((byte) => controller.enqueue(Uint8Array.of(byte))),
+      });
+      return new Response(response.body!.pipeThrough(byteByByte));
+    };
+    expect((await api.getDocument(id)).title).toBe('Größe 📐');
   });
 
   it('passes a cancellation through as an AbortError', async () => {

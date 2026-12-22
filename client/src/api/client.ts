@@ -27,12 +27,12 @@ import {
   ApiError,
   contractError,
   httpError,
-  isAbortError,
   networkError,
   parseJson,
   parseRetryAfter,
   timeoutError,
 } from './errors';
+import { readParts, StallGuard } from './stallGuard';
 import {
   fetchUpload,
   xhrUpload,
@@ -46,8 +46,9 @@ export interface ApiClientOptions {
   readonly baseUrl?: string;
   readonly fetch?: typeof fetch;
   readonly upload?: UploadTransport;
+  /** Longest wait for an answer, and for each further part of it. */
   readonly timeoutMs?: number;
-  /** Longest pause without progress while a file is transferred. */
+  /** The same for files. */
   readonly stallTimeoutMs?: number;
   readonly now?: () => number;
 }
@@ -55,8 +56,9 @@ export interface ApiClientOptions {
 export interface RequestOptions {
   readonly signal?: AbortSignal;
   /**
-   * The account whose data a state-changing request carries. It is refused on this side if
-   * the client meanwhile acts for another account, whatever the session cookie says.
+   * The account a request is made for. All tabs share one session cookie, so another one can
+   * sign in as somebody else at any time. A change is then not sent, and an answer that
+   * depends on the account is not returned.
    */
   readonly actingUserId?: string;
 }
@@ -79,7 +81,12 @@ interface CsrfToken {
   readonly headerName: string;
 }
 
-interface JsonRequest extends RequestOptions {
+interface StateChange extends RequestOptions {
+  /** A sign-in may start from any identity. */
+  readonly fromAnyIdentity?: boolean;
+}
+
+interface JsonRequest extends StateChange {
   readonly body?: unknown;
   readonly headers?: Readonly<Record<string, string>>;
 }
@@ -121,10 +128,9 @@ export class ApiClient {
   }
 
   /**
-   * States which account the caller acts for. The session cookie is shared by all tabs, so
-   * another tab can sign in as somebody else at any time. Antiforgery tokens are bound to an
-   * identity: a cached one stops working after such a switch, and a new one is only accepted
-   * here once the server confirms that the session still belongs to this account.
+   * States which account the caller acts for. Antiforgery tokens are bound to an identity: a
+   * cached one stops working after another tab signs in as somebody else, and a new one is only
+   * accepted here once the server confirms that the session still belongs to this account.
    */
   expectUser(userId: string | null): void {
     this.expectedUserId = userId;
@@ -143,18 +149,30 @@ export class ApiClient {
     return this.get('auth/session', sessionSchema, options);
   }
 
+  /**
+   * Fails with `account_changed` or 401 unless the session still belongs to this account. The
+   * failure is reported to `onUnauthorized` as well, if it concerns the current account.
+   */
+  async confirmUser(userId: string, options?: RequestOptions): Promise<void> {
+    const session = await this.getSession({ signal: options?.signal });
+    if (session.user?.id === userId) return;
+    const error = session.authenticated ? accountChanged() : httpError(401, '', null);
+    if (userId === this.expectedUserId) this.reportUnauthorized(error);
+    throw error;
+  }
+
   register(
     input: { readonly username: string; readonly displayName: string; readonly password: string },
     options?: RequestOptions,
   ): Promise<SessionDto> {
-    return this.signInWith(() => this.send('POST', 'auth/register', sessionSchema, { ...options, body: input }));
+    return this.signIn('auth/register', input, options);
   }
 
   login(
     input: { readonly username: string; readonly password: string },
     options?: RequestOptions,
   ): Promise<SessionDto> {
-    return this.signInWith(() => this.send('POST', 'auth/login', sessionSchema, { ...options, body: input }));
+    return this.signIn('auth/login', input, options);
   }
 
   async logout(options?: RequestOptions): Promise<void> {
@@ -165,11 +183,11 @@ export class ApiClient {
   // Documents
 
   async listDocuments(options?: RequestOptions): Promise<DocumentDto[]> {
-    return (await this.get('documents', documentListSchema, options)).documents;
+    return (await this.getForUser('documents', documentListSchema, options)).documents;
   }
 
   getDocument(documentId: string, options?: RequestOptions): Promise<DocumentDto> {
-    return this.get(documentPath(documentId), documentSchema, options);
+    return this.getForUser(documentPath(documentId), documentSchema, options);
   }
 
   async createDocument(
@@ -217,39 +235,22 @@ export class ApiClient {
     document: Pick<DocumentDto, 'id' | 'sha256' | 'sizeBytes'>,
     options: RequestOptions & { readonly onProgress?: (progress: DownloadProgress) => void } = {},
   ): Promise<Blob> {
-    const stall = new AbortController();
-    let timer = setTimeout(() => stall.abort(), this.stallTimeoutMs);
     const bytes = new Uint8Array(document.sizeBytes);
     let receivedBytes = 0;
-    try {
-      const response = await this.fetcher(this.url(`${documentPath(document.id)}/file`), {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'error',
-        signal: options.signal ? AbortSignal.any([options.signal, stall.signal]) : stall.signal,
+    const append = (part: Uint8Array): void => {
+      if (receivedBytes + part.length > bytes.length) throw checksumMismatch();
+      bytes.set(part, receivedBytes);
+      receivedBytes += part.length;
+      options.onProgress?.({ receivedBytes, totalBytes: document.sizeBytes });
+    };
+    const path = `${documentPath(document.id)}/file`;
+    await this.transfer(path, {}, { limitMs: this.stallTimeoutMs, signal: options.signal }, async (response, progress) => {
+      if (!response.ok) throw this.failure(await readText(response, progress));
+      await readParts(response, (part) => {
+        progress();
+        append(part);
       });
-      if (!response.ok) {
-        throw this.failure({
-          status: response.status,
-          body: await response.text(),
-          retryAfter: response.headers.get('Retry-After'),
-        });
-      }
-      const reader = response.body?.getReader();
-      for (let part = await reader?.read(); part && !part.done; part = await reader?.read()) {
-        clearTimeout(timer);
-        timer = setTimeout(() => stall.abort(), this.stallTimeoutMs);
-        if (receivedBytes + part.value.length > bytes.length) throw checksumMismatch();
-        bytes.set(part.value, receivedBytes);
-        receivedBytes += part.value.length;
-        options.onProgress?.({ receivedBytes, totalBytes: document.sizeBytes });
-      }
-    } catch (error) {
-      if (stall.signal.aborted) throw timeoutError(error);
-      throw error instanceof ApiError || isAbortError(error) ? error : networkError(error);
-    } finally {
-      clearTimeout(timer);
-    }
+    });
     if (receivedBytes !== bytes.length || (await sha256Hex(bytes)) !== document.sha256) throw checksumMismatch();
     return new Blob([bytes], { type: 'application/pdf' });
   }
@@ -257,7 +258,7 @@ export class ApiClient {
   // Review data
 
   getSnapshot(documentId: string, options?: RequestOptions): Promise<SnapshotDto> {
-    return this.get(`${documentPath(documentId)}/snapshot`, snapshotSchema, options);
+    return this.getForUser(`${documentPath(documentId)}/snapshot`, snapshotSchema, options);
   }
 
   getChanges(documentId: string, after: number, limit: number, options?: RequestOptions): Promise<ChangesDto> {
@@ -326,6 +327,16 @@ export class ApiClient {
     return this.parse(await this.exchange('GET', path, options), schema);
   }
 
+  /**
+   * For answers that depend on who is asking. The cookie may have changed before the request
+   * was sent, so the account is confirmed after the answer has arrived.
+   */
+  private async getForUser<T>(path: string, schema: ZodType<T>, options: RequestOptions = {}): Promise<T> {
+    const answer = await this.get(path, schema, options);
+    if (options.actingUserId !== undefined) await this.confirmUser(options.actingUserId, options);
+    return answer;
+  }
+
   /** Sends a state-changing request. A null schema means that the response has no body. */
   private send(method: string, path: string, schema: null, request?: JsonRequest): Promise<void>;
   private send<T>(method: string, path: string, schema: ZodType<T>, request?: JsonRequest): Promise<T>;
@@ -344,11 +355,11 @@ export class ApiClient {
 
   /** Runs a request with the antiforgery header, once more with a new token if it had expired. */
   private async withCsrf<T>(
-    { signal, actingUserId }: RequestOptions,
+    { signal, actingUserId, fromAnyIdentity }: StateChange,
     request: (headers: Readonly<Record<string, string>>) => Promise<T>,
   ): Promise<T> {
     for (let attempt = 1; ; attempt += 1) {
-      const { token, headerName } = await this.csrfToken(signal);
+      const { token, headerName } = await (fromAnyIdentity ? this.fetchCsrfToken(signal) : this.csrfToken(signal));
       if (actingUserId !== undefined && actingUserId !== this.expectedUserId) throw accountChanged();
       try {
         return await request({ [headerName]: token });
@@ -360,62 +371,66 @@ export class ApiClient {
     }
   }
 
+  private fetchCsrfToken(signal: AbortSignal | undefined): Promise<CsrfToken> {
+    return this.get('auth/antiforgery', antiforgerySchema, { signal });
+  }
+
   private async csrfToken(signal: AbortSignal | undefined): Promise<CsrfToken> {
     if (this.csrf) return this.csrf;
     const { expectedUserId } = this;
-    const token = await this.get('auth/antiforgery', antiforgerySchema, { signal });
-    if (expectedUserId !== null) {
-      const session = await this.getSession({ signal });
-      if (session.user?.id !== expectedUserId) {
-        const error = session.authenticated ? accountChanged() : httpError(401, '', null);
-        this.reportUnauthorized(error);
-        throw error;
-      }
-    }
+    const token = await this.fetchCsrfToken(signal);
+    if (expectedUserId !== null) await this.confirmUser(expectedUserId, { signal });
     // A sign-in or sign-out that finished meanwhile has made this token useless.
     if (this.expectedUserId === expectedUserId) this.csrf = token;
     return token;
   }
 
-  /** A sign-in may start from any identity, and from then on only the new one is expected. */
-  private async signInWith(request: () => Promise<SessionDto>): Promise<SessionDto> {
-    const previous = this.expectedUserId;
-    this.expectUser(null);
-    try {
-      const session = await request();
-      this.expectUser(session.user?.id ?? null);
-      return session;
-    } catch (error) {
-      this.expectUser(previous);
-      throw error;
-    }
+  /** The current account stays in use until the server has accepted the new one. */
+  private async signIn(path: string, body: unknown, options?: RequestOptions): Promise<SessionDto> {
+    const session = await this.send('POST', path, sessionSchema, { ...options, body, fromAnyIdentity: true });
+    this.expectUser(session.user?.id ?? null);
+    return session;
   }
 
-  private async exchange(method: string, path: string, request: JsonRequest): Promise<RawResponse> {
+  private exchange(method: string, path: string, request: JsonRequest): Promise<RawResponse> {
     const { signal, body, headers } = request;
-    const timeout = AbortSignal.timeout(this.timeoutMs);
+    const init = {
+      method,
+      headers: {
+        Accept: 'application/json',
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    };
+    return this.transfer(path, init, { limitMs: this.timeoutMs, signal }, readText);
+  }
+
+  /** One request together with reading its answer, for which `read` reports every sign of progress. */
+  private async transfer<T>(
+    path: string,
+    init: RequestInit,
+    { limitMs, signal }: { readonly limitMs: number; readonly signal: AbortSignal | undefined },
+    read: (response: Response, progress: () => void) => Promise<T>,
+  ): Promise<T> {
+    const guard = new StallGuard(limitMs, signal);
     try {
       const response = await this.fetcher(this.url(path), {
-        method,
-        headers: {
-          Accept: 'application/json',
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-          ...headers,
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        method: 'GET',
+        ...init,
         credentials: 'same-origin',
         cache: 'no-store',
         redirect: 'error',
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        signal: guard.signal,
       });
-      return {
-        status: response.status,
-        body: await response.text(),
-        retryAfter: response.headers.get('Retry-After'),
-      };
+      guard.progress();
+      return await read(response, () => guard.progress());
     } catch (error) {
       if (signal?.aborted) throw signal.reason;
-      throw timeout.aborted ? timeoutError(error) : networkError(error);
+      if (error instanceof ApiError) throw error;
+      throw guard.expired ? timeoutError(error) : networkError(error);
+    } finally {
+      guard.stop();
     }
   }
 
@@ -436,6 +451,17 @@ export class ApiClient {
     this.csrf = null;
     for (const listener of this.unauthorizedListeners) listener(error);
   }
+}
+
+async function readText(response: Response, progress: () => void): Promise<RawResponse> {
+  const decoder = new TextDecoder();
+  let body = '';
+  await readParts(response, (part) => {
+    progress();
+    body += decoder.decode(part, { stream: true });
+  });
+  body += decoder.decode();
+  return { status: response.status, body, retryAfter: response.headers.get('Retry-After') };
 }
 
 function documentPath(documentId: string): string {
