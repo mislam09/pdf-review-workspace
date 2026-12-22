@@ -122,9 +122,11 @@ compose exec --no-TTY db pg_restore --username "$DATABASE_USER" --dbname "$INCOM
 
 # Devices remember the number of the last change they have seen. Changes made after the backup are
 # gone, and without this their numbers would be given out a second time: a device could then take
-# new changes for ones it knows and miss them for good. A gap in the numbers makes every device load
-# the complete state again instead.
-sql "$INCOMING" 'UPDATE documents SET latest_sequence = latest_sequence + 1000000'
+# new changes for ones it knows and miss them for good. Continuing from the current time in
+# milliseconds is above every number used before, also by an earlier restore of the same backup.
+# The gap makes every device load the complete state again.
+sql "$INCOMING" "UPDATE documents
+  SET latest_sequence = GREATEST(latest_sequence + 1, (extract(epoch FROM clock_timestamp()) * 1000)::bigint)"
 
 note 'Replacing the data ...'
 sql postgres "DROP DATABASE IF EXISTS $OUTGOING"
