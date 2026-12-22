@@ -125,21 +125,21 @@ public sealed class PublishingTests(PostgresServer postgres, TestApp app) : ICla
     [Fact]
     public async Task ParallelPublishesWithOneKeyCreateOneDocument()
     {
-        using var client = await app.CreateClient().RegisterAsync();
+        await using var own = await TestApp.StartAsync(postgres);
+        await own.SlowDownInsertsAsync("documents");
+        using var client = await own.CreateClient().RegisterAsync();
         await client.GetCsrfTokenAsync();
         var pdf = RepositoryFiles.ReadPdf("text-mixed-sizes.pdf");
         var publishKey = Guid.NewGuid();
-        var filesBefore = app.ListStoredFiles();
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => client.UploadAsync(pdf, publishKey)));
 
         var documents = await Task.WhenAll(responses.Select(ApiClient.ReadAsync<DocumentDto>));
         var id = Assert.Single(documents.Select(document => document.Id).Distinct());
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
-        Assert.Contains($"{id}.pdf", app.ListStoredFiles());
-        Assert.Equal(id, Assert.Single((await client.GetAsync<DocumentListResponse>("/api/documents")).Documents).Id);
-        Assert.Equal(1, await app.QuerySqlAsync<long>($"SELECT count(*) FROM documents WHERE publish_key = '{publishKey}'"));
-        Assert.DoesNotContain($"{id}.pdf", filesBefore);
+        Assert.Equal([$"{id}.pdf"], own.ListStoredFiles());
+        Assert.Empty(own.ListUnfinishedUploads());
+        Assert.Equal(1, await own.QuerySqlAsync<long>("SELECT count(*) FROM documents"));
     }
 
     [Fact]
@@ -158,6 +158,7 @@ public sealed class PublishingTests(PostgresServer postgres, TestApp app) : ICla
     public async Task ParallelUploadsCannotExceedTheDocumentQuota()
     {
         await using var small = await TestApp.StartAsync(postgres, ("Limits:DocumentsPerUser", "3"));
+        await small.SlowDownInsertsAsync("documents");
         using var client = await small.CreateClient().RegisterAsync();
         await client.GetCsrfTokenAsync();
         var pdf = RepositoryFiles.ReadPdf("text-mixed-sizes.pdf");
@@ -184,6 +185,7 @@ public sealed class PublishingTests(PostgresServer postgres, TestApp app) : ICla
     {
         const int size = 100_000;
         await using var small = await TestApp.StartAsync(postgres, ("Limits:StorageBytesPerUser", "250000"));
+        await small.SlowDownInsertsAsync("documents");
         using var client = await small.CreateClient().RegisterAsync();
         await client.GetCsrfTokenAsync();
         var pdf = HandmadePdf.OfSize(size);

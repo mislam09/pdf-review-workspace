@@ -117,6 +117,13 @@ public class TestApp(PostgresServer postgres) : IAsyncLifetime
 
     public Task RepairInsertsAsync(string table) => ExecuteSqlAsync($"DROP TRIGGER break_inserts ON {table}");
 
+    /// <summary>Keeps every insert into a table open for a moment, so that requests which could interfere with each other do.</summary>
+    public Task SlowDownInsertsAsync(string table) => ExecuteSqlAsync(
+        $"""
+        CREATE FUNCTION wait_a_moment() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.3); RETURN NEW; END $$;
+        CREATE TRIGGER slow_down_inserts BEFORE INSERT ON {table} FOR EACH ROW EXECUTE FUNCTION wait_a_moment();
+        """);
+
     /// <summary>Runs SQL directly against the application's database.</summary>
     public async Task ExecuteSqlAsync(string sql)
     {
