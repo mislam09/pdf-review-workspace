@@ -20,6 +20,8 @@
     "build": "npm run build -w client",
     "build:local": "npm run build:local -w client",
     "fixtures": "npm run generate -w tests/fixtures",
+    "quickstart": "node scripts/build-quickstart.mjs",
+    "notices": "node scripts/build-notices.mjs",
     "e2e": "npm run e2e -w tests/e2e"
   },
   "devDependencies": {
@@ -27,6 +29,7 @@
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.1",
+    "pdf-lib": "1.17.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0"
   },

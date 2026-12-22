@@ -25,7 +25,7 @@
             "y": 712,
             "size": 20,
             "rotate": 0,
-            "width": 135.6
+            "width": 135.60000000000002
           },
           {
             "text": "A review mark is stored separately from the page it refers to.",
@@ -33,7 +33,7 @@
             "y": 672,
             "size": 11,
             "rotate": 0,
-            "width": 292.787
+            "width": 294.05199999999974
           },
           {
             "text": "The original file never changes, so its checksum stays the same",
@@ -41,7 +41,7 @@
             "y": 654,
             "size": 11,
             "rotate": 0,
-            "width": 310.024
+            "width": 311.17899999999975
           },
           {
             "text": "however many comments are added. Each mark keeps the corners of",
@@ -49,7 +49,7 @@
             "y": 636,
             "size": 11,
             "rotate": 0,
-            "width": 337.82099999999997
+            "width": 339.3059999999997
           },
           {
             "text": "the text it covers in page coordinates rather than screen pixels.",
@@ -57,7 +57,7 @@
             "y": 618,
             "size": 11,
             "rotate": 0,
-            "width": 304.32599999999996
+            "width": 305.70099999999974
           },
           {
             "text": "Unique marker alpha",
@@ -65,7 +65,7 @@
             "y": 60,
             "size": 12,
             "rotate": 0,
-            "width": 111.312
+            "width": 111.37199999999997
           }
         ]
       },
@@ -90,7 +90,7 @@
             "y": 761.89,
             "size": 20,
             "rotate": 0,
-            "width": 135.6
+            "width": 135.60000000000002
           },
           {
             "text": "A review mark is stored separately from the page it refers to.",
@@ -98,7 +98,7 @@
             "y": 721.89,
             "size": 11,
             "rotate": 0,
-            "width": 292.787
+            "width": 294.05199999999974
           },
           {
             "text": "The original file never changes, so its checksum stays the same",
@@ -106,7 +106,7 @@
             "y": 703.89,
             "size": 11,
             "rotate": 0,
-            "width": 310.024
+            "width": 311.17899999999975
           },
           {
             "text": "however many comments are added. Each mark keeps the corners of",
@@ -114,7 +114,7 @@
             "y": 685.89,
             "size": 11,
             "rotate": 0,
-            "width": 337.82099999999997
+            "width": 339.3059999999997
           },
           {
             "text": "the text it covers in page coordinates rather than screen pixels.",
@@ -122,7 +122,7 @@
             "y": 667.89,
             "size": 11,
             "rotate": 0,
-            "width": 304.32599999999996
+            "width": 305.70099999999974
           },
           {
             "text": "Unique marker bravo",
@@ -130,7 +130,7 @@
             "y": 60,
             "size": 12,
             "rotate": 0,
-            "width": 111.312
+            "width": 112.03199999999997
           }
         ]
       },
@@ -155,7 +155,7 @@
             "y": 532,
             "size": 20,
             "rotate": 0,
-            "width": 135.6
+            "width": 135.60000000000002
           },
           {
             "text": "A review mark is stored separately from the page it refers to.",
@@ -163,7 +163,7 @@
             "y": 492,
             "size": 11,
             "rotate": 0,
-            "width": 292.787
+            "width": 294.05199999999974
           },
           {
             "text": "The original file never changes, so its checksum stays the same",
@@ -171,7 +171,7 @@
             "y": 474,
             "size": 11,
             "rotate": 0,
-            "width": 310.024
+            "width": 311.17899999999975
           },
           {
             "text": "however many comments are added. Each mark keeps the corners of",
@@ -179,7 +179,7 @@
             "y": 456,
             "size": 11,
             "rotate": 0,
-            "width": 337.82099999999997
+            "width": 339.3059999999997
           },
           {
             "text": "the text it covers in page coordinates rather than screen pixels.",
@@ -187,7 +187,7 @@
             "y": 438,
             "size": 11,
             "rotate": 0,
-            "width": 304.32599999999996
+            "width": 305.70099999999974
           },
           {
             "text": "Unique marker charlie",
@@ -195,7 +195,7 @@
             "y": 60,
             "size": 12,
             "rotate": 0,
-            "width": 117.48
+            "width": 117.35999999999997
           }
         ]
       },
@@ -220,7 +220,7 @@
             "y": 515,
             "size": 20,
             "rotate": 0,
-            "width": 135.6
+            "width": 135.60000000000002
           },
           {
             "text": "A review mark is stored separately from the page it refers to.",
@@ -228,7 +228,7 @@
             "y": 475,
             "size": 11,
             "rotate": 0,
-            "width": 292.787
+            "width": 294.05199999999974
           },
           {
             "text": "The original file never changes, so its checksum stays the same",
@@ -236,7 +236,7 @@
             "y": 457,
             "size": 11,
             "rotate": 0,
-            "width": 310.024
+            "width": 311.17899999999975
           },
           {
             "text": "however many comments are added. Each mark keeps the corners of",
@@ -244,7 +244,7 @@
             "y": 439,
             "size": 11,
             "rotate": 0,
-            "width": 337.82099999999997
+            "width": 339.3059999999997
           },
           {
             "text": "the text it covers in page coordinates rather than screen pixels.",
@@ -252,7 +252,7 @@
             "y": 421,
             "size": 11,
             "rotate": 0,
-            "width": 304.32599999999996
+            "width": 305.70099999999974
           },
           {
             "text": "Unique marker delta",
@@ -260,7 +260,7 @@
             "y": 60,
             "size": 12,
             "rotate": 0,
-            "width": 107.976
+            "width": 108.03599999999997
           }
         ]
       },
@@ -285,7 +285,7 @@
             "y": 1120,
             "size": 20,
             "rotate": 0,
-            "width": 135.6
+            "width": 135.60000000000002
           },
           {
             "text": "A review mark is stored separately from the page it refers to.",
@@ -293,7 +293,7 @@
             "y": 1080,
             "size": 11,
             "rotate": 0,
-            "width": 292.787
+            "width": 294.05199999999974
           },
           {
             "text": "The original file never changes, so its checksum stays the same",
@@ -301,7 +301,7 @@
             "y": 1062,
             "size": 11,
             "rotate": 0,
-            "width": 310.024
+            "width": 311.17899999999975
           },
           {
             "text": "however many comments are added. Each mark keeps the corners of",
@@ -309,7 +309,7 @@
             "y": 1044,
             "size": 11,
             "rotate": 0,
-            "width": 337.82099999999997
+            "width": 339.3059999999997
           },
           {
             "text": "the text it covers in page coordinates rather than screen pixels.",
@@ -317,7 +317,7 @@
             "y": 1026,
             "size": 11,
             "rotate": 0,
-            "width": 304.32599999999996
+            "width": 305.70099999999974
           },
           {
             "text": "Unique marker echo",
@@ -325,7 +325,7 @@
             "y": 60,
             "size": 12,
             "rotate": 0,
-            "width": 107.976
+            "width": 108.03599999999997
           }
         ]
       }
@@ -357,7 +357,7 @@
             "y": 640,
             "size": 14,
             "rotate": 0,
-            "width": 117.516
+            "width": 117.51600000000003
           },
           {
             "text": "Second line at 0",
@@ -398,7 +398,7 @@
             "y": 110,
             "size": 14,
             "rotate": 90,
-            "width": 125.3
+            "width": 125.30000000000004
           },
           {
             "text": "Second line at 90",
@@ -406,7 +406,7 @@
             "y": 110,
             "size": 14,
             "rotate": 90,
-            "width": 108.178
+            "width": 108.17800000000001
           },
           {
             "text": "Third line at 90",
@@ -439,7 +439,7 @@
             "y": 160,
             "size": 14,
             "rotate": 180,
-            "width": 133.084
+            "width": 133.08400000000003
           },
           {
             "text": "Second line at 180",
@@ -447,7 +447,7 @@
             "y": 184,
             "size": 14,
             "rotate": 180,
-            "width": 115.962
+            "width": 115.96200000000002
           },
           {
             "text": "Third line at 180",
@@ -455,7 +455,7 @@
             "y": 208,
             "size": 14,
             "rotate": 180,
-            "width": 100.38
+            "width": 100.38000000000001
           }
         ]
       },
@@ -480,7 +480,7 @@
             "y": 690,
             "size": 14,
             "rotate": 270,
-            "width": 133.084
+            "width": 133.08400000000003
           },
           {
             "text": "Second line at 270",
@@ -488,7 +488,7 @@
             "y": 690,
             "size": 14,
             "rotate": 270,
-            "width": 115.962
+            "width": 115.96200000000002
           },
           {
             "text": "Third line at 270",
@@ -496,7 +496,7 @@
             "y": 690,
             "size": 14,
             "rotate": 270,
-            "width": 100.38
+            "width": 100.38000000000001
           }
         ]
       },
@@ -521,7 +521,7 @@
             "y": 380,
             "size": 16,
             "rotate": 0,
-            "width": 146.576
+            "width": 146.73600000000005
           },
           {
             "text": "Text left of the zero line",
@@ -529,7 +529,7 @@
             "y": 200,
             "size": 12,
             "rotate": 0,
-            "width": 122.748
+            "width": 124.72799999999997
           }
         ]
       }

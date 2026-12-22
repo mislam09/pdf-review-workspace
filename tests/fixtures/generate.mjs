@@ -45,7 +45,9 @@ function record(name, bytes, extra = {}) {
 /** Draws text and returns its user-space box, using the font's own metrics. */
 function drawKnownText(page, font, text, x, y, size, rotate = 0) {
   page.drawText(text, { x, y, size, font, color: rgb(0.1, 0.1, 0.12), rotate: degrees(rotate) });
-  return { text, x, y, size, rotate, width: font.widthOfTextAtSize(text, size) };
+  // Measured letter by letter: measuring the whole string includes kerning, which drawText does not apply.
+  const width = [...text].reduce((sum, letter) => sum + font.widthOfTextAtSize(letter, size), 0);
+  return { text, x, y, size, rotate, width };
 }
 
 /** Truecolor PNG without any image library, so the scanned-page fixture needs no source photo. */

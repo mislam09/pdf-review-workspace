@@ -25,7 +25,7 @@ COPY --from=server /app ./
 COPY --from=client /src/client/dist ./wwwroot
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
 RUN mkdir -p /data && chown app:app /data
-ENV ASPNETCORE_HTTP_PORTS=8080 Storage__Root=/data
+ENV ASPNETCORE_HTTP_PORTS=8080 Storage__RootPath=/data Storage__KeysPath=/data/keys
 USER app
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=4s --start-period=40s --start-interval=1s --retries=5 \
