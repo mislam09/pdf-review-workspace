@@ -61,7 +61,7 @@ export function AccessDialog({ document, onClose }: { readonly document: Documen
         </Notice>
       )}
       {canAsk && !access && !problem && <p role="status">Loading the list of people</p>}
-      {/* Without a session, nobody may read here who was invited before it ended. */}
+      {/* Names and invitations are for the signed-in person only, so they leave the screen with the session. */}
       {access && !isExpired && (
         <>
           {isOwner && <InviteForm documentId={document.id} link={shownLink} onCreated={showLink} />}
