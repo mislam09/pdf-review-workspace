@@ -27,18 +27,20 @@ export function PublishingNotice({ documentId, publish }: PublishingNoticeProps)
   const isReachable = useIsServerReachable();
   const [problem, setProblem] = useState<string | null>(null);
   if (!publisher || !session) return null;
+  // The upload also resumes by itself, which makes an earlier problem history.
+  if (progress && problem !== null) setProblem(null);
 
-  function follow(run: Promise<PublishOutcome>) {
+  function follow(run: Promise<PublishOutcome>, prefix = '') {
     setProblem(null);
     // Being cancelled is not a failure; everything else has to stay visible.
     run.catch((error: unknown) => {
-      if (!isAbortError(error)) setProblem(requestMessage(error));
+      if (!isAbortError(error)) setProblem(prefix + requestMessage(error));
     });
   }
 
   const isCancelling = publish.cancelRequested || progress?.step === 'cancelling';
   const cancel = (
-    <Button onClick={() => follow(publisher.cancel(documentId))} disabled={isCancelling}>
+    <Button onClick={() => follow(publisher.cancel(documentId), 'It was not cancelled. ')} disabled={isCancelling}>
       Cancel upload
     </Button>
   );

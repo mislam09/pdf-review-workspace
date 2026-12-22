@@ -102,6 +102,21 @@ describe('uploading', () => {
     expect(screen.getByTestId('review').textContent).toContain('unfinished copy that only you can see stays on the server');
   });
 
+  it('says that cancelling failed when only the server knows how far the upload got', async () => {
+    browser.network.failNext(isComplete, 507);
+    await startUpload();
+    await screen.findByText('Upload paused.');
+    browser.network.offline = true;
+    await user.click(screen.getByRole('button', { name: 'Cancel upload' }));
+    await waitFor(() => expect(screen.getByTestId('review').textContent).toContain('It was not cancelled.'));
+
+    browser.network.offline = false;
+    browser.network.failNext(isComplete, 507);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByText('Upload paused.');
+    await waitFor(() => expect(screen.getByTestId('review').textContent).not.toContain('It was not cancelled.'));
+  });
+
   it('can be cancelled after it stopped', async () => {
     browser.network.failNext(isComplete, 507);
     await startUpload();
