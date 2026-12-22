@@ -33,7 +33,9 @@ function LocatedDocument({ documentId, isJustPublished, onPublished }: LocatedDo
   const onlineUi = useOnlineUi();
   const accountStore = useAccount()?.store ?? null;
   const location = useLiveQuery(
-    () => locateDocument(documentId, local, accountStore),
+    // Has to be an async function itself: only then does Dexie observe the reads after the first
+    // await, and the page notices that a download has been stored.
+    async () => locateDocument(documentId, local, accountStore),
     [documentId, local, accountStore],
   );
   const wasOpenHere = useRef(false);
