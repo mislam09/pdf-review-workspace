@@ -1,0 +1,131 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+
+namespace PdfReviewWorkspace.Tests.Support;
+
+/// <summary>
+/// The complete application on its own database and storage directory. Nothing in it is replaced
+/// except the clock, which tests can move forward.
+/// </summary>
+public class TestApp(PostgresServer postgres) : IAsyncLifetime
+{
+    private readonly Dictionary<string, string> settings = new()
+    {
+        // Tests send far more requests than a person would. RateLimitTests sets its own limits.
+        ["RateLimits:Auth:Requests"] = "100000",
+        ["RateLimits:Uploads:Requests"] = "100000",
+        ["RateLimits:Operations:Requests"] = "100000",
+        ["RateLimits:Invitations:Requests"] = "100000",
+        ["PdfInspection:MaxConcurrent"] = "4",
+    };
+
+    private Factory? factory;
+
+    public TestClock Clock { get; } = new();
+
+    public TestLog Log { get; } = new();
+
+    public string DataPath { get; } = Directory.CreateTempSubdirectory("prw-test-").FullName;
+
+    public string FilesPath => Path.Combine(DataPath, "files", "documents");
+
+    public string UploadsPath => Path.Combine(DataPath, "files", "uploads");
+
+    public string ConnectionString { get; private set; } = "";
+
+    public IServiceProvider Services => Host.Services;
+
+    public TestServer Server => Host.Server;
+
+    private Factory Host => factory ?? throw new InvalidOperationException("The application has not been started.");
+
+    /// <summary>Starts an application with settings of its own. Test classes that need none use this type as a class fixture.</summary>
+    public static async Task<TestApp> StartAsync(PostgresServer postgres, params (string Key, string Value)[] settings)
+    {
+        var app = new TestApp(postgres);
+        foreach (var (key, value) in settings)
+        {
+            app.settings[key] = value;
+        }
+
+        await app.InitializeAsync();
+        return app;
+    }
+
+    public async ValueTask InitializeAsync()
+    {
+        ConnectionString = await postgres.CreateDatabaseAsync();
+        Start();
+    }
+
+    /// <summary>Stops the application and starts it again on the same database and files.</summary>
+    public async Task RestartAsync()
+    {
+        await Host.DisposeAsync();
+        Start();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (factory is not null)
+        {
+            await factory.DisposeAsync();
+        }
+
+        NpgsqlConnection.ClearPool(new NpgsqlConnection(ConnectionString));
+        Directory.Delete(DataPath, recursive: true);
+        GC.SuppressFinalize(this);
+    }
+
+    public ApiClient CreateClient() => new(this);
+
+    /// <summary>Runs SQL directly against the application's database.</summary>
+    public async Task ExecuteSqlAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    public async Task<T> QuerySqlAsync<T>(string sql)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        return (T)(await command.ExecuteScalarAsync())!;
+    }
+
+    private void Start()
+    {
+        factory = new Factory(this);
+        // Building the server also runs the migrations.
+        _ = factory.Server;
+    }
+
+    private sealed class Factory(TestApp app) : WebApplicationFactory<Program>
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ConnectionStrings:Default", app.ConnectionString);
+            builder.UseSetting("Storage:RootPath", Path.Combine(app.DataPath, "files"));
+            builder.UseSetting("Storage:KeysPath", Path.Combine(app.DataPath, "keys"));
+            foreach (var (key, value) in app.settings)
+            {
+                builder.UseSetting(key, value);
+            }
+
+            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(app.Clock));
+            builder.ConfigureLogging(logging =>
+            {
+                logging.ClearProviders();
+                logging.AddProvider(app.Log);
+            });
+        }
+    }
+}

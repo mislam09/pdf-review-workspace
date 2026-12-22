@@ -15,11 +15,8 @@ public static class InvitationToken
     public static string Create() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(RandomBytes));
 
     /// <summary>Returns the stored form of a token, or null when the text cannot be a token at all.</summary>
-    public static byte[]? TryHash(string token)
-    {
-        var bytes = new byte[RandomBytes];
-        return Base64Url.TryDecodeFromChars(token, bytes, out var length) && length == RandomBytes
-            ? SHA256.HashData(bytes)
+    public static byte[]? TryHash(string token) =>
+        Base64Url.IsValid(token, out var length) && length == RandomBytes
+            ? SHA256.HashData(Base64Url.DecodeFromChars(token))
             : null;
-    }
 }
