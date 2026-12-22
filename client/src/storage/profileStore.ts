@@ -9,6 +9,7 @@ import type { ReviewDb } from './db';
 import { DocumentScope } from './documentScope';
 import { StorageError, toStorageError } from './errors';
 import { sha256Hex } from './hash';
+import { timeOrderedIds } from './ids';
 import { forgetAccount, isRememberedProfile } from './accountMeta';
 import {
   accountProfile,
@@ -23,12 +24,13 @@ import {
 /** Sources of time and identity, replaceable in tests. */
 export interface StoreEnvironment {
   readonly now: () => string;
+  /** UUIDs that sort in the order they were made. */
   readonly newId: () => string;
 }
 
 const browserStoreEnvironment: StoreEnvironment = {
   now: () => new Date().toISOString(),
-  newId: () => crypto.randomUUID(),
+  newId: timeOrderedIds(),
 };
 
 export interface ImportInput {

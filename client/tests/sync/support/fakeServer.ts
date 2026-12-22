@@ -280,7 +280,7 @@ export class FakeServer {
     return `csrf-${this.csrfGeneration}-${userId ?? 'anonymous'}`;
   }
 
-  /** Strictly increasing, so that the order of creation is always visible in timestamps. */
+  /** Later with every call. */
   private tick(): string {
     this.time += 1;
     return new Date(this.time).toISOString();
@@ -381,14 +381,16 @@ export class FakeServer {
       throw new HttpProblem(400, 'invalid_batch');
     }
     const before = document.latestSequence;
-    const results = operations.map((operation) => this.operation(document, user, role, operation));
+    // One time for the whole batch, so marks created together can only be told apart by their IDs.
+    const now = this.tick();
+    const results = operations.map((operation) => this.operation(document, user, role, operation, now));
     if (document.latestSequence > before) {
       this.emit({ type: 'change', documentId: document.id, sequence: document.latestSequence });
     }
     return { results, latestSequence: document.latestSequence };
   }
 
-  private operation(document: ServerDocument, user: ServerUser, role: DocumentRole, operation: Operation): OperationResultDto {
+  private operation(document: ServerDocument, user: ServerUser, role: DocumentRole, operation: Operation, now: string): OperationResultDto {
     const { opId, type, entityId, expectedRevision, payload } = operation;
     const digest = canonicalJson({ type, entityId, expectedRevision, payload });
     const receipt = document.receipts.get(opId);
@@ -397,7 +399,7 @@ export class FakeServer {
       const current = receipt.result.current && this.current(document, entityId);
       return { ...receipt.result, current, replayed: true };
     }
-    const result = this.apply(document, user, role, operation);
+    const result = this.apply(document, user, role, operation, now);
     document.receipts.set(opId, { actorId: user.id, digest, result });
     return result;
   }
@@ -409,10 +411,9 @@ export class FakeServer {
     return reply ? { entityType: 'reply', annotation: null, reply } : null;
   }
 
-  private apply(document: ServerDocument, user: ServerUser, role: DocumentRole, operation: Operation): OperationResultDto {
+  private apply(document: ServerDocument, user: ServerUser, role: DocumentRole, operation: Operation, now: string): OperationResultDto {
     const { opId, entityId, expectedRevision } = operation;
     const reject = (code: NonNullable<OperationResultDto['code']>) => refusal(opId, 'rejected', code);
-    const now = this.tick();
     const known = this.current(document, entityId);
 
     if (operation.type === 'annotation.create' || operation.type === 'reply.create') {

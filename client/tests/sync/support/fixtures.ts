@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { onTestFinished } from 'vitest';
 import type { AnnotationShape } from '../../../src/domain/model';
 import { openReviewDb, type ReviewDb } from '../../../src/storage/db';
+import { timeOrderedIds } from '../../../src/storage/ids';
 import type { StoreEnvironment } from '../../../src/storage/profileStore';
 import type { NewMark } from '../../../src/storage/reviewCommands';
 
@@ -12,7 +13,7 @@ export async function openTestDb(name: string = randomUUID()): Promise<ReviewDb>
 }
 
 /** Every call is a little later than the one before, so the order of events is visible. */
-export function tickingEnvironment(newId: () => string = randomUUID): StoreEnvironment {
+export function tickingEnvironment(newId: () => string = timeOrderedIds()): StoreEnvironment {
   let time = Date.parse('2026-01-05T09:00:00.000Z');
   return { now: () => new Date((time += 1000)).toISOString(), newId };
 }

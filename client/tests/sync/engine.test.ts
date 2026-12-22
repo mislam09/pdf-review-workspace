@@ -59,6 +59,16 @@ describe('exchanging changes', () => {
     await expectConverged(a, b);
   });
 
+  it('keeps the numbers of marks that were made offline', async () => {
+    const offline = Array.from({ length: 20 }, (_, index) => `note ${index}`);
+    for (const body of offline) await a.createNote(body);
+    expect(await texts(a)).toEqual(offline);
+    await a.sync();
+    expect(await texts(a)).toEqual(offline);
+    await b.sync();
+    expect(await texts(b)).toEqual(offline);
+  });
+
   it('keeps edits made while an operation is on its way', async () => {
     const mark = await a.createNote('one');
     const push = a.browser.holdNext(isPush);
