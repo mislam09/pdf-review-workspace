@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 
@@ -14,20 +14,29 @@ interface ConfirmDialogProps {
 
 /** Asks before something is lost for good. */
 export function ConfirmDialog({ title, children, confirmLabel, onConfirm, onClose }: ConfirmDialogProps) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  const descriptionId = useId();
+
+  // The dialog is open by now, and Enter should not delete anything before the question was read.
+  useEffect(() => cancel.current?.focus(), []);
+
   return (
     <Dialog
       title={title}
       onClose={onClose}
+      descriptionId={descriptionId}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button ref={cancel} onClick={onClose}>
+            Cancel
+          </Button>
           <Button variant="danger" onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </>
       }
     >
-      {children}
+      <div id={descriptionId}>{children}</div>
     </Dialog>
   );
 }

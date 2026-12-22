@@ -15,13 +15,24 @@ interface DialogProps {
   /** Prevents closing while an operation that cannot be abandoned is running. */
   busy?: boolean;
   width?: 'small' | 'medium';
+  /** ID of the text that a screen reader reads out together with the title. */
+  descriptionId?: string;
 }
 
 /**
  * Modal built on the native <dialog>, which provides focus containment, inert background,
  * Escape handling and focus return. Render it only while it should be open.
  */
-export function Dialog({ title, onClose, children, footer, onSubmit, busy = false, width = 'small' }: DialogProps) {
+export function Dialog({
+  title,
+  onClose,
+  children,
+  footer,
+  onSubmit,
+  busy = false,
+  width = 'small',
+  descriptionId,
+}: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -44,6 +55,7 @@ export function Dialog({ title, onClose, children, footer, onSubmit, busy = fals
       ref={ref}
       className={`${styles.dialog} ${styles[width]}`}
       aria-labelledby={titleId}
+      aria-describedby={descriptionId}
       onCancel={(event) => {
         // The parent owns the open state, so the browser must not close the element by itself.
         event.preventDefault();
