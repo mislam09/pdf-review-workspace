@@ -1,0 +1,5 @@
+/* These receive the focus only from the application, so there is no position to indicate. */
+.content:focus-visible,
+.content h1:focus-visible {
+  box-shadow: none;
+}
