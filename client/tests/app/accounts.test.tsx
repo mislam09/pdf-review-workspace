@@ -45,6 +45,13 @@ describe('signing in', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('ignores the space that phone keyboards add after a name', async () => {
+    await openSignIn(await TestBrowser.create(server));
+    await user.type(field('Username'), 'ana ');
+    await user.type(field('Password'), `${ana.password}{Enter}`);
+    await screen.findByRole('button', { name: 'Ana' });
+  });
+
   it('asks for what is missing before it sends anything', async () => {
     const browser = await TestBrowser.create(server);
     const dialog = await openSignIn(browser);

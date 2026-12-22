@@ -54,8 +54,11 @@ export function AccountDialog({ session, initialMode, onClose }: AccountDialogPr
     if (Object.keys(missing).length > 0) return;
     setIsSending(true);
     try {
-      if (isCreating) await session.register(values);
-      else await session.login({ username: values.username, password: values.password });
+      const { displayName, password } = values;
+      // Keyboards that suggest words like to add a space, which no username contains.
+      const username = values.username.trim();
+      if (isCreating) await session.register({ username, displayName, password });
+      else await session.login({ username, password });
       onClose();
     } catch (error) {
       const fieldErrors = readFieldErrors(error);
