@@ -48,7 +48,10 @@ export type Annotation = AnnotationShape & {
   readonly authorName: string;
   readonly createdAt: string;
   readonly updatedAt: string;
-  /** Server revision; 0 for a mark the server has never accepted. */
+  /**
+   * Grows by one with every change. For a shared document this is the server's number, and 0
+   * means that the server has not accepted the mark yet. A local document counts from 1 itself.
+   */
   readonly revision: number;
   readonly deleted: boolean;
 };
