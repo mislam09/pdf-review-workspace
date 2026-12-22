@@ -1,6 +1,6 @@
 import { Download, Ellipsis, FileOutput, Pencil, RefreshCw, Trash2, TriangleAlert, Users, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useIsOnline, useSession, useSyncStatus } from '../app/hooks';
+import { useIsOnline, usePublishProgress, useSession, useSyncStatus } from '../app/hooks';
 import { documentHref } from '../app/routes';
 import type { LibraryEntry } from '../storage/profileStore';
 import type { DocumentRecord } from '../storage/records';
@@ -31,7 +31,8 @@ export function DocumentRow({ entry, onAction }: DocumentRowProps) {
   const status = useSyncStatus(document, counts);
   const session = useSession();
   const online = useIsOnline();
-  const condition = documentCondition(document, status);
+  const isUploading = usePublishProgress(id) !== null;
+  const condition = documentCondition(document, status, isUploading);
   const activity = latestActivity(document);
   const items = offeredActions(document, session && { session: session.status, online }).map(
     ({ action, unavailable }): MenuItem => ({

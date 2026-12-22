@@ -62,9 +62,14 @@ describe('what a row says', () => {
   const status = (state: SyncStateName, pendingCount = 0) => ({ state, pendingCount, label: 'Label of the state' }) as unknown as SyncStatus;
 
   it('stays silent about a document that is up to date', () => {
-    expect(documentCondition(shared(), status('current'))).toBeNull();
-    expect(documentCondition(record({}), status('local'))).toBeNull();
-    expect(documentCondition(shared(), status('offline'))).toBeNull();
+    expect(documentCondition(shared(), status('current'), false)).toBeNull();
+    expect(documentCondition(record({}), status('local'), false)).toBeNull();
+    expect(documentCondition(shared(), status('offline'), false)).toBeNull();
+  });
+
+  it('calls an upload running only where it runs', () => {
+    expect(documentCondition(publishing(null), status('local'), true)?.text).toBe('Being uploaded');
+    expect(documentCondition(publishing(null), status('local'), false)?.text).toBe('Upload not finished');
   });
 
   it.each<[string, DocumentRecord, SyncStatus, string]>([
@@ -72,10 +77,9 @@ describe('what a row says', () => {
     ['changes that wait for a sign-in', shared(), status('signin', 1), '1 change not synchronized'],
     ['a problem', shared(), status('attention'), 'Label of the state'],
     ['lost access', shared({ access: 'revoked' }), status('attention'), 'No longer shared with you'],
-    ['an upload in progress', publishing(null), status('local'), 'Being uploaded'],
-    ['an upload that stopped', publishing({ code: 'network', message: '' }), status('local'), 'Upload stopped. Open the document to continue.'],
+    ['an upload that failed', publishing({ code: 'network', message: '' }), status('local'), 'Upload paused. Open the document to continue.'],
     ['an upload left unfinished elsewhere', shared({ publishedAt: null }), status('current'), 'Upload not finished'],
   ])('mentions %s', (_, document, syncStatus, text) => {
-    expect(documentCondition(document, syncStatus)?.text).toBe(text);
+    expect(documentCondition(document, syncStatus, false)?.text).toBe(text);
   });
 });

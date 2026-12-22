@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { isAbortError } from '../api/errors';
 import { useAccountActions } from '../app/accountActions';
-import { useIsOnline, usePublishProgress, useSession } from '../app/hooks';
+import { useIsServerReachable, usePublishProgress, useSession } from '../app/hooks';
 import { ProgressBar } from '../app/ProgressBar';
 import { requestMessage } from '../app/requestMessage';
 import { useServices } from '../app/services';
@@ -24,7 +24,7 @@ export function PublishingNotice({ documentId, publish }: PublishingNoticeProps)
   const accountActions = useAccountActions();
   const progress = usePublishProgress(documentId);
   const session = useSession();
-  const isOnline = useIsOnline();
+  const isReachable = useIsServerReachable();
   const [problem, setProblem] = useState<string | null>(null);
   if (!publisher || !session) return null;
 
@@ -50,7 +50,7 @@ export function PublishingNotice({ documentId, publish }: PublishingNoticeProps)
     );
   }
 
-  const pause = describePause(publish, session, isOnline);
+  const pause = describePause(publish, session, isReachable);
   return (
     <Notice
       tone="warning"
@@ -70,27 +70,38 @@ export function PublishingNotice({ documentId, publish }: PublishingNoticeProps)
         </>
       }
     >
-      <strong>Upload paused.</strong> {problem ?? pause.reason} Editing continues after the upload or when you cancel it.
+      <strong>{problem === null ? pause.heading : 'Upload paused.'}</strong> {problem ?? pause.reason} Editing continues
+      after the upload or when you cancel it.
     </Notice>
   );
 }
 
 interface Pause {
+  readonly heading: string;
   readonly reason: string;
   readonly needs: 'account' | 'decision';
 }
 
-function describePause(publish: PublishRecord, session: SessionState, isOnline: boolean): Pause {
-  if (!isOnline || session.status === 'offline') {
-    return { reason: 'There is no connection to the server.', needs: 'decision' };
+/** Why the upload is not running in this tab. */
+function describePause(publish: PublishRecord, session: SessionState, isReachable: boolean): Pause {
+  const heading = 'Upload paused.';
+  // Without the server, or without the account, cancelling can only undo what is on this device.
+  const leftover =
+    publish.stage === 'ingesting'
+      ? ' If you cancel now, an unfinished copy that only you can see stays on the server until you upload again.'
+      : '';
+  if (!isReachable) {
+    return { heading, reason: `There is no connection to the server.${leftover}`, needs: 'decision' };
   }
   if (session.status === 'anonymous' || session.status === 'expired') {
-    return { reason: 'You are not signed in.', needs: 'account' };
+    return { heading, reason: `You are not signed in.${leftover}`, needs: 'account' };
   }
   if (session.user && session.user.id !== publish.ownerUserId) {
-    return { reason: 'Another account started it. Sign in to that account to continue.', needs: 'account' };
+    const reason = `Another account started it. Sign in to that account to continue.${leftover}`;
+    return { heading, reason, needs: 'account' };
   }
-  return { reason: publish.error?.message ?? 'It was interrupted.', needs: 'decision' };
+  if (publish.error) return { heading, reason: publish.error.message, needs: 'decision' };
+  return { heading: 'Upload not finished.', reason: 'It may still be running in another tab.', needs: 'decision' };
 }
 
 function Progress({ progress }: { readonly progress: PublishProgress }) {

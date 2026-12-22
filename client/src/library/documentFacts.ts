@@ -22,14 +22,19 @@ export interface DocumentCondition {
   readonly text: string;
 }
 
-/** What deserves a remark in the list, or null when there is nothing out of the ordinary. */
-export function documentCondition(document: DocumentRecord, status: SyncStatus): DocumentCondition | null {
+/**
+ * What deserves a remark in the list, or null when there is nothing out of the ordinary.
+ * `isUploading` tells whether this tab is working on the upload; what other tabs do is unknown.
+ */
+export function documentCondition(
+  document: DocumentRecord,
+  status: SyncStatus,
+  isUploading: boolean,
+): DocumentCondition | null {
   const { mode, access, publish, publishedAt, hasLocalCopy } = document;
-  if (publish) {
-    return publish.error
-      ? { tone: 'attention', text: 'Upload stopped. Open the document to continue.' }
-      : { tone: 'progress', text: 'Being uploaded' };
-  }
+  if (isUploading) return { tone: 'progress', text: 'Being uploaded' };
+  if (publish?.error) return { tone: 'attention', text: 'Upload paused. Open the document to continue.' };
+  if (publish) return { tone: 'attention', text: 'Upload not finished' };
   if (mode === 'local') return null;
   if (access === 'revoked') return { tone: 'attention', text: 'No longer shared with you' };
   if (publishedAt === null) return { tone: 'attention', text: 'Upload not finished' };

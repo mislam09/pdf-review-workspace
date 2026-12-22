@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { documentHref } from '../../src/app/routes';
+import { ReviewCommands } from '../../src/storage/reviewCommands';
+import { Publisher } from '../../src/sync/publish';
 import { addLocalDocument, TestBrowser, user } from '../app/support/openApp';
-import { isComplete, isUpload } from '../sync/support/fakeBrowser';
+import { isComplete, isPush, isUpload } from '../sync/support/fakeBrowser';
 import { FakeServer, type ServerUser } from '../sync/support/fakeServer';
+import { note } from '../sync/support/fixtures';
 
 vi.mock('../../src/review/ReviewWorkspace', () => import('../app/support/reviewWorkspaceStub'));
 
@@ -12,6 +15,8 @@ let server: FakeServer;
 let ana: ServerUser;
 let browser: TestBrowser;
 let documentId: string;
+
+afterEach(() => void vi.restoreAllMocks());
 
 beforeEach(async () => {
   server = new FakeServer();
@@ -68,6 +73,33 @@ describe('uploading', () => {
     expect(review.textContent).toMatch(/not signed in|session has ended/i);
     expect(within(review).getByRole('button', { name: 'Sign in' })).toBeTruthy();
     expect(within(review).queryByRole('button', { name: 'Continue' })).toBeNull();
+  });
+
+  it('is not called paused while another tab is working on it', async () => {
+    const upload = browser.network.holdNext(isUpload);
+    const otherTab = await browser.openTab();
+    const outcome = otherTab.services.publisher.publish(documentId);
+    await upload.waiting;
+    vi.spyOn(Publisher.prototype, 'resumeInterrupted').mockResolvedValue();
+    await browser.openApp(documentHref(documentId));
+    await screen.findByText('Upload not finished.');
+    expect(screen.getByTestId('review').textContent).toContain('It may still be running in another tab.');
+
+    upload.release();
+    expect((await outcome).status).toBe('published');
+    await waitFor(() => expect(screen.getByTestId('review').dataset.documentId).not.toBe(documentId));
+  });
+
+  it('says what stays on the server if it is cancelled without a connection', async () => {
+    await new ReviewCommands(browser.local).createMark(documentId, note('A mark'));
+    browser.network.failNext(isPush, 503);
+    await startUpload();
+    await screen.findByText('Upload paused.');
+    expect(screen.getByTestId('review').textContent).not.toContain('unfinished copy');
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    act(() => void window.dispatchEvent(new Event('offline')));
+    expect(screen.getByTestId('review').textContent).toContain('unfinished copy that only you can see stays on the server');
   });
 
   it('can be cancelled after it stopped', async () => {
