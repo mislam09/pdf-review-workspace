@@ -29,6 +29,10 @@ services:
         fi
     volumes:
       - secrets:/secrets
+    # The image declares a volume at this path. Without this, every "docker compose down" would leave
+    # an unnamed, empty one behind.
+    tmpfs:
+      - /var/lib/postgresql/data
 
   db:
     image: postgres:17-alpine
