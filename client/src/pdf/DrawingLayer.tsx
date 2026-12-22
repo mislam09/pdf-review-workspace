@@ -1,7 +1,7 @@
 import type { PageViewport } from 'pdfjs-dist';
 import { useEffect, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import type { AnnotationColor, AnnotationShape } from '../domain/model';
-import { clampToPage, cssPointToPdf, cssRectToQuad, rectFromCorners, type CssPoint } from './geometry';
+import type { AnnotationColor, AnnotationShape, PdfPoint } from '../domain/model';
+import { clampToPage, cssPointToPdf, cssRectToQuad, pdfPointToCss, rectFromCorners, type CssPoint } from './geometry';
 import { MARK_COLORS } from './markLayout';
 import { clientToPage } from './pageFrame';
 import styles from './PdfPageView.module.css';
@@ -23,11 +23,12 @@ const INSTRUCTIONS = {
   note: 'Click to place a note. With the keyboard, move with the arrow keys and press Enter.',
 };
 
+/** Positions are in user space, so that they stay in place when the zoom changes meanwhile. */
 interface Gesture {
   readonly input: 'pointer' | 'keyboard';
   /** First corner of an area; null until one is set. */
-  readonly anchor: CssPoint | null;
-  readonly current: CssPoint;
+  readonly anchor: PdfPoint | null;
+  readonly current: PdfPoint;
 }
 
 /**
@@ -71,12 +72,14 @@ export function DrawingLayer({
   const position = (event: PointerEvent<HTMLDivElement>) =>
     clampToPage(viewport, clientToPage({ element: event.currentTarget, viewport }, event.clientX, event.clientY));
 
-  const placeNote = (point: CssPoint) =>
-    onDraw({ kind: 'note', geometry: { point: cssPointToPdf(viewport, point) } });
+  const placeNote = (point: PdfPoint) => onDraw({ kind: 'note', geometry: { point } });
+
+  const rectBetween = (from: PdfPoint, to: PdfPoint) =>
+    rectFromCorners(pdfPointToCss(viewport, from), pdfPointToCss(viewport, to));
 
   /** Returns false when the two corners are too close together to mean an area. */
-  const placeArea = (from: CssPoint, to: CssPoint): boolean => {
-    const rect = rectFromCorners(from, to);
+  const placeArea = (from: PdfPoint, to: PdfPoint): boolean => {
+    const rect = rectBetween(from, to);
     if (rect.width < MIN_DRAG || rect.height < MIN_DRAG) return false;
     const quad = cssRectToQuad(viewport, rect);
     if (quad) onDraw({ kind: 'area', geometry: { quad } });
@@ -86,12 +89,12 @@ export function DrawingLayer({
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const point = position(event);
+    const point = cssPointToPdf(viewport, position(event));
     setGesture({ input: 'pointer', anchor: point, current: point });
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (isDragging && event.isPrimary) setGesture({ ...gesture, current: position(event) });
+    if (isDragging && event.isPrimary) setGesture({ ...gesture, current: cssPointToPdf(viewport, position(event)) });
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
@@ -100,21 +103,22 @@ export function DrawingLayer({
     setGesture(null);
     const point = position(event);
     if (tool === 'area') {
-      if (!placeArea(gesture.anchor, point)) onClickPage(point);
+      if (!placeArea(gesture.anchor, cssPointToPdf(viewport, point))) onClickPage(point);
     } else if (isOverPin(point)) {
       onClickPage(point);
     } else {
-      placeNote(point);
+      placeNote(cssPointToPdf(viewport, point));
     }
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (isDragging) return;
-    const current = gesture?.current ?? { x: viewport.width / 2, y: viewport.height / 2 };
+    const current = gesture?.current ?? cssPointToPdf(viewport, { x: viewport.width / 2, y: viewport.height / 2 });
     const arrow = ARROWS[event.key];
     if (arrow) {
       const step = event.shiftKey ? 1 : KEY_STEP;
-      const next = clampToPage(viewport, { x: current.x + arrow[0] * step, y: current.y + arrow[1] * step });
+      const { x, y } = pdfPointToCss(viewport, current);
+      const next = cssPointToPdf(viewport, { x: x + arrow[0] * step, y: y + arrow[1] * step });
       setGesture({ input: 'keyboard', anchor: gesture?.anchor ?? null, current: gesture ? next : current });
     } else if (event.key === 'Enter' || event.key === ' ') {
       if (!gesture) {
@@ -136,8 +140,8 @@ export function DrawingLayer({
     event.stopPropagation();
   };
 
-  const preview = tool === 'area' && gesture?.anchor ? rectFromCorners(gesture.anchor, gesture.current) : null;
-  const crosshair = gesture?.input === 'keyboard' ? gesture.current : null;
+  const preview = tool === 'area' && gesture?.anchor ? rectBetween(gesture.anchor, gesture.current) : null;
+  const crosshair = gesture?.input === 'keyboard' ? pdfPointToCss(viewport, gesture.current) : null;
   return (
     <div
       className={styles.drawing}

@@ -135,15 +135,17 @@ describe('mark overlay', () => {
 
 describe('drawing layer', () => {
   async function setUp(tool: 'area' | 'note', isOverPin = false) {
-    const viewport = await fixtureViewport('text-mixed-sizes.pdf', 0, 2);
     const handlers = { onDraw: vi.fn(), onClickPage: vi.fn() };
-    render(
-      <DrawingLayer tool={tool} color="green" viewport={viewport} pageNumber={1} isOverPin={() => isOverPin} {...handlers} />,
-    );
+    const layerAt = async (zoom: number) => {
+      const viewport = await fixtureViewport('text-mixed-sizes.pdf', 0, zoom);
+      return <DrawingLayer tool={tool} color="green" viewport={viewport} pageNumber={1} isOverPin={() => isOverPin} {...handlers} />;
+    };
+    const { rerender } = render(await layerAt(2));
+    const rerenderAt = async (zoom: number) => rerender(await layerAt(zoom));
     const layer = screen.getByTestId('drawing-layer');
     const pointer = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', clientX: number, clientY: number, rest = {}) =>
       fireEvent[type](layer, { clientX, clientY, button: 0, isPrimary: true, pointerId: 1, ...rest });
-    return { ...handlers, layer, pointer };
+    return { ...handlers, layer, pointer, rerenderAt };
   }
 
   it('turns a drag in any direction into an area in user space', async () => {
@@ -189,6 +191,19 @@ describe('drawing layer', () => {
     pointer('pointerUp', 300, 300);
     expect(onDraw).not.toHaveBeenCalled();
     expect(onClickPage).not.toHaveBeenCalled();
+  });
+
+  it('keeps the first corner in place when the zoom changes before the second is set', async () => {
+    const { rerenderAt, onDraw, layer } = await setUp('area');
+    const user = userEvent.setup();
+    layer.focus();
+    await user.keyboard('{Enter}{Enter}');
+    await rerenderAt(4);
+    await user.keyboard('{ArrowRight}{ArrowDown}{Enter}');
+    expect(onDraw).toHaveBeenCalledExactlyOnceWith({
+      kind: 'area',
+      geometry: { quad: [306, 396, 308.5, 396, 308.5, 393.5, 306, 393.5] },
+    });
   });
 
   it('ignores further fingers and other mouse buttons', async () => {

@@ -196,6 +196,11 @@
   user-select: none;
 }
 
+/* A note needs only a tap, so a swipe can go on scrolling the page. */
+.drawing[data-tool='note'] {
+  touch-action: manipulation;
+}
+
 .drawing:focus-visible {
   outline: 2px solid var(--accent, #0b5c6b);
   outline-offset: 2px;
