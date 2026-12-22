@@ -124,6 +124,24 @@ test('E02 a scanned page takes area marks and notes, and mixed page sizes keep t
   await expect(page.getByRole('article')).toHaveCount(3);
 });
 
+test('E02 text is selected from where the pointer was pressed, even after a pause or on selected text', async ({ page }) => {
+  await page.goto('/');
+  const viewer = await openPdf(page, 'text-mixed-sizes.pdf');
+  const fixture = fixturePage(fixtures['text-mixed-sizes.pdf'], 0);
+  const [first, last] = [textItem(fixture, 1), textItem(fixture, 3)];
+  // The second point is in the gap below the first line, beside the text.
+  const id = await viewer.highlightAfterPause(fixture, [onText(first, 0.004), onText(first, 0.3, -0.55), onText(last, 0.999)]);
+  await expect(viewer.thread(id)).toContainText(/A review mark is stored .* Each mark keeps the corners of/);
+  await viewer.deleteMark(id);
+
+  const { x, y } = await viewer.locate(fixture, onText(first, 0.5));
+  await page.mouse.click(x, y, { clickCount: 3 });
+  const selection = () => page.evaluate(() => String(getSelection()).replaceAll(/\s+/g, ' ').trim());
+  expect(await selection()).toMatch(/^A review mark is stored .* refers to\.$/);
+  await viewer.dragAfterPause(fixture, [onText(first, 0.5), onText(last, 0.999)]);
+  expect(await selection()).toMatch(/^(?!A review).* refers to\. The original file .* corners of$/);
+});
+
 test('E02 threads can be edited, resolved, filtered and deleted', async ({ page }) => {
   await page.goto('/');
   const viewer = await openPdf(page, 'text-mixed-sizes.pdf');
