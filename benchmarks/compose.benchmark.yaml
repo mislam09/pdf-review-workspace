@@ -1,0 +1,7 @@
+# Added to compose.yaml while the benchmark runs. It sends edits much faster than people do, so the
+# limit on requests is raised. Everything else is the shipped setup.
+services:
+  app:
+    image: pdf-review-workspace:benchmark
+    environment:
+      RateLimits__Operations__Requests: "100000"

@@ -8,6 +8,7 @@ CLAUDE.local.md
 .env
 .env.*
 !.env.example
+compose.override.yaml
 /data/
 /backups/
 

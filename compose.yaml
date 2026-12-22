@@ -2,6 +2,13 @@
 #   docker compose up --detach --build --wait
 name: pdf-review-workspace
 
+# Without a limit Docker would keep every log line for as long as the container exists.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   # Runs once per installation: writes a random database password and matching connection
   # string to a private volume. Later starts find the files and change nothing.
@@ -22,10 +29,15 @@ services:
         fi
     volumes:
       - secrets:/secrets
+    # The image declares a volume at this path. Without this, every "docker compose down" would leave
+    # an unnamed, empty one behind.
+    tmpfs:
+      - /var/lib/postgresql/data
 
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logging
     depends_on:
       secrets:
         condition: service_completed_successfully
@@ -48,11 +60,15 @@ services:
     image: pdf-review-workspace:local
     build: .
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
     environment:
       Secrets__Directory: /run/secrets/app
+      # The database driver would otherwise look for Kerberos first and log an error, because the
+      # image does not contain it.
+      PGGSSENCMODE: disable
     volumes:
       # Uploaded PDFs and the keys that protect sign-in cookies.
       - app-data:/data

@@ -1,0 +1,497 @@
+{
+  "measuredAt": "2026-12-22T23:15:05.692Z",
+  "command": "npm run benchmark",
+  "seed": 20260101,
+  "environment": {
+    "commit": "9ce08734e83b",
+    "host": "Darwin 27.2.0 arm64",
+    "processor": "Apple M6, 12 cores",
+    "memoryGiB": 32,
+    "loadAverage": 3.2,
+    "docker": "29.5.2 on Ubuntu 24.04.4 LTS, 4 CPUs, 4.8 GiB memory",
+    "node": "22.23.5",
+    "aspNetCore": "10.0.16",
+    "postgresql": "17.12"
+  },
+  "documents": [
+    {
+      "name": "Small",
+      "pageCount": 12,
+      "pdfBytes": 322718,
+      "single": {
+        "before": {
+          "marks": 100,
+          "replies": 39
+        },
+        "after": {
+          "marks": 135,
+          "replies": 50
+        },
+        "edits": {
+          "create": 40,
+          "edit comment": 28,
+          "reply": 14,
+          "resolve": 13,
+          "delete": 5
+        },
+        "operations": {
+          "request": {
+            "count": 100,
+            "min": 175,
+            "median": 325.5,
+            "max": 904,
+            "total": 36929
+          },
+          "response": {
+            "count": 100,
+            "min": 189,
+            "median": 189,
+            "max": 189,
+            "total": 18900
+          },
+          "ownChanges": {
+            "count": 100,
+            "min": 512,
+            "median": 695,
+            "max": 1167,
+            "total": 75386
+          },
+          "readerChanges": {
+            "count": 100,
+            "min": 512,
+            "median": 695,
+            "max": 1167,
+            "total": 75386
+          },
+          "headers": {
+            "count": 300,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 506900
+          }
+        },
+        "fullState": {
+          "count": 100,
+          "min": 76601,
+          "median": 90653.5,
+          "max": 101892,
+          "total": 9034873
+        },
+        "fullStateGzip": {
+          "count": 100,
+          "min": 12256,
+          "median": 14639.5,
+          "max": 16638,
+          "total": 1468196
+        }
+      },
+      "batch": {
+        "before": {
+          "marks": 135,
+          "replies": 50
+        },
+        "after": {
+          "marks": 181,
+          "replies": 59
+        },
+        "edits": {
+          "create": 50,
+          "delete": 4,
+          "edit comment": 30,
+          "reply": 10,
+          "resolve": 6
+        },
+        "operations": {
+          "request": {
+            "count": 1,
+            "min": 38233,
+            "median": 38233,
+            "max": 38233,
+            "total": 38233
+          },
+          "response": {
+            "count": 1,
+            "min": 15534,
+            "median": 15534,
+            "max": 15534,
+            "total": 15534
+          },
+          "ownChanges": {
+            "count": 1,
+            "min": 71576,
+            "median": 71576,
+            "max": 71576,
+            "total": 71576
+          },
+          "readerChanges": {
+            "count": 1,
+            "min": 71576,
+            "median": 71576,
+            "max": 71576,
+            "total": 71576
+          },
+          "headers": {
+            "count": 3,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 5069
+          }
+        },
+        "fullState": {
+          "count": 1,
+          "min": 132835,
+          "median": 132835,
+          "max": 132835,
+          "total": 132835
+        },
+        "fullStateGzip": {
+          "count": 1,
+          "min": 21265,
+          "median": 21265,
+          "max": 21265,
+          "total": 21265
+        }
+      }
+    },
+    {
+      "name": "Medium",
+      "pageCount": 60,
+      "pdfBytes": 3110152,
+      "single": {
+        "before": {
+          "marks": 300,
+          "replies": 119
+        },
+        "after": {
+          "marks": 340,
+          "replies": 129
+        },
+        "edits": {
+          "resolve": 17,
+          "create": 46,
+          "edit comment": 18,
+          "reply": 13,
+          "delete": 6
+        },
+        "operations": {
+          "request": {
+            "count": 100,
+            "min": 175,
+            "median": 321.5,
+            "max": 928,
+            "total": 37992
+          },
+          "response": {
+            "count": 100,
+            "min": 189,
+            "median": 189,
+            "max": 189,
+            "total": 18900
+          },
+          "ownChanges": {
+            "count": 100,
+            "min": 484,
+            "median": 698,
+            "max": 1191,
+            "total": 77219
+          },
+          "readerChanges": {
+            "count": 100,
+            "min": 484,
+            "median": 698,
+            "max": 1191,
+            "total": 77219
+          },
+          "headers": {
+            "count": 300,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 506900
+          }
+        },
+        "fullState": {
+          "count": 100,
+          "min": 227125,
+          "median": 242780.5,
+          "max": 254343,
+          "total": 24223912
+        },
+        "fullStateGzip": {
+          "count": 100,
+          "min": 34387,
+          "median": 36931.5,
+          "max": 38962,
+          "total": 3689033
+        }
+      },
+      "batch": {
+        "before": {
+          "marks": 340,
+          "replies": 129
+        },
+        "after": {
+          "marks": 369,
+          "replies": 137
+        },
+        "edits": {
+          "create": 36,
+          "edit comment": 30,
+          "resolve": 15,
+          "delete": 7,
+          "reply": 12
+        },
+        "operations": {
+          "request": {
+            "count": 1,
+            "min": 33954,
+            "median": 33954,
+            "max": 33954,
+            "total": 33954
+          },
+          "response": {
+            "count": 1,
+            "min": 15534,
+            "median": 15534,
+            "max": 15534,
+            "total": 15534
+          },
+          "ownChanges": {
+            "count": 1,
+            "min": 71855,
+            "median": 71855,
+            "max": 71855,
+            "total": 71855
+          },
+          "readerChanges": {
+            "count": 1,
+            "min": 71855,
+            "median": 71855,
+            "max": 71855,
+            "total": 71855
+          },
+          "headers": {
+            "count": 3,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 5069
+          }
+        },
+        "fullState": {
+          "count": 1,
+          "min": 275607,
+          "median": 275607,
+          "max": 275607,
+          "total": 275607
+        },
+        "fullStateGzip": {
+          "count": 1,
+          "min": 42109,
+          "median": 42109,
+          "max": 42109,
+          "total": 42109
+        }
+      }
+    },
+    {
+      "name": "Large",
+      "pageCount": 200,
+      "pdfBytes": 15366332,
+      "single": {
+        "before": {
+          "marks": 600,
+          "replies": 267
+        },
+        "after": {
+          "marks": 632,
+          "replies": 279
+        },
+        "edits": {
+          "create": 36,
+          "resolve": 16,
+          "edit comment": 29,
+          "delete": 4,
+          "reply": 15
+        },
+        "operations": {
+          "request": {
+            "count": 100,
+            "min": 175,
+            "median": 321.5,
+            "max": 865,
+            "total": 35116
+          },
+          "response": {
+            "count": 100,
+            "min": 189,
+            "median": 189,
+            "max": 189,
+            "total": 18900
+          },
+          "ownChanges": {
+            "count": 100,
+            "min": 485,
+            "median": 691.5,
+            "max": 1155,
+            "total": 75436
+          },
+          "readerChanges": {
+            "count": 100,
+            "min": 485,
+            "median": 691.5,
+            "max": 1155,
+            "total": 75436
+          },
+          "headers": {
+            "count": 300,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 506900
+          }
+        },
+        "fullState": {
+          "count": 100,
+          "min": 466198,
+          "median": 475957.5,
+          "max": 489022,
+          "total": 47706399
+        },
+        "fullStateGzip": {
+          "count": 100,
+          "min": 68968,
+          "median": 70543.5,
+          "max": 72640,
+          "total": 7071893
+        }
+      },
+      "batch": {
+        "before": {
+          "marks": 632,
+          "replies": 279
+        },
+        "after": {
+          "marks": 674,
+          "replies": 291
+        },
+        "edits": {
+          "create": 45,
+          "edit comment": 25,
+          "reply": 14,
+          "resolve": 13,
+          "delete": 3
+        },
+        "operations": {
+          "request": {
+            "count": 1,
+            "min": 38749,
+            "median": 38749,
+            "max": 38749,
+            "total": 38749
+          },
+          "response": {
+            "count": 1,
+            "min": 15603,
+            "median": 15603,
+            "max": 15603,
+            "total": 15603
+          },
+          "ownChanges": {
+            "count": 1,
+            "min": 72286,
+            "median": 72286,
+            "max": 72286,
+            "total": 72286
+          },
+          "readerChanges": {
+            "count": 1,
+            "min": 72286,
+            "median": 72286,
+            "max": 72286,
+            "total": 72286
+          },
+          "headers": {
+            "count": 3,
+            "min": 1613,
+            "median": 1613,
+            "max": 1843,
+            "total": 5069
+          }
+        },
+        "fullState": {
+          "count": 1,
+          "min": 520952,
+          "median": 520952,
+          "max": 520952,
+          "total": 520952
+        },
+        "fullStateGzip": {
+          "count": 1,
+          "min": 77781,
+          "median": 77781,
+          "max": 77781,
+          "total": 77781
+        }
+      }
+    }
+  ],
+  "batchTiming": {
+    "before": {
+      "marks": 481,
+      "replies": 178
+    },
+    "after": {
+      "marks": 1119,
+      "replies": 467
+    },
+    "requestBytes": {
+      "count": 20,
+      "min": 32000,
+      "median": 35343.5,
+      "max": 38110,
+      "total": 699076
+    },
+    "applyMs": {
+      "count": 20,
+      "min": 32.256,
+      "median": 40.242,
+      "max": 48.427,
+      "total": 810.206
+    }
+  },
+  "pullTiming": {
+    "changesMs": {
+      "count": 20,
+      "min": 2.288,
+      "median": 3.006,
+      "max": 5.635,
+      "total": 69.782
+    },
+    "changesBytes": 133806,
+    "snapshotMs": {
+      "count": 20,
+      "min": 5.753,
+      "median": 6.346,
+      "max": 10.027,
+      "total": 132.227
+    },
+    "snapshotBytes": 853274,
+    "emptyBytes": 52
+  },
+  "convergence": {
+    "edits": 200,
+    "lostRequests": 1,
+    "lostResponses": 14,
+    "refusedEdits": 7,
+    "acceptedOperations": 185,
+    "marks": 17,
+    "replies": 21
+  },
+  "duplicates": {
+    "operations": 100,
+    "deliveries": 5
+  }
+}
