@@ -16,6 +16,11 @@ services:
   caddy:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
     depends_on:
       app:
         condition: service_healthy
