@@ -3,7 +3,7 @@ import {
   RenderingCancelledException,
   TextLayer,
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import type { PDFPageProxy, PageViewport } from 'pdfjs-dist';
+import type { PDFPageProxy, PageViewport, RenderTask } from 'pdfjs-dist';
 import { useEffect, useEffectEvent, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { PdfTextContent } from './engine';
 
@@ -43,8 +43,12 @@ export function useDevicePixelRatio(): number {
 const MAX_CANVAS_PIXELS = 2 ** 24;
 
 /** Frees the pixels right away; browsers may otherwise hold on to them until garbage collection. */
+function releasePixels(canvas: HTMLCanvasElement): void {
+  canvas.width = canvas.height = 0;
+}
+
 function discardCanvases(host: HTMLElement): void {
-  for (const canvas of host.querySelectorAll('canvas')) canvas.width = canvas.height = 0;
+  host.querySelectorAll('canvas').forEach(releasePixels);
   host.replaceChildren();
 }
 
@@ -80,29 +84,37 @@ export function useCanvas(
     canvas.width = Math.max(1, Math.round(viewport.width * scale));
     canvas.height = Math.max(1, Math.round(viewport.height * scale));
     let isCurrent = true;
-    const task = page.render({
-      canvas,
-      viewport,
-      // Canvas sizes are whole numbers. Fitting the page to the canvas exactly, instead of
-      // cutting off the fraction, keeps the picture aligned with the layers above it.
-      transform: [canvas.width / viewport.width, 0, 0, canvas.height / viewport.height, 0, 0],
-      annotationMode: AnnotationMode.ENABLE,
-    });
-    task.promise.then(
+    let task: RenderTask | null = null;
+    // An async function, because PDF.js throws at once when the document was just closed.
+    const draw = async () => {
+      task = page.render({
+        canvas,
+        viewport,
+        // Canvas sizes are whole numbers. Fitting the page to the canvas exactly, instead of
+        // cutting off the fraction, keeps the picture aligned with the layers above it.
+        transform: [canvas.width / viewport.width, 0, 0, canvas.height / viewport.height, 0, 0],
+        annotationMode: AnnotationMode.ENABLE,
+      });
+      await task.promise;
+    };
+    draw().then(
       () => {
-        if (!isCurrent) return;
+        if (!isCurrent) return releasePixels(canvas);
         discardCanvases(host);
         host.append(canvas);
         setOutcome({ viewport, pixelRatio, attempt, error: null });
       },
       (reason: unknown) => {
+        releasePixels(canvas);
         if (!isCurrent || reason instanceof RenderingCancelledException) return;
+        // An earlier picture of the page would otherwise show through behind the message.
+        discardCanvases(host);
         setOutcome({ viewport, pixelRatio, attempt, error: toError(reason) });
       },
     );
     return () => {
       isCurrent = false;
-      task.cancel();
+      task?.cancel();
     };
   }, [hostRef, page, viewport, pixelRatio, attempt]);
 

@@ -73,15 +73,17 @@ export async function openPdf(bytes: Uint8Array): Promise<PdfHandle> {
   try {
     const pdf = await task.promise;
     const { title } = await readInfo(pdf);
+    // Async, so that asking a closed document for a page rejects instead of throwing.
+    const getPage = async (pageIndex: number) => pdf.getPage(pageIndex + 1);
     return {
       pageCount: pdf.numPages,
       title,
-      getPage: (pageIndex) => pdf.getPage(pageIndex + 1),
+      getPage,
       getPageSize: async (pageIndex) => {
-        const { width, height } = (await pdf.getPage(pageIndex + 1)).getViewport({ scale: 1 });
+        const { width, height } = (await getPage(pageIndex)).getViewport({ scale: 1 });
         return { width, height };
       },
-      getTextContent: async (pageIndex) => (await pdf.getPage(pageIndex + 1)).getTextContent(),
+      getTextContent: async (pageIndex) => (await getPage(pageIndex)).getTextContent(),
       destroy: () => task.destroy(),
     };
   } catch (error) {

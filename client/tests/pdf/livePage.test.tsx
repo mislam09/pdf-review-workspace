@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { RenderingCancelledException } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { StrictMode, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -46,6 +47,7 @@ function show(props: Partial<ComponentProps<typeof PdfPageView>> = {}) {
 }
 
 const page = () => screen.getByTestId('pdf-page');
+const pageCanvases = () => page().querySelectorAll('canvas');
 
 beforeEach(async () => {
   installPageLayout();
@@ -77,6 +79,59 @@ async function showReady(props?: Partial<ComponentProps<typeof PdfPageView>>) {
   expect(page().dataset.renderState).toBe('ready');
   return shown;
 }
+
+describe('drawing the page', () => {
+  it('shows a new picture only when it is complete and frees the pixels of all others', async () => {
+    const { update, unmount, onRendered } = await showReady();
+    // Strict Mode mounted the page twice, so its first drawing was superseded.
+    const [cancelled, first] = drawings;
+    expect(cancelled?.canvas.width).toBe(0);
+    expect(first?.canvas.width).toBe(612);
+    expect([...pageCanvases()]).toEqual([first?.canvas]);
+
+    update({ zoom: 1.5 });
+    update({ zoom: 2 });
+    expect(page().dataset.renderState).toBe('rendering');
+    expect([...pageCanvases()]).toEqual([first?.canvas]);
+    const [skipped, last] = drawings.slice(2);
+    await last?.finish();
+    expect([...pageCanvases()]).toEqual([last?.canvas]);
+    expect([first, skipped, last].map((drawing) => drawing?.canvas.width)).toEqual([0, 0, 1224]);
+    expect(onRendered).toHaveBeenCalledTimes(2);
+
+    cleanUpPage.mockClear();
+    unmount();
+    expect(last?.canvas.width).toBe(0);
+    expect(cleanUpPage).toHaveBeenCalledOnce();
+  });
+
+  it('offers to try again when drawing fails, without the old picture behind the message', async () => {
+    const { update, onError } = await showReady();
+    update({ zoom: 2 });
+    await drawings.at(-1)?.fail(new Error('damaged image'));
+    expect(onError).toHaveBeenCalledExactlyOnceWith(new Error('damaged image'));
+    expect(pageCanvases()).toHaveLength(0);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
+    await drawings.at(-1)?.finish();
+    expect(page().dataset.renderState).toBe('ready');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('survives a document that is closed while its page is still shown', async () => {
+    const { update, onError } = await showReady();
+    const proxy = await pdf.getPage(0);
+    vi.mocked(proxy.render).mockImplementation(() => {
+      throw new TypeError('The document is closed');
+    });
+    update({ zoom: 2 });
+    await waitFor(() => expect(page().dataset.renderState).toBe('error'));
+    expect(onError).toHaveBeenCalledWith(new TypeError('The document is closed'));
+
+    await pdf.destroy();
+    update({ pageIndex: 1 });
+    await waitFor(() => expect(page().dataset).toMatchObject({ pageIndex: '1', renderState: 'error' }));
+  });
+});
 
 describe('selecting text with a mouse', () => {
   const LINES = [
