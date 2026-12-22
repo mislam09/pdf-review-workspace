@@ -229,6 +229,15 @@ describe('results for deletions', () => {
     expect(planResult([update, removal], refused, 0)).toEqual({ add: [], put: [], remove: [update.seq, removal.seq] });
   });
 
+  it('drops an accepted operation at once when its change was already applied', () => {
+    const update = record(updateBody('a'), { state: 'sent' });
+    const next = record(resolveBody(true), { baseRevision: null, afterOpId: update.opId });
+    const result = { opId: update.opId, status: 'accepted', sequence: 9, revision: 2, code: null, message: null, current: null } as const;
+    const settled = planResult([update, next], result, 9);
+    expect(settled).toMatchObject({ add: [], put: [{ opId: next.opId, baseRevision: 2 }], remove: [update.seq] });
+    expect(planResult([update, next], result, 8)).toMatchObject({ put: [{ opId: update.opId, state: 'acked' }, { opId: next.opId }], remove: [] });
+  });
+
   it('ignores a receipt for an operation that the pull has already settled', () => {
     const result = { opId: 'gone', status: 'accepted', sequence: 4, revision: 2, code: null, message: null, current: null } as const;
     expect(planResult([record(updateBody('a'))], result, 9)).toEqual({ add: [], put: [], remove: [] });

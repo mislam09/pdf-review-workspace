@@ -353,6 +353,14 @@ describe('concurrent edits', () => {
       await a.commands.resolveConflict(documentId, item!.op.opId, choice, 3);
       expect(await a.mark(other)).toMatchObject({ body: 'from the laptop', resolved: choice === 'reapply', revision: 3 });
 
+      // The feed catches up with the version before it first.
+      const { cursor } = (await a.review()).document;
+      const { changes, latestSequence } = server.document(documentId);
+      const next = changes.filter((change) => change.sequence === cursor + 1);
+      expect(next).toMatchObject([{ annotation: { id: other, body: 'mine, accepted', revision: 2 } }]);
+      await applyChanges(a.store.scope(documentId), { changes: next, latestSequence, hasMore: true });
+      expect(await a.mark(other)).toMatchObject({ body: 'from the laptop', revision: 3 });
+
       // An edit of the version on screen is not a conflict.
       await a.edit(other, 'mine again');
       a.browser.intercept = null;
@@ -656,6 +664,24 @@ describe('lost, late and repeated responses', () => {
     await a.sync();
     expect((await a.operations()).map(({ state }) => state)).toEqual(['conflict']);
     await expectConverged(a);
+  });
+
+  it('does not put an own change over a newer version when its receipt arrives after the snapshot', async () => {
+    const mark = await a.createNote('original');
+    await a.sync();
+    a.browser.dropNextResponse(isPush);
+    await a.edit(mark, 'from the desktop');
+    await a.sync();
+    const laptop = await Device.open(server, alice, documentId);
+    await laptop.edit(mark, 'from the laptop');
+    await laptop.sync();
+    await applySnapshot(a.store.scope(documentId), await a.api.getSnapshot(documentId));
+
+    // The snapshot already contains the change, so no later pull will bring it.
+    a.browser.intercept = (request, forward) => (isPull(request) ? new Response('', { status: 503 }) : forward());
+    await a.sync();
+    expect(await a.operations()).toEqual([]);
+    expect(await a.mark(mark)).toMatchObject({ body: 'from the laptop', revision: 3, pending: false });
   });
 
   it('starts from a snapshot when the server is behind, and sends lost operations again', async () => {
