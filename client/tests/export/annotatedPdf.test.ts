@@ -200,6 +200,28 @@ describe('numbers', () => {
     }
   });
 
+  it('stay readable in pins at the very corners of a page', async () => {
+    for (const [pageIndex, page] of knownPages('rotated-cropped.pdf').entries()) {
+      const [x0, y0, x1, y1] = page.cropBox;
+      const corners: PdfPoint[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+      const colors = ['yellow', 'green', 'blue', 'pink'] as const;
+      const marks = corners.map(([x, y], index) => noteAt(`note-${index}`, x, y, { pageIndex, color: colors[index] }));
+      const exported = await exportAnnotatedPdf(fixture('rotated-cropped.pdf'), marks);
+      const rendered = (await readWithPdfium(exported, SCALE))[pageIndex] as RenderedPage;
+      for (const [index, corner] of corners.entries()) {
+        const pin = boundsOfColor(rendered, rgb(MARK_COLORS[colors[index] as AnnotationColor].fill));
+        const diameter = 2 * (NOTE_RADIUS - NOTE_OUTLINE_WIDTH / 2) * SCALE;
+        expect(Math.abs(pin.right - pin.left - diameter)).toBeLessThanOrEqual(TOLERANCE);
+        expect(Math.abs(pin.bottom - pin.top - diameter)).toBeLessThanOrEqual(TOLERANCE);
+        // Only as far from the corner as it takes to show all of the pin.
+        const { x, y } = pixelAt(page, rendered, corner);
+        const reach = (NOTE_RADIUS + NOTE_OUTLINE_WIDTH / 2) * SCALE;
+        expect(Math.abs(Math.abs((pin.left + pin.right) / 2 - x) - reach)).toBeLessThanOrEqual(TOLERANCE);
+        expect(Math.abs(Math.abs((pin.top + pin.bottom) / 2 - y) - reach)).toBeLessThanOrEqual(TOLERANCE);
+      }
+    }
+  });
+
   it('stay on the page when a mark touches its top left corner', async () => {
     for (const [pageIndex, page] of knownPages('rotated-cropped.pdf').entries()) {
       const [x0, y0, x1, y1] = page.cropBox;

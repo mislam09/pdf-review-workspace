@@ -293,30 +293,18 @@ const shapeQuads = (shape: AnnotationShape): readonly Quad[] =>
   shape.kind === 'highlight' ? shape.geometry.quads : shape.kind === 'area' ? [shape.geometry.quad] : [];
 
 /**
- * Finds the mark a click refers to. Pins win because they are drawn on top; among the rest
- * the smallest one wins, so a highlight inside a large area stays reachable.
+ * Finds the highlight or area at a point. The smallest one wins, so that a highlight inside a
+ * large area stays reachable. Notes have no extent of their own and are never found.
  */
-export function hitTestMarks<Mark extends AnnotationShape>(
-  marks: readonly Mark[],
-  point: PdfPoint,
-  noteRadius: number,
-): Mark | null {
-  let nearest: { mark: Mark; distance: number } | null = null;
+export function hitTestMarks<Mark extends AnnotationShape>(marks: readonly Mark[], point: PdfPoint): Mark | null {
   let smallest: { mark: Mark; area: number } | null = null;
   for (const mark of marks) {
-    if (mark.kind === 'note') {
-      const separation = distance(mark.geometry.point, point);
-      if (separation <= noteRadius && (!nearest || separation <= nearest.distance)) {
-        nearest = { mark, distance: separation };
-      }
-      continue;
-    }
     const quads = shapeQuads(mark);
     if (!quads.some((quad) => isPointInQuad(point, quad))) continue;
     const area = quads.reduce((sum, quad) => sum + quadArea(quad), 0);
     if (!smallest || area <= smallest.area) smallest = { mark, area };
   }
-  return (nearest ?? smallest)?.mark ?? null;
+  return smallest?.mark ?? null;
 }
 
 /* -------------------------------------------------------------------------- page */

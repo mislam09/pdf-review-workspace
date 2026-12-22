@@ -47,9 +47,27 @@ export function numberWidth(number: number): number {
   return digits * DIGIT_WIDTH + (digits - 1) * DIGIT_SPACING;
 }
 
-/** Height of the digits inside a pin; long numbers get smaller digits so that they fit. */
-export function noteDigitHeight(number: number, radius: number = NOTE_RADIUS): number {
-  return radius * Math.min(NOTE_DIGIT_HEIGHT, NOTE_NUMBER_WIDTH / numberWidth(number));
+const clampCenter = (value: number, low: number, high: number, half: number) =>
+  Math.min(Math.max(value, low + half), Math.max(high - half, low + half));
+
+export interface NotePin {
+  readonly center: PdfPoint;
+  readonly radius: number;
+  readonly digitHeight: number;
+}
+
+/**
+ * Places the pin of a note: centered on its anchor or, near the edge of the page, as close to
+ * it as the whole pin fits. An exported page ends at its edge and would cut off the number.
+ */
+export function placePin([x, y]: PdfPoint, number: number, page: PageBox, radius: number = NOTE_RADIUS): NotePin {
+  const reach = radius + NOTE_OUTLINE_WIDTH / 2;
+  return {
+    center: [clampCenter(x, page[0], page[2], reach), clampCenter(y, page[1], page[3], reach)],
+    radius,
+    // Long numbers get smaller digits so that they fit.
+    digitHeight: radius * Math.min(NOTE_DIGIT_HEIGHT, NOTE_NUMBER_WIDTH / numberWidth(number)),
+  };
 }
 
 export interface NumberTag {
@@ -59,9 +77,6 @@ export interface NumberTag {
   readonly height: number;
   readonly digitHeight: number;
 }
-
-const clampCenter = (value: number, low: number, high: number, half: number) =>
-  Math.min(Math.max(value, low + half), Math.max(high - half, low + half));
 
 /**
  * Places the number tag of a highlight or area: standing on the first corner the reader

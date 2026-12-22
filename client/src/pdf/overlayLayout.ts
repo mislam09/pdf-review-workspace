@@ -9,7 +9,7 @@ import {
   type CssRect,
   type PageBox,
 } from './geometry';
-import { NOTE_RADIUS, TAG_HEIGHT, noteDigitHeight, placeNumberTag } from './markLayout';
+import { NOTE_RADIUS, TAG_HEIGHT, placeNumberTag, placePin } from './markLayout';
 import { pixelsPerUnit } from './pageFrame';
 
 /** A mark with everything the page needs to draw and announce it. */
@@ -42,17 +42,22 @@ const MIN_PIN_HIT_RADIUS = 12;
 
 export function placeMark(mark: PageMark, viewport: PageViewport): MarkPlacement {
   const scale = pixelsPerUnit(viewport);
+  const box = viewport.viewBox as unknown as PageBox;
   if (mark.kind === 'note') {
-    const radius = Math.max(NOTE_RADIUS * scale, MIN_PIN_RADIUS);
-    const center = pdfPointToCss(viewport, mark.geometry.point);
+    const pin = placePin(mark.geometry.point, mark.number, box, Math.max(NOTE_RADIUS, MIN_PIN_RADIUS / scale));
     return {
       mark,
       polygons: [],
-      label: { shape: 'pin', center, radius, digitHeight: noteDigitHeight(mark.number, radius) },
+      label: {
+        shape: 'pin',
+        center: pdfPointToCss(viewport, pin.center),
+        radius: pin.radius * scale,
+        digitHeight: pin.digitHeight * scale,
+      },
     };
   }
   const quads = mark.kind === 'highlight' ? mark.geometry.quads : [mark.geometry.quad];
-  const page = { rotation: viewport.rotation, box: viewport.viewBox as unknown as PageBox };
+  const page = { rotation: viewport.rotation, box };
   const tag = placeNumberTag(mark, mark.number, page, Math.max(TAG_HEIGHT, MIN_TAG_HEIGHT / scale));
   const center = pdfPointToCss(viewport, tag.center);
   const [width, height] = [tag.width * scale, tag.height * scale];
@@ -71,21 +76,33 @@ export function placeMark(mark: PageMark, viewport: PageViewport): MarkPlacement
 const isInBox = ({ x, y }: CssPoint, box: CssRect) =>
   x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
 
-/** The mark under a position on the page, counting its number tag as part of it. */
+/** How far a position is from the center of a pin; infinite where it no longer hits the pin. */
+function distanceToPin({ x, y }: CssPoint, { label }: MarkPlacement): number {
+  if (label.shape !== 'pin') return Infinity;
+  const distance = Math.hypot(x - label.center.x, y - label.center.y);
+  return distance <= Math.max(label.radius, MIN_PIN_HIT_RADIUS) ? distance : Infinity;
+}
+
+/**
+ * The mark under a position on the page. Pins come first because they are drawn on top, then
+ * number tags, which stand outside their mark, and then the marks themselves.
+ */
 export function findMarkAt(
   placements: readonly MarkPlacement[],
   viewport: PageViewport,
   point: CssPoint,
 ): PageMark | null {
-  const radius = Math.max(NOTE_RADIUS, MIN_PIN_HIT_RADIUS / pixelsPerUnit(viewport));
-  const hit = hitTestMarks(
-    placements.map(({ mark }) => mark),
-    cssPointToPdf(viewport, point),
-    radius,
-  );
-  if (hit?.kind === 'note') return hit;
+  let nearest: { mark: PageMark; distance: number } | null = null;
+  for (const placement of placements) {
+    const distance = distanceToPin(point, placement);
+    // Of two pins at the same place, the later one is on top.
+    if (distance <= (nearest?.distance ?? Number.MAX_VALUE)) nearest = { mark: placement.mark, distance };
+  }
+  if (nearest) return nearest.mark;
   const tagged = placements.findLast(({ label }) => label.shape === 'tag' && isInBox(point, label.box));
-  return tagged?.mark ?? hit;
+  if (tagged) return tagged.mark;
+  const marks = placements.map(({ mark }) => mark);
+  return hitTestMarks(marks, cssPointToPdf(viewport, point));
 }
 
 export const toSvgPoints = (polygon: readonly CssPoint[]) => polygon.map(({ x, y }) => `${x},${y}`).join(' ');

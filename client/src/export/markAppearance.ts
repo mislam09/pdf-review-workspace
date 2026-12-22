@@ -23,9 +23,8 @@ import {
   MARK_COLORS,
   MARK_INK,
   NOTE_OUTLINE_WIDTH,
-  NOTE_RADIUS,
-  noteDigitHeight,
   placeNumberTag,
+  placePin,
 } from '../pdf/markLayout';
 import { DIGIT_STROKE, numberPath } from './digits';
 import type { ExportMark } from './types';
@@ -111,13 +110,14 @@ export function drawMarks(
   const label = ({ mark, number }: NumberedMark): PDFOperator[] => {
     const color = MARK_COLORS[mark.color];
     if (mark.kind === 'note') {
+      const pin = placePin(mark.geometry.point, number, page.box);
       return [
         setFillingRgbColor(...rgb(color.fill)),
         setStrokingRgbColor(...rgb(color.edge)),
         setLineWidth(NOTE_OUTLINE_WIDTH),
-        ...circle(mark.geometry.point, NOTE_RADIUS),
+        ...circle(pin.center, pin.radius),
         fillAndStroke(),
-        ...drawNumber(number, mark.geometry.point, noteDigitHeight(number)),
+        ...drawNumber(number, pin.center, pin.digitHeight),
       ];
     }
     const tag = placeNumberTag(mark, number, page);

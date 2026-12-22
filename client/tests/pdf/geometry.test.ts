@@ -225,20 +225,12 @@ describe('hit testing', () => {
 
   const area = { id: 'area', kind: 'area', geometry: { quad: [50, 300, 400, 300, 400, 50, 50, 50] } } as const;
   const highlight = { id: 'highlight', kind: 'highlight', geometry: { quads: [upright] } } as const;
-  const note = { id: 'note', kind: 'note', geometry: { point: [150, 190] } } as const;
 
-  it('prefers a pin, then the smallest shape under the pointer', () => {
-    const marks = [area, highlight, note];
-    expect(hitTestMarks(marks, [155, 190], 9)?.id).toBe('note');
-    expect(hitTestMarks(marks, [180, 190], 9)?.id).toBe('highlight');
-    expect(hitTestMarks(marks, [300, 100], 9)?.id).toBe('area');
-    expect(hitTestMarks(marks, [500, 500], 9)).toBeNull();
-  });
-
-  it('picks the closer of two overlapping pins', () => {
-    const other = { id: 'other', kind: 'note', geometry: { point: [160, 190] } } as const;
-    expect(hitTestMarks([note, other], [158, 190], 9)?.id).toBe('other');
-    expect(hitTestMarks([other, note], [152, 190], 9)?.id).toBe('note');
+  it('finds the smallest shape at a point', () => {
+    expect(hitTestMarks([highlight, area], [180, 190])?.id).toBe('highlight');
+    expect(hitTestMarks([area, highlight], [180, 190])?.id).toBe('highlight');
+    expect(hitTestMarks([area, highlight], [300, 100])?.id).toBe('area');
+    expect(hitTestMarks([area, highlight], [500, 500])).toBeNull();
   });
 });
 

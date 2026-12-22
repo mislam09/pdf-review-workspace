@@ -99,6 +99,29 @@ describe('mark overlay', () => {
     expect(findMarkAt(placements, viewport, tag.center)?.id).toBe('area');
   });
 
+  it('picks the closer of two overlapping pins', async () => {
+    const viewport = await fixtureViewport('text-mixed-sizes.pdf', 0, 1);
+    const other: PageMark = { ...note, id: 'other', geometry: { point: [210, 690] } };
+    for (const marks of [[note, other], [other, note]]) {
+      const placements = marks.map((mark) => placeMark(mark, viewport));
+      expect(findMarkAt(placements, viewport, { x: 207, y: 102 })?.id).toBe('other');
+      expect(findMarkAt(placements, viewport, { x: 203, y: 102 })?.id).toBe('note');
+    }
+  });
+
+  it('draws the pin of a note at the edge of the page completely on the page, and reacts to it there', async () => {
+    const viewport = await fixtureViewport('rotated-cropped.pdf', 1, 1.5);
+    // The corner of the crop box that is displayed at the top left of this page.
+    const placement = placeMark({ ...note, geometry: { point: [50, 70] } }, viewport);
+    const { label } = placement;
+    if (label.shape !== 'pin') throw new Error('A note has a pin');
+    expect(label.radius).toBeCloseTo(9 * 1.5);
+    expect(label.center.x).toBeCloseTo(9.5 * 1.5);
+    expect(label.center.y).toBeCloseTo(9.5 * 1.5);
+    expect(findMarkAt([placement], viewport, { x: label.center.x + 12, y: label.center.y })?.id).toBe('note');
+    expect(findMarkAt([placement], viewport, { x: label.center.x + 15, y: label.center.y })).toBeNull();
+  });
+
   it('keeps pins and tags legible when the page is small', async () => {
     const viewport = await fixtureViewport('text-mixed-sizes.pdf', 0, 0.25);
     const pin = placeMark(note, viewport).label;
