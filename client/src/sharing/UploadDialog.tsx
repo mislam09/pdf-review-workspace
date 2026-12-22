@@ -35,6 +35,9 @@ export function UploadDialog({ document, onClose, onStarted }: UploadDialogProps
     if (hasStarted) onStarted();
   }, [hasStarted, onStarted]);
 
+  // What will be uploaded has to be complete the first time it is read.
+  if (!review) return null;
+
   async function upload() {
     if (!online) return;
     setIsStarting(true);
@@ -76,7 +79,7 @@ export function UploadDialog({ document, onClose, onStarted }: UploadDialogProps
     >
       <p>
         <strong dir="auto">{document.title}</strong> is stored only on this device. Sharing uploads the original PDF
-        {review && describeReview(review.marks)} to the server at <strong>{location.host}</strong>. Changes you make later
+        {describeReview(review.marks)} to the server at <strong>{location.host}</strong>. Changes you make later
         are sent there as well.
       </p>
       <p>

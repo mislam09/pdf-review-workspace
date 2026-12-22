@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useAccountActions } from '../app/accountActions';
 import { useSession } from '../app/hooks';
 import type { DocumentRecord } from '../storage/records';
@@ -6,7 +7,7 @@ import { Dialog } from '../ui/Dialog';
 import { Notice } from '../ui/Notice';
 import styles from './AccessDialog.module.css';
 import { InvitationList } from './InvitationList';
-import { InviteForm } from './InviteForm';
+import { InviteForm, type CreatedLink } from './InviteForm';
 import { MemberList } from './MemberList';
 import { useAccessList } from './useAccessList';
 
@@ -16,6 +17,18 @@ export function AccessDialog({ document, onClose }: { readonly document: Documen
   const isSignedIn = useSession()?.status === 'signed-in';
   const accountActions = useAccountActions();
   const { access, problem, reload } = useAccessList(document.id, isOwner, isSignedIn);
+  const [link, setLink] = useState<CreatedLink | null>(null);
+
+  function showLink(created: CreatedLink) {
+    setLink(created);
+    reload();
+  }
+
+  /** A link that no longer works must not be passed on. */
+  function withdrawLink(revokedId: string) {
+    setLink((shown) => (shown?.invitation.id === revokedId ? null : shown));
+    reload();
+  }
 
   return (
     <Dialog title="Share document" width="medium" onClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
@@ -33,11 +46,18 @@ export function AccessDialog({ document, onClose }: { readonly document: Documen
           {problem}
         </Notice>
       )}
-      {isSignedIn && isOwner && <InviteForm documentId={document.id} onCreated={reload} />}
+      {isSignedIn && isOwner && <InviteForm documentId={document.id} link={link} onCreated={showLink} />}
       {access ? (
         <>
           <MemberList documentId={document.id} members={access.members} canRemove={isOwner} onRemoved={reload} />
-          {isOwner && <InvitationList documentId={document.id} invitations={access.invitations} onRevoked={reload} />}
+          {isOwner && (
+            <InvitationList
+              documentId={document.id}
+              invitations={access.invitations}
+              onRevoked={withdrawLink}
+              onOutdated={reload}
+            />
+          )}
         </>
       ) : (
         isSignedIn && !problem && <p role="status">Loading the list of people</p>

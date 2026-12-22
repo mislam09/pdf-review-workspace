@@ -11,11 +11,12 @@ import styles from './PeopleList.module.css';
 interface InvitationListProps {
   readonly documentId: string;
   readonly invitations: readonly InvitationDto[];
-  readonly onRevoked: () => void;
+  readonly onRevoked: (invitationId: string) => void;
+  readonly onOutdated: () => void;
 }
 
 /** Invitations nobody has used yet. Their links are not known to anyone but the person who copied them. */
-export function InvitationList({ documentId, invitations, onRevoked }: InvitationListProps) {
+export function InvitationList({ documentId, invitations, onRevoked, onOutdated }: InvitationListProps) {
   const { online } = useServices();
   const headingId = useId();
   const [revokingId, setRevokingId] = useState<string | null>(null);
@@ -28,12 +29,13 @@ export function InvitationList({ documentId, invitations, onRevoked }: Invitatio
     setProblem(null);
     try {
       await online.api.revokeInvitation(documentId, invitationId);
+      onRevoked(invitationId);
     } catch (error) {
       setProblem(requestMessage(error));
+      // The usual reason is that the invitation has just been used.
+      onOutdated();
     }
     setRevokingId(null);
-    // Also after a failure: the usual reason is that the invitation has just been used.
-    onRevoked();
   }
 
   return (

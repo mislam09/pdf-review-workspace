@@ -16,16 +16,22 @@ const ROLES: Record<InvitedRole, { readonly label: string; readonly description:
   viewer: { label: 'Viewer', description: 'Can read and export the document and its comments.' },
 };
 
-interface CreatedLink {
+/** The link of a new invitation. The server keeps no copy of it, so it can be shown only until the dialog closes. */
+export interface CreatedLink {
   readonly url: string;
   readonly invitation: InvitationDto;
 }
 
-export function InviteForm({ documentId, onCreated }: { readonly documentId: string; readonly onCreated: () => void }) {
+interface InviteFormProps {
+  readonly documentId: string;
+  readonly link: CreatedLink | null;
+  readonly onCreated: (link: CreatedLink) => void;
+}
+
+export function InviteForm({ documentId, link, onCreated }: InviteFormProps) {
   const { online } = useServices();
   const roleId = useId();
   const [role, setRole] = useState<InvitedRole>('reviewer');
-  const [link, setLink] = useState<CreatedLink | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
@@ -35,8 +41,7 @@ export function InviteForm({ documentId, onCreated }: { readonly documentId: str
     setProblem(null);
     try {
       const { invitation, token } = await online.api.createInvitation(documentId, role);
-      setLink({ url: invitationUrl(token, location.origin), invitation });
-      onCreated();
+      onCreated({ url: invitationUrl(token, location.origin), invitation });
     } catch (error) {
       setProblem(requestMessage(error));
     }
