@@ -6,15 +6,13 @@ namespace PdfReviewWorkspace.Api.Infrastructure;
 /// <summary>Turns exceptions into problem responses. Details of unexpected errors go to the log, never to the client.</summary>
 public sealed partial class ProblemExceptionHandler(ILogger<ProblemExceptionHandler> logger) : IExceptionHandler
 {
-    private const string BusyRetrySeconds = "10";
-
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var problem = ToProblem(exception);
         if (problem.Status == StatusCodes.Status429TooManyRequests)
         {
             // Only uploads that found every inspection slot taken end up here. The rate limiter knows its own waiting time.
-            httpContext.Response.Headers.RetryAfter = BusyRetrySeconds;
+            httpContext.Response.Headers.RetryAfter = RateLimits.BusyRetrySeconds;
         }
 
         await problem.WriteAsync(httpContext);

@@ -113,4 +113,36 @@ public sealed class ProtectionTests(PostgresServer postgres)
         ];
         Assert.All(secrets, secret => Assert.DoesNotContain(secret, log, StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task UnfinishedUploadsAreLimitedPerAccount()
+    {
+        await using var app = await TestApp.StartAsync(postgres, ("RateLimits:ConcurrentUploads", "2"));
+        using var client = await app.CreateClient().RegisterAsync();
+        using var other = await app.CreateClient().RegisterAsync();
+        var token = await client.GetCsrfTokenAsync();
+        var pdf = RepositoryFiles.ReadPdf("text-mixed-sizes.pdf");
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var stalled = Enumerable.Range(0, 2).Select(_ => StallAsync()).ToList();
+        await Eventually.TrueAsync(() => app.ListUnfinishedUploads().Count == 2);
+
+        var refused = await client.UploadAsync(pdf);
+        await refused.ShouldBeProblemAsync(429, "rate_limited");
+        Assert.NotNull(refused.Headers.RetryAfter);
+        Assert.Equal(HttpStatusCode.Created, (await other.UploadAsync(pdf)).StatusCode);
+
+        await cancellation.CancelAsync();
+        await Task.WhenAll(stalled);
+        await Eventually.TrueAsync(async () => (await client.UploadAsync(pdf)).StatusCode == HttpStatusCode.Created);
+
+        async Task StallAsync()
+        {
+            using var form = ApiClient.UploadForm(
+                new Dictionary<string, string> { ["publishKey"] = Guid.NewGuid().ToString(), ["title"] = "T", ["originalName"] = "n.pdf", ["sha256"] = new('0', 64) },
+                new StreamContent(new StallingStream(pdf[..1000])));
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/documents") { Content = form };
+            request.Headers.Add("X-CSRF-TOKEN", token);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.SendRawAsync(request, cancellation.Token));
+        }
+    }
 }

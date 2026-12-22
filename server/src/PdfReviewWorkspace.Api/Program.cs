@@ -41,7 +41,7 @@ services.AddOptions<AccountOptions>().BindConfiguration(AccountOptions.Section).
 services.AddOptions<LimitsOptions>().BindConfiguration(LimitsOptions.Section).ValidateDataAnnotations().ValidateOnStart();
 services.AddOptions<PdfInspectionOptions>().BindConfiguration(PdfInspectionOptions.Section).ValidateDataAnnotations().ValidateOnStart();
 services.AddOptions<RateLimitOptions>().BindConfiguration(RateLimitOptions.Section)
-    .Validate(options => options.IsValid(), "RateLimits: every limit needs a positive number of Requests and WindowSeconds.")
+    .Validate(options => options.IsValid(), "RateLimits: ConcurrentUploads and the Requests and WindowSeconds of every limit must be positive numbers.")
     .ValidateOnStart();
 
 services.AddSingleton(TimeProvider.System);
