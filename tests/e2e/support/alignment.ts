@@ -1,0 +1,54 @@
+import { expect } from '@playwright/test';
+import { PNG } from 'pngjs';
+import { besideText, onText, toDisplayed, type Point, type TextItem } from './geometry';
+import type { FixturePage, RenderedPage } from './pdf';
+import type { Viewer } from './viewer';
+
+/** How far the edge of a mark may be from the text it covers, in PDF points. */
+export const TOLERANCE = 2;
+
+type Rgb = [red: number, green: number, blue: number];
+export type Colorful = (point: Point) => Rgb;
+
+/** Reads colors from a page rendered by PDFium, addressed in user space. */
+export function onRenderedPage(fixture: FixturePage, page: RenderedPage): Colorful {
+  return (point) => {
+    const [across, down] = toDisplayed(fixture, point);
+    return page.pixel(across * page.width, down * page.height);
+  };
+}
+
+/** Reads colors from what the browser shows. The whole page has to be visible, as with "Fit page". */
+export async function onScreen(viewer: Viewer, fixture: FixturePage): Promise<Colorful> {
+  const image = PNG.sync.read(await viewer.paper.screenshot());
+  return (point) => {
+    const [across, down] = toDisplayed(fixture, point);
+    const offset = (Math.floor(down * image.height) * image.width + Math.floor(across * image.width)) * 4;
+    return [image.data[offset] ?? 0, image.data[offset + 1] ?? 0, image.data[offset + 2] ?? 0];
+  };
+}
+
+const isYellowish = ([red, green, blue]: Rgb) => red - blue > 25 && green - blue > 15;
+const isWhite = (color: Rgb) => color.every((component) => component > 245);
+
+/**
+ * Checks a yellow highlight against the known position of the text. Samples lie on the
+ * baseline-to-ascender band of each line, where most of the area is paper rather than ink.
+ */
+export function expectYellowOver(colorAt: Colorful, items: readonly TextItem[]): void {
+  for (const item of items) {
+    const samples = Array.from({ length: 60 }, (_, index) => colorAt(onText(item, (index + 0.5) / 60, 0.25)));
+    const tinted = samples.filter(isYellowish).length;
+    expect(tinted, `tinted samples on "${item.text}"`).toBeGreaterThan(30);
+    expect(isYellowish(colorAt(besideText(item, 0.5, 0.95))) || isYellowish(colorAt(besideText(item, 0.5, -0.1)))).toBe(true);
+  }
+}
+
+export function expectNoTintAround(colorAt: Colorful, first: TextItem, last: TextItem): void {
+  const outside: Point[] = [
+    besideText(first, -TOLERANCE - 1),
+    besideText(last, last.width + TOLERANCE + 1),
+    onText(last, 0.5, -0.9),
+  ];
+  for (const point of outside) expect(isWhite(colorAt(point)), `paper at ${point.join(', ')}`).toBe(true);
+}

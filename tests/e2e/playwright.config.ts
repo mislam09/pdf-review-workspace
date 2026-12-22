@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { APP_URL, LOCAL_EDITION_URL } from './support/environment';
+import { APP_URL } from './support/environment';
 
 /**
  * Every test runs against production builds: the container image with a real PostgreSQL
@@ -26,6 +26,6 @@ export default defineConfig({
     { name: 'full', testIgnore: [/local-edition/, /outage/], use: { baseURL: APP_URL } },
     // These specs stop and restart the shared server, so they run alone after everything else.
     { name: 'outage', testMatch: /outage/, dependencies: ['full'], workers: 1, use: { baseURL: APP_URL } },
-    { name: 'local-edition', testMatch: /local-edition/, use: { baseURL: LOCAL_EDITION_URL } },
+    { name: 'local-edition', testMatch: /local-edition/ },
   ],
 });

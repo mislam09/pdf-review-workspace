@@ -1,0 +1,165 @@
+import { expect, test } from '@playwright/test';
+import { expectYellowOver, onScreen, TOLERANCE } from '../support/alignment';
+import { fixturePage, onText, textItem, toDisplayed } from '../support/geometry';
+import { fixtures, sha256 } from '../support/pdf';
+import { clientReview } from '../support/storage';
+import { openPdf, Viewer } from '../support/viewer';
+
+test('E01 a guest opens, searches and downloads a PDF without an account or an upload', async ({ page }) => {
+  const written: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET') written.push(`${request.method()} ${request.url()}`);
+  });
+  await page.goto('/');
+  const viewer = await openPdf(page, 'text-mixed-sizes.pdf');
+  await expect(page.getByText('of 5', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'text-mixed-sizes' })).toBeVisible();
+  await viewer.expectState('local');
+
+  await viewer.search('unique marker');
+  await expect(page.getByText('1 of 5', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Next match' }).click();
+  await expect(page.getByText('2 of 5', { exact: true })).toBeVisible();
+  await viewer.ready(2);
+  await viewer.search('charlie');
+  await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
+  await viewer.ready(3);
+  await viewer.search('zebra');
+  await expect(page.getByText('No results')).toBeVisible();
+
+  const original = await viewer.downloadOriginal();
+  expect(original.name).toBe('text-mixed-sizes.pdf');
+  expect(sha256(original.bytes)).toBe(fixtures['text-mixed-sizes.pdf']?.sha256);
+  expect(written).toEqual([]);
+});
+
+test('E02 marks stay on their content through zoom, fit, page changes and reload', async ({ page }) => {
+  await page.goto('/');
+  const viewer = await openPdf(page, 'rotated-cropped.pdf');
+  const document = fixtures['rotated-cropped.pdf'];
+  const marked: { id: string; pageIndex: number }[] = [];
+
+  for (const pageIndex of [0, 1, 2, 3, 4]) {
+    await viewer.goToPage(pageIndex + 1);
+    const fixture = fixturePage(document, pageIndex);
+    const last = fixture.rotate === 0 && pageIndex === 4 ? textItem(fixture, 0) : textItem(fixture, 2);
+    const id = await viewer.highlight(fixture, textItem(fixture, 0), last);
+    marked.push({ id, pageIndex });
+  }
+
+  const checkPosition = async ({ id, pageIndex }: { id: string; pageIndex: number }) => {
+    const fixture = fixturePage(document, pageIndex);
+    const lines = pageIndex === 4 ? fixture.items.slice(0, 1) : fixture.items;
+    const box = await viewer.tintBox(id);
+    // The start of the first line and the far end of the longest line, on the displayed page.
+    const longest = lines.reduce((a, b) => (a.width > b.width ? a : b));
+    const [left] = toDisplayed(fixture, onText(textItem(fixture, 0), 0));
+    const [right] = toDisplayed(fixture, onText(longest, 1));
+    const isTurned = fixture.rotate === 90 || fixture.rotate === 270;
+    const [x0, y0, x1, y1] = fixture.cropBox;
+    const tolerance = TOLERANCE / (isTurned ? y1 - y0 : x1 - x0);
+    expect(Math.abs(box.left - left), `left edge on page ${pageIndex + 1}`).toBeLessThan(tolerance);
+    expect(Math.abs(box.right - right), `right edge on page ${pageIndex + 1}`).toBeLessThan(tolerance);
+    for (const line of lines) {
+      const [, middle] = toDisplayed(fixture, onText(line, 0.5));
+      expect(middle).toBeGreaterThan(box.top);
+      expect(middle).toBeLessThan(box.bottom);
+    }
+  };
+
+  const stored = await clientReview(page, viewer.documentId);
+  expect(stored.marks.map((mark) => mark.geometry.quads?.length).sort()).toEqual([1, 3, 3, 3, 3]);
+  for (const mark of marked) {
+    await viewer.goToPage(mark.pageIndex + 1);
+    await page.getByRole('button', { name: 'Fit page' }).click();
+    await viewer.ready();
+    await checkPosition(mark);
+    const fixture = fixturePage(document, mark.pageIndex);
+    expectYellowOver(await onScreen(viewer, fixture), mark.pageIndex === 4 ? fixture.items.slice(0, 1) : fixture.items);
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await viewer.ready();
+    await checkPosition(mark);
+    await page.getByRole('button', { name: 'Fit width' }).click();
+    await viewer.ready();
+    await checkPosition(mark);
+  }
+
+  await page.reload();
+  await viewer.ready();
+  expect(await clientReview(page, viewer.documentId)).toEqual(stored);
+  for (const mark of marked) {
+    await viewer.goToPage(mark.pageIndex + 1);
+    await checkPosition(mark);
+  }
+});
+
+test('E02 a scanned page takes area marks and notes, and mixed page sizes keep theirs', async ({ page }) => {
+  await page.goto('/');
+  let viewer = await openPdf(page, 'image-only.pdf');
+  const scan = fixturePage(fixtures['image-only.pdf'], 0);
+  await viewer.search('anything');
+  await expect(page.getByText(/no (searchable )?text/i)).toBeVisible();
+  const area = await viewer.drawArea(scan, [82, 670], [278, 554], 'Pink');
+  const note = await viewer.addNote(scan, [400, 300], 'The table below this block is cut off.', 'Blue');
+  const { marks } = await clientReview(page, viewer.documentId);
+  const quad = marks.find((mark) => mark.id === area)?.geometry.quad ?? [];
+  [82, 670, 278, 670, 278, 554, 82, 554].forEach((value, index) => expect(Math.abs((quad[index] ?? 0) - value)).toBeLessThan(1.5));
+  const point = marks.find((mark) => mark.id === note)?.geometry.point ?? [];
+  expect(Math.abs((point[0] ?? 0) - 400)).toBeLessThan(1.5);
+  expect(Math.abs((point[1] ?? 0) - 300)).toBeLessThan(1.5);
+
+  await page.getByRole('link', { name: 'Library' }).click();
+  viewer = await openPdf(page, 'text-mixed-sizes.pdf');
+  for (const pageIndex of [0, 2, 3]) {
+    await viewer.goToPage(pageIndex + 1);
+    const fixture = fixturePage(fixtures['text-mixed-sizes.pdf'], pageIndex);
+    const id = await viewer.highlight(fixture, textItem(fixture, 1), textItem(fixture, 4));
+    await page.getByRole('button', { name: 'Fit page' }).click();
+    await viewer.ready();
+    // Clicking the page would open the mark, so the pointer moves away before the picture is taken.
+    await expect(viewer.mark(id)).toBeVisible();
+    expectYellowOver(await onScreen(viewer, fixture), fixture.items.slice(1, 5));
+  }
+  await expect(page.getByRole('article')).toHaveCount(3);
+});
+
+test('E02 threads can be edited, resolved, filtered and deleted', async ({ page }) => {
+  await page.goto('/');
+  const viewer = await openPdf(page, 'text-mixed-sizes.pdf');
+  const fixture = fixturePage(fixtures['text-mixed-sizes.pdf'], 0);
+  const first = await viewer.highlight(fixture, textItem(fixture, 1), textItem(fixture, 2));
+  const second = await viewer.addNote(fixture, [420, 500], 'Check this margin.');
+  await viewer.comment(first, 'Is this <b>always</b> true?');
+  await viewer.reply(first, 'Yes, see the next line.');
+  await expect(viewer.thread(first).locator('b')).toHaveCount(0);
+
+  await (await viewer.openThread(second)).getByRole('button', { name: 'Resolve' }).click();
+  await expect(viewer.thread(second).getByRole('button', { name: 'Reopen' })).toBeVisible();
+  await viewer.comments.getByRole('radio', { name: /^Unresolved/ }).check({ force: true });
+  await expect(viewer.thread(second)).toHaveCount(0);
+  await expect(viewer.thread(first)).toBeVisible();
+  await viewer.comments.getByRole('radio', { name: /^All/ }).check({ force: true });
+
+  await viewer.mark(second).press('Enter');
+  await expect(viewer.mark(second)).toHaveAttribute('aria-pressed', 'true');
+  await viewer.deleteMark(first);
+  await expect(viewer.mark(first)).toHaveCount(0);
+  await page.reload();
+  await viewer.ready();
+  await expect(viewer.thread(second)).toBeVisible();
+  await expect(viewer.thread(first)).toHaveCount(0);
+});
+
+test('E02 files with active content never run it', async ({ page }) => {
+  const outside: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).port === '9') outside.push(request.url());
+  });
+  page.on('dialog', () => outside.push('dialog'));
+  await page.goto('/');
+  const viewer = await openPdf(page, 'active-content.pdf');
+  await viewer.locate({ rotate: 0, mediaBox: [0, 0, 612, 792], cropBox: [0, 0, 612, 792], items: [] }, [180, 650]).then(({ x, y }) => page.mouse.click(x, y));
+  await expect(new Viewer(page).paper).toBeVisible();
+  expect(outside).toEqual([]);
+});
