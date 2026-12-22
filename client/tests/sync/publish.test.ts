@@ -7,6 +7,7 @@ import { ReviewCommands } from '../../src/storage/reviewCommands';
 import { Publisher, type PublishProgress } from '../../src/sync/publish';
 import { inMemoryLocks } from '../../src/sync/singleFlight';
 import { FakeBrowser, isComplete, isDelete, isPush, isSnapshot, isUpload } from './support/fakeBrowser';
+import { KillSwitch } from './support/killSwitch';
 import { FakeServer, type FakeRequest, type ServerUser } from './support/fakeServer';
 import { highlight, note, openTestDb, tickingEnvironment } from './support/fixtures';
 import { TestClock } from './support/testClock';
@@ -25,10 +26,36 @@ let markId: string;
 const locks = inMemoryLocks();
 
 /** What remains after closing the application: the database, the cookie, and nothing else. */
-function openPublisher(): Publisher {
-  const api = new ApiClient({ baseUrl: '/', fetch: browser.fetch });
+function openPublisher(connection = db, fetcher = browser.fetch): Publisher {
+  const api = new ApiClient({ baseUrl: '/', fetch: fetcher });
   api.expectUser(browser.userId);
-  return new Publisher({ local, account: () => account, api, locks, clock: new TestClock() });
+  return new Publisher({
+    local: ProfileStore.local(connection, local.environment),
+    account: () => account && { user: account.user, store: ProfileStore.account(connection, account.user) },
+    api,
+    locks,
+    clock: new TestClock(),
+  });
+}
+
+/** A publisher in a tab that closes after a number of database and network operations. */
+async function openMortalPublisher(steps: number): Promise<{ mortal: Publisher; life: KillSwitch }> {
+  const life = new KillSwitch();
+  const connection = await life.openDb(db.name);
+  life.killAfter(steps);
+  return { mortal: openPublisher(connection, life.wrapFetch(browser.fetch)), life };
+}
+
+/** Runs `attempt` in tabs that close after 1, 2, 3 … steps, until one lives long enough to finish. */
+async function closeAfterEveryStep(attempt: (mortal: Publisher) => Promise<unknown>, afterwards: () => Promise<void>): Promise<number> {
+  for (let steps = 1; ; steps += 1) {
+    const { mortal, life } = await openMortalPublisher(steps);
+    await attempt(mortal).catch((error: unknown) => {
+      if (!life.dead) throw error;
+    });
+    if (!life.dead) return steps;
+    await afterwards();
+  }
 }
 
 beforeEach(async () => {
@@ -42,13 +69,17 @@ beforeEach(async () => {
   account = { user: alice, store: ProfileStore.account(db, alice) };
   publisher = openPublisher();
 
+  await prepareDocument();
+});
+
+async function prepareDocument(): Promise<void> {
   const document = await local.importDocument({ file: new Blob(['%PDF-1.7 draft']), originalName: 'draft.pdf', pageCount: 5 });
   localId = document.id;
   markId = await commands.createMark(localId, highlight('first', 'quoted'));
   await commands.setResolved(localId, markId, true, 1);
   await commands.createReply(localId, markId, 'a reply');
   await commands.createMark(localId, note('second'));
-});
+}
 
 /** The document exists once, shared, with every mark exactly once, and nothing is left over. */
 async function expectPublished(documentId: string): Promise<void> {
@@ -171,6 +202,27 @@ describe('interruptions', () => {
     await expectPublished(documentId!);
   });
 
+  it('continue wherever the tab was closed, without a trace of the interruption', async () => {
+    const importAgain = async (): Promise<void> => {
+      server.documents.clear();
+      await ProfileStore.account(db, alice).clearProfile();
+      await rememberAccount(db, alice);
+      for (const { document } of await local.listDocuments()) await local.removeLocalCopy(document.id);
+      await prepareDocument();
+    };
+    const steps = await closeAfterEveryStep(
+      (mortal) => mortal.publish(localId),
+      async () => {
+        // A tab can also close after everything was done, but before it could say so.
+        const finished = await account!.store.findPublished(localId);
+        const outcome = finished ? { documentId: finished.id } : await openPublisher().publish(localId);
+        await expectPublished((outcome as { documentId: string }).documentId);
+        await importAgain();
+      },
+    );
+    expect(steps).toBeGreaterThan(60);
+  });
+
   it('repeat operations with the same IDs and content', async () => {
     browser.dropNextResponse(isPush);
     await expect(publisher.publish(localId)).rejects.toThrow();
@@ -227,6 +279,37 @@ describe('cancelling', () => {
     expect(annotations.map((annotation) => annotation.body).sort()).toEqual(['edited after cancelling', 'second']);
   });
 
+  it('from another tab stops a long upload at once', async () => {
+    const upload = browser.holdNext(isUpload);
+    const running = publisher.publish(localId);
+    const stopped = expect(running).rejects.toMatchObject({ name: 'AbortError' });
+    await upload.waiting;
+    const otherTab = openPublisher();
+    expect(await otherTab.cancel(localId)).toEqual({ status: 'cancelled' });
+    await stopped;
+    expect((await local.getDocument(localId))?.publish).toBeNull();
+    await commands.createMark(localId, note('editable again'));
+  });
+
+  it.each(['uploading', 'ingesting'] as const)('during %s can be interrupted anywhere and is completed later', async (stage) => {
+    const interrupt = async (): Promise<void> => {
+      browser.failNext(stage === 'uploading' ? isUpload : isPush, 503);
+      await expect(openPublisher().publish(localId)).rejects.toThrow();
+    };
+    await interrupt();
+    const steps = await closeAfterEveryStep(
+      (mortal) => mortal.cancel(localId),
+      async () => {
+        await openPublisher().cancel(localId);
+        expect((await local.getDocument(localId))?.publish).toBeNull();
+        expect([server.documents.size, await db.outbox.count()]).toEqual([0, 0]);
+        expect((await local.readReview(localId))?.marks).toHaveLength(2);
+        await interrupt();
+      },
+    );
+    expect(steps).toBeGreaterThan(10);
+  });
+
   it('works without the server; what it left there is replaced by the next attempt', async () => {
     browser.dropNextResponse(isPush);
     await expect(publisher.publish(localId)).rejects.toThrow();
@@ -275,6 +358,41 @@ describe('cancelling', () => {
     await publisher.resumeInterrupted();
     expect((await local.getDocument(localId))?.publish).toBeNull();
     expect(server.documents.size).toBe(0);
+  });
+});
+
+describe('documents of any size', () => {
+  it('can have no marks at all', async () => {
+    const { id } = await local.importDocument({ file: new Blob(['%PDF-1.7 empty']), originalName: 'empty.pdf', pageCount: 1 });
+    const outcome = await publisher.publish(id);
+    expect(outcome.status).toBe('published');
+    const { documentId } = outcome as { documentId: string };
+    expect(browser.count(isPush)).toBe(0);
+    expect(server.document(documentId)).toMatchObject({ latestSequence: 0, publishedAt: expect.any(String) });
+    expect(await account!.store.readReview(documentId)).toMatchObject({ marks: [], document: { cursor: 0 } });
+  });
+
+  it('are sent in several batches that keep every mark ahead of its replies', async () => {
+    const texts: string[] = [];
+    for (let index = 0; index < 120; index += 1) {
+      const id = await commands.createMark(localId, note(`mark ${index}`));
+      texts.push(`mark ${index}`);
+      if (index % 2 === 0) await commands.createReply(localId, id, `reply to ${index}`);
+      if (index % 5 === 0) await commands.setResolved(localId, id, true, 1);
+    }
+    const before = (await local.readReview(localId))!.marks;
+    const progress: number[] = [];
+    publisher.subscribe(() => progress.push(publisher.getProgress(localId)?.totalOperations ?? 0));
+    const { documentId } = (await publisher.publish(localId)) as { documentId: string };
+    expect(Math.max(...progress)).toBe(4 + 120 + 60 + 24);
+
+    const summary = (marks: typeof before) =>
+      marks.map(({ number, body, resolved, replies }) => [number, body, resolved, replies.map((reply) => reply.body)]);
+    const after = (await account!.store.readReview(documentId))!.marks;
+    expect(summary(after)).toEqual(summary(before));
+    expect(browser.count(isPush)).toBeGreaterThan(2);
+    const opIds = server.document(documentId).changes.map((change) => change.opId);
+    expect(new Set(opIds).size).toBe(4 + 120 + 60 + 24);
   });
 });
 

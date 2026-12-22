@@ -35,7 +35,7 @@ export interface PublishRecord {
   readonly stage: PublishStage;
   readonly startedAt: string;
   readonly error: PublishFailure | null;
-  /** Set before waiting for the lock, so a run in another tab stops at its next step. */
+  /** Asks the run, which may be in another tab, to stop and give way to the cancellation. */
   readonly cancelRequested: boolean;
 }
 

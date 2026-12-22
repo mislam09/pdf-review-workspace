@@ -1,3 +1,4 @@
+import { liveQuery } from 'dexie';
 import type { ApiClient } from '../api/client';
 import { ApiError, isAbortError } from '../api/errors';
 import { requireRememberedProfile } from '../storage/accountMeta';
@@ -212,18 +213,38 @@ export class Publisher {
         this.requireOwner(attempt);
         switch (attempt.stage) {
           case 'uploading':
-            await this.upload(scope, document, attempt, signal);
+            await this.untilCancelled(scope, signal, (stage) => this.upload(scope, document, attempt, stage));
             break;
           case 'ingesting':
-            await this.ingest(scope, attempt, signal);
+            await this.untilCancelled(scope, signal, (stage) => this.ingest(scope, attempt, stage));
             break;
           case 'completing':
-            return await this.complete(scope, attempt, signal);
+            return await this.untilCancelled(scope, signal, (stage) => this.complete(scope, attempt, stage));
         }
       }
     } catch (error) {
       await this.recordFailure(scope, error);
       throw error;
+    }
+  }
+
+  /** Cancelling in another tab only leaves a note in the document's row; this is who reads it. */
+  private async untilCancelled<T>(
+    scope: DocumentScope,
+    signal: AbortSignal,
+    stage: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    const cancelled = new AbortController();
+    const watch = liveQuery(() => scope.document()).subscribe({
+      next: (document) => {
+        if (document?.publish?.cancelRequested) cancelled.abort();
+      },
+      error: (error: unknown) => console.error('Cancelling from another tab will not be noticed', error),
+    });
+    try {
+      return await stage(AbortSignal.any([signal, cancelled.signal]));
+    } finally {
+      watch.unsubscribe();
     }
   }
 

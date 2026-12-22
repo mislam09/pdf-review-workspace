@@ -14,6 +14,13 @@ import type { FakeServer, ServerUser } from './fakeServer';
 import { note, openTestDb } from './fixtures';
 import { TestClock } from './testClock';
 
+/** What a tab may have for itself instead of sharing it with the first one. */
+export interface OwnFacilities {
+  readonly db?: ReviewDb;
+  readonly fetch?: typeof fetch;
+  readonly locks?: SingleFlight;
+}
+
 /** A browser of one user with one shared document, driven without timers or page events. */
 export class Device {
   readonly store: ProfileStore;
@@ -29,10 +36,11 @@ export class Device {
     readonly clock: TestClock,
     readonly locks: SingleFlight,
     readonly environment?: StoreEnvironment,
+    fetcher: typeof fetch = browser.fetch,
   ) {
     this.store = ProfileStore.account(db, user, environment);
     this.commands = new ReviewCommands(this.store);
-    this.api = new ApiClient({ baseUrl: '/', fetch: browser.fetch });
+    this.api = new ApiClient({ baseUrl: '/', fetch: fetcher });
     this.api.expectUser(user.id);
     this.engine = this.newEngine();
   }
@@ -52,9 +60,9 @@ export class Device {
     return device;
   }
 
-  /** A second tab: its own objects over the same database, cookie and lock manager. */
-  secondTab(): Device {
-    const tab = new Device(this.db, this.user, this.browser, this.documentId, this.clock, this.locks, this.environment);
+  /** Another tab: its own objects over the same database, cookie and lock manager. */
+  secondTab({ db = this.db, fetch, locks = this.locks }: OwnFacilities = {}): Device {
+    const tab = new Device(db, this.user, this.browser, this.documentId, this.clock, locks, this.environment, fetch);
     onTestFinished(() => tab.engine.stop());
     return tab;
   }
