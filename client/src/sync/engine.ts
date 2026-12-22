@@ -117,6 +117,8 @@ export class SyncEngine {
     this.cancelRetry?.();
     this.cancelRetry = null;
     this.wanted = true;
+    // A fresh start should look like one. Automatic retries keep showing why they are needed.
+    this.update({ failure: null, nextRetryAt: null });
     this.startLoop();
   }
 
