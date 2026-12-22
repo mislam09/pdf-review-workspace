@@ -124,9 +124,15 @@ test('existing data is replaced only when that is asked for', async () => {
     await requireNoLeftovers();
   }
 
+  // From here on the old data may be gone, so the server has to wait for the second attempt.
+  const halfway = await script('restore.sh', ['--replace', archive], { interruptAt: ['Replacing the data'] });
+  assert.match(halfway.output, /stays off/);
+  assert.equal(await isAppRunning(), false);
+
   const replaced = await script('restore.sh', ['--replace', archive]);
   assert.equal(replaced.code, 0, replaced.output);
   assert.deepEqual(await readState(alex), state);
+  await requireNoLeftovers();
 });
 
 test('a new installation takes over accounts, sessions, documents and marks', async () => {

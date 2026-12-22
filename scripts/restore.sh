@@ -138,9 +138,11 @@ compose exec --no-TTY db pg_restore --username "$DATABASE_USER" --dbname "$INCOM
 sql "$INCOMING" "UPDATE documents
   SET latest_sequence = GREATEST(latest_sequence + 1, (extract(epoch FROM clock_timestamp()) * 1000)::bigint)"
 
-note 'Replacing the data ...'
+# Left over if an earlier restore was interrupted during the exchange.
 sql postgres "DROP DATABASE IF EXISTS $OUTGOING WITH (FORCE)"
+
 stage=replacing
+note 'Replacing the data ...'
 # A database can only be renamed while nobody is connected to it.
 sql postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$DATABASE'" >/dev/null
 sql postgres "BEGIN; ALTER DATABASE $DATABASE RENAME TO $OUTGOING; ALTER DATABASE $INCOMING RENAME TO $DATABASE; COMMIT"
