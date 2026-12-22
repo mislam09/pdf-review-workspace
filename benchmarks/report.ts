@@ -149,7 +149,7 @@ function renderTimes({ batchTiming, pullTiming }: BenchmarkResult): string {
 
 function renderChecks({ convergence, duplicates }: BenchmarkResult): string {
   return [
-    `- Convergence: two people made ${convergence.edits} edits in a document with few marks, at the same time and over a connection that lost ${convergence.lostRequests} requests and ${convergence.lostResponses} answers. Afterwards both devices and the server held the same ${convergence.marks} marks and ${convergence.replies} replies. ${convergence.refusedEdits} edits conflicted with somebody else's, or built on one that did, and were kept on the device for a decision.`,
+    `- Convergence: two people made ${convergence.edits} edits in a document with few marks, at the same time and over a connection that lost requests (${convergence.lostRequests}) and answers (${convergence.lostResponses}). Afterwards both devices and the server held the same ${convergence.marks} marks and ${convergence.replies} replies. ${convergence.refusedEdits} edits conflicted with somebody else's, or built on one that did, and were kept on the device for a decision.`,
     `- One effect per operation: PostgreSQL held exactly one change, one receipt and one sequence number for each of the ${convergence.acceptedOperations} accepted operations.`,
     `- Repeated delivery: the same batch of ${duplicates.operations} operations was sent ${duplicates.deliveries} times, three of them at once. It was applied once, and every answer named the same outcomes. A known operation ID with other content was refused.`,
   ].join('\n');

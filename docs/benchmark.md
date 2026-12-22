@@ -13,7 +13,8 @@ You need Docker and the dependencies from `npm ci`.
 npm run benchmark
 ```
 
-The first run also builds the application image. After that it takes about one and a half minutes.
+The first run also builds the application image. After that it takes one to one and a half
+minutes.
 The script starts the shipped server and PostgreSQL with an empty database, in a Compose project
 of its own (`prw-ops-benchmark`) on port 8292. Set `BENCHMARK_PORT` if that port is in use. At the
 end, also after an error or Ctrl+C, it removes the containers, volumes and image it created. An
