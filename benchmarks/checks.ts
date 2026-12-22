@@ -20,7 +20,7 @@ export interface ConvergenceResult {
   readonly edits: number;
   readonly lostRequests: number;
   readonly lostResponses: number;
-  /** Edits that lost against somebody else's and are kept on the device for a decision. */
+  /** Edits that lost against somebody else's, and later ones of the same marks. All are kept on the device. */
   readonly refusedEdits: number;
   readonly acceptedOperations: number;
   readonly marks: number;
@@ -70,9 +70,11 @@ export async function checkConvergence(
 
   let refusedEdits = 0;
   for (const person of people) {
-    const { counts } = await person.review(documentId);
-    assert.equal(counts.unsent + counts.acknowledged, 0, 'Something is still waiting to be synchronized.');
-    refusedEdits += counts.refused;
+    const { counts, attention } = await person.review(documentId);
+    // Later edits of a mark wait together with the refused one, until somebody decides about it.
+    const heldBack = attention.reduce((count, { dependents }) => count + dependents.length, 0);
+    assert.equal(counts.unsent + counts.acknowledged, heldBack, 'Something is still waiting to be synchronized.');
+    refusedEdits += counts.refused + heldBack;
   }
   assert.ok(lost['response lost'] > 0 && refusedEdits > 0, 'The check met no lost response or no conflict, so it proves little.');
   return {
