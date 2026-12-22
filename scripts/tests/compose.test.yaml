@@ -1,0 +1,5 @@
+# Added to compose.yaml while the backup scripts are tested, so that the image of an installed copy
+# is not replaced.
+services:
+  app:
+    image: pdf-review-workspace:backup-test

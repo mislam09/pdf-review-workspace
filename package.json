@@ -17,6 +17,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present && tsc --project benchmarks",
     "lint": "eslint . --max-warnings 0",
     "test": "npm run test -w client",
+    "test:backup": "node --test scripts/tests/backup-restore.test.mjs",
     "build": "npm run build -w client",
     "build:local": "npm run build:local -w client",
     "fixtures": "npm run generate -w tests/fixtures",

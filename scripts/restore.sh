@@ -8,9 +8,11 @@
 # out to be unusable changes nothing.
 set -eu
 umask 077
+# An exported CDPATH would send cd to other directories.
+unset CDPATH
 
 usage() {
-  sed -n '2,/^set/s/^# \{0,1\}//p' "$0" | sed '/^set/d'
+  sed -n '2,/^set/s/^# \{0,1\}//p' "$0"
 }
 
 replace=false
@@ -40,46 +42,58 @@ require_docker
 work=$(mktemp -d "${TMPDIR:-/tmp}/pdf-review-restore.XXXXXX")
 INCOMING=${DATABASE}_incoming
 OUTGOING=${DATABASE}_outgoing
-restart_app=false
-staged=false
-swapping=false
+# Decides what there is to clean up and to say when the script ends.
+stage=checking
 
-remove_staged() {
-  sql postgres "DROP DATABASE IF EXISTS $INCOMING"
+remove_incoming() {
+  sql postgres "DROP DATABASE IF EXISTS $INCOMING WITH (FORCE)"
   with_data rm -rf /data/incoming </dev/null
 }
 
 finish() {
   status=$?
-  trap - EXIT
-  rm -rf "$work"
-  if [ "$swapping" = true ]; then
-    echo 'Error: The restore stopped while the data was being exchanged. The web server stays off.' >&2
-    echo 'Run the same command again with --replace to finish it.' >&2
-    exit 1
-  fi
-  if [ "$staged" = true ]; then
-    remove_staged || status=1
-  fi
-  if [ "$restart_app" = true ]; then
-    note 'Nothing was changed. Starting the web server again ...'
-    start_app || status=1
-  fi
+  begin_cleanup
+  remove_data_container
+  case "$stage" in
+    checking)
+      resume_app || status=1
+      ;;
+    loading)
+      note 'Nothing was changed. Removing what was loaded ...'
+      remove_incoming || status=1
+      resume_app || status=1
+      ;;
+    replacing)
+      complain 'The restore stopped while the data was being exchanged. The web server stays off.'
+      echo 'Run the same command again with --replace to finish it.' >&2
+      ;;
+    replaced)
+      complain 'The data was restored, but the application is not running. Run: docker compose up --detach --wait'
+      ;;
+  esac
+  rm -rf "$work" || status=1
   exit "$status"
 }
-trap finish EXIT
-trap 'exit 129' HUP
-trap 'exit 130' INT
-trap 'exit 143' TERM
+at_exit finish
 
 tar -C "$work" -xf "$archive" manifest.txt SHA256SUMS database.dump files.tar ||
-  fail "$archive is not a complete backup archive."
+  fail "$archive could not be read as a backup archive."
 (cd "$work" && sha256 -c SHA256SUMS >/dev/null) || fail "$archive is damaged: its checksums do not match."
 
 manifest() {
   sed -n "s/^$1=//p" "$work/manifest.txt"
 }
 [ "$(manifest format)" = 1 ] || fail 'This archive was made by a version of the backup script that this one does not know.'
+
+# The server upgrades an older database when it starts, but does not notice a newer one. The names
+# of migrations begin with the time they were written, so the last one in alphabetical order counts.
+newest_migration() {
+  sort | tail -n 1
+}
+known=$(find server/src/PdfReviewWorkspace.Api/Persistence/Migrations -name '*.Designer.cs' \
+  -exec basename {} .Designer.cs \; | newest_migration)
+[ "$(printf '%s\n' "$known" "$(manifest schema)" | newest_migration)" = "$known" ] ||
+  fail 'This backup was made by a newer version of the application. Update this installation first.'
 
 # On a new installation this creates the volumes and a database password of its own.
 compose up --detach --wait db
@@ -106,15 +120,11 @@ if [ "$accounts" != 0 ] || [ "$documents" != 0 ] || [ "$files" != 0 ]; then
   note 'The accounts and documents of this installation will be deleted and replaced by the backup.'
 fi
 
-if is_running app; then
-  note 'Stopping the web server ...'
-  restart_app=true
-  compose stop app
-fi
+stop_app
 
 note 'Loading the backup ...'
-staged=true
-remove_staged
+stage=loading
+remove_incoming
 with_data sh -c 'mkdir /data/incoming && tar -C /data/incoming -xf -' <"$work/files.tar"
 sql postgres "CREATE DATABASE $INCOMING TEMPLATE template0"
 compose exec --no-TTY db pg_restore --username "$DATABASE_USER" --dbname "$INCOMING" --no-owner --exit-on-error \
@@ -129,17 +139,16 @@ sql "$INCOMING" "UPDATE documents
   SET latest_sequence = GREATEST(latest_sequence + 1, (extract(epoch FROM clock_timestamp()) * 1000)::bigint)"
 
 note 'Replacing the data ...'
-sql postgres "DROP DATABASE IF EXISTS $OUTGOING"
-swapping=true
+sql postgres "DROP DATABASE IF EXISTS $OUTGOING WITH (FORCE)"
+stage=replacing
 # A database can only be renamed while nobody is connected to it.
 sql postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$DATABASE'" >/dev/null
 sql postgres "BEGIN; ALTER DATABASE $DATABASE RENAME TO $OUTGOING; ALTER DATABASE $INCOMING RENAME TO $DATABASE; COMMIT"
 with_data sh -c 'cd /data && rm -rf documents keys && mv incoming/documents incoming/keys . && rmdir incoming' </dev/null
-swapping=false
-staged=false
-restart_app=false
-sql postgres "DROP DATABASE $OUTGOING"
+stage=replaced
+sql postgres "DROP DATABASE $OUTGOING WITH (FORCE)"
 
 note 'Starting the application ...'
 compose up --detach --wait
+stage=running
 note "Restored $(manifest accounts) accounts and $(manifest documents) documents."

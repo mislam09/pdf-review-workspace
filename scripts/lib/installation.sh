@@ -4,14 +4,40 @@
 
 DATABASE=pdf_review
 DATABASE_USER=pdf_review
+# Named, so that it can be found again if its command is interrupted.
+DATA_CONTAINER=pdf-review-workspace-data-$$
+# The terminal, for messages while the output of a command goes to a file.
+exec 3>&1 4>&2
 
 note() {
   printf '%s\n' "$*"
 }
 
-fail() {
+complain() {
   printf 'Error: %s\n' "$*" >&2
+}
+
+fail() {
+  complain "$@"
   exit 1
+}
+
+# Runs a function when the script ends, also after an error, Ctrl+C or a closed terminal.
+at_exit() {
+  # shellcheck disable=SC2064
+  trap "$1" EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+}
+
+# Belongs at the beginning of such a function.
+begin_cleanup() {
+  trap - EXIT
+  # A second Ctrl+C must not cut the cleaning up short.
+  trap '' HUP INT TERM
+  # If the script was interrupted, the redirections of the interrupted command are still in effect.
+  exec 1>&3 2>&4
 }
 
 # Compose finds the installation through compose.yaml and .env, which are in the repository root.
@@ -29,8 +55,31 @@ is_running() {
   printf '%s\n' "$running" | grep -qx "$1"
 }
 
+restart_app=false
+
+stop_app() {
+  if is_running app; then
+    note 'Stopping the web server ...'
+    restart_app=true
+    compose stop app
+  fi
+}
+
+# Starts the web server again if stop_app stopped it.
+resume_app() {
+  [ "$restart_app" = true ] || return 0
+  note 'Starting the web server again ...'
+  # Ctrl+C also reaches Docker Compose, which gives up then. That is worth a second attempt.
+  start_app || start_app || {
+    complain 'The web server did not start. Run: docker compose up --detach --wait'
+    return 1
+  }
+}
+
 start_app() {
-  compose up --detach --no-deps --no-recreate --no-build --wait app
+  # Docker finishes stopping a container even if the command that asked for it was interrupted. A
+  # start in the meantime would have no effect, so this waits until it has really stopped.
+  compose stop app && compose up --detach --no-deps --no-recreate --no-build --wait app
 }
 
 # Runs a command in a one-off container with the data volume, as the account that owns the files.
@@ -38,7 +87,12 @@ start_app() {
 with_data() {
   program=$1
   shift
-  compose run --rm --no-deps --no-TTY --entrypoint "$program" app "$@"
+  compose run --rm --name "$DATA_CONTAINER" --no-deps --no-TTY --entrypoint "$program" app "$@"
+}
+
+# An interrupted with_data can leave its container behind. Usually there is none.
+remove_data_container() {
+  docker rm --force "$DATA_CONTAINER" >/dev/null 2>&1 || true
 }
 
 # Prints the result of one SQL statement. The first argument is the database to connect to.

@@ -5,18 +5,23 @@
 #   scripts/backup.sh [directory]     The default directory is backups/ in the repository.
 #
 # The web server is stopped while the data is copied, so that no document can be added or deleted
-# between the copy of the database and the copy of the files. It is started again in every case.
+# between the copy of the database and the copy of the files. If it was running, it is started again
+# afterwards, also after an error or Ctrl+C.
 set -eu
 # The archive contains private documents and session keys.
 umask 077
+# An exported CDPATH would send cd to other directories.
+unset CDPATH
+
+usage() {
+  sed -n '2,/^set/s/^# \{0,1\}//p' "$0"
+}
 
 case "${1:-}" in
-  -h | --help)
-    sed -n '2,/^set/s/^# \{0,1\}//p' "$0"
-    exit 0
-    ;;
+  -h | --help) usage; exit 0 ;;
+  -*) usage >&2; exit 1 ;;
 esac
-[ $# -le 1 ] || { echo 'Usage: scripts/backup.sh [directory]' >&2; exit 1; }
+[ $# -le 1 ] || { usage >&2; exit 1; }
 
 repository=$(cd "$(dirname "$0")/.." && pwd)
 # shellcheck source=scripts/lib/installation.sh
@@ -36,28 +41,19 @@ archive="$directory/pdf-review-workspace-$(printf '%s' "$created" | tr -d ':-').
 
 # In the target directory, because the finished archive is then only renamed.
 work=$(mktemp -d "$directory/.unfinished.XXXXXX")
-restart_app=false
 
 finish() {
   status=$?
-  trap - EXIT
-  rm -rf "$work"
-  if [ "$restart_app" = true ]; then
-    note 'Starting the web server ...'
-    start_app || { echo 'Error: The web server did not start again. Run: docker compose up --detach --wait' >&2; status=1; }
-  fi
+  begin_cleanup
+  remove_data_container
+  resume_app || status=1
+  rm -rf "$work" || status=1
+  [ -e "$archive" ] || complain 'The backup was not finished, and no archive was written.'
   exit "$status"
 }
-trap finish EXIT
-trap 'exit 129' HUP
-trap 'exit 130' INT
-trap 'exit 143' TERM
+at_exit finish
 
-if is_running app; then
-  note 'Stopping the web server ...'
-  restart_app=true
-  compose stop app
-fi
+stop_app
 
 note 'Copying the database ...'
 compose exec --no-TTY db pg_dump --username "$DATABASE_USER" --dbname "$DATABASE" --format custom \
@@ -68,6 +64,11 @@ documents=$(sql "$DATABASE" 'SELECT count(*) FROM documents')
 
 note 'Copying uploaded PDFs and keys ...'
 with_data tar -C /data -cf - documents keys >"$work/files.tar" </dev/null
+
+# Somebody else, or a second backup, can have started it.
+if is_running app; then
+  fail 'The web server was started while the data was being copied. Run the backup again.'
+fi
 
 # The database knows the checksum of every PDF, so a missing or damaged file is noticed now and
 # not on the day the backup is needed.
@@ -91,7 +92,7 @@ mv "$work/archive.tar" "$archive"
 note "Saved $accounts accounts and $documents documents in $archive"
 note 'Keep it private: it contains the uploaded PDFs, all comments and the keys that protect sessions.'
 if [ "$damaged" = true ]; then
-  echo 'Error: The archive is complete, but these stored PDFs are missing or do not match the database:' >&2
+  complain 'The archive is complete, but these stored PDFs are missing or do not match the database:'
   grep -v ': OK$' "$work/checked" >&2 || true
   exit 1
 fi
