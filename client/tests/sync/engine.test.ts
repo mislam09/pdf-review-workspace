@@ -325,6 +325,32 @@ describe('concurrent edits', () => {
       await expectConverged(a);
     });
 
+    it.each(['keep', 'reapply'] as const)('shows the decided version at once after %s, although an own change is not pulled yet', async (choice) => {
+      const other = await a.createNote('original');
+      await a.commands.resolveConflict(documentId, opId, 'keep', 2);
+      await a.sync();
+      await a.edit(other, 'mine, accepted');
+      // The own change arrives, but does not come back, and the laptop replaces it.
+      a.browser.intercept = (request, forward) => (isPull(request) ? new Response('', { status: 503 }) : forward());
+      await a.sync();
+      await laptop.sync();
+      await laptop.edit(other, 'from the laptop');
+      await laptop.sync();
+      await a.resolve(other);
+      await a.sync();
+      const [item] = await a.attention();
+      await a.commands.resolveConflict(documentId, item!.op.opId, choice, 3);
+      expect(await a.mark(other)).toMatchObject({ body: 'from the laptop', resolved: choice === 'reapply', revision: 3 });
+
+      // An edit of the version on screen is not a conflict.
+      await a.edit(other, 'mine again');
+      a.browser.intercept = null;
+      await a.sync();
+      expect(await a.attention()).toEqual([]);
+      expect(server.document(documentId).annotations.get(other)).toMatchObject({ body: 'mine again', resolved: choice === 'reapply' });
+      await expectConverged(a);
+    });
+
     it('can be settled only once', async () => {
       await a.commands.resolveConflict(documentId, opId, 'keep', 2);
       await expect(a.commands.resolveConflict(documentId, opId, 'reapply', 2)).rejects.toBeInstanceOf(CommandError);
@@ -465,6 +491,16 @@ describe('rejected operations', () => {
     await a.sync();
     expect((await texts(a)).sort()).toEqual(['also good', 'good']);
     expect(await a.attention()).toMatchObject([{ kind: 'rejected', mine: { body: 'poison' }, op: { code: 'invalid_payload' } }]);
+  });
+
+  it('does not fall back to single operations for everything behind a refused one', async () => {
+    for (let index = 0; index < 350; index += 1) await a.createNote(index === 42 ? 'poison' : `note ${index}`);
+    a.browser.intercept = (request, forward) =>
+      isPush(request) && JSON.stringify(request.body).includes('poison') ? new Response('', { status: 400 }) : forward();
+    await a.sync();
+    expect(server.state(documentId).annotations).toHaveLength(349);
+    expect(await a.attention()).toHaveLength(1);
+    expect(a.browser.count(isPush)).toBeLessThan(25);
   });
 });
 
@@ -640,6 +676,38 @@ describe('errors', () => {
     await a.engine.settled();
     expect(a.engine.state.phase).toBe('idle');
     expect(a.clock.pendingDelays).toEqual([]);
+  });
+
+  it('respects the wait a busy server asks for, within reason', async () => {
+    const waitAfter = async (retryAfter: string): Promise<number> => {
+      a.browser.failNext(isPull, 429, { 'Retry-After': retryAfter });
+      await a.sync();
+      expect(a.engine.state).toMatchObject({ phase: 'waiting', failure: { kind: 'busy' } });
+      return a.clock.pendingDelays[0]!;
+    };
+    expect(await waitAfter('90')).toBe(90_000);
+    // Browsers fire timers beyond 24 days immediately.
+    expect(await waitAfter('9999999')).toBe(3_600_000);
+  });
+
+  it('asks again for a title or role that changes while it is asking', async () => {
+    const answer = a.browser.holdNext((request) => request.path === `documents/${documentId}`, 'after');
+    a.engine.trigger({ refreshDocument: true });
+    await answer.waiting;
+    server.document(documentId).title = 'Changed in between';
+    a.engine.trigger({ refreshDocument: true });
+    answer.release();
+    await a.engine.settled();
+    expect((await a.review()).document.title).toBe('Changed in between');
+  });
+
+  it('asks for the title or role again when the first attempt fails', async () => {
+    server.document(documentId).title = 'New title';
+    a.browser.failNext((request) => request.path === `documents/${documentId}`, 503);
+    a.engine.trigger({ refreshDocument: true });
+    await a.engine.settled();
+    await a.sync();
+    expect((await a.review()).document.title).toBe('New title');
   });
 
   it('stops when the session ends and continues after signing in again', async () => {

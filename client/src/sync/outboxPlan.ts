@@ -233,7 +233,11 @@ export function planResult(
   const chain = chainFrom(related, operation);
   const wantsDeletion = chain.some(({ type }) => type === 'annotation.delete' || type === 'reply.delete');
   const isCreation = operation.type === 'annotation.create' || operation.type === 'reply.create';
-  const isGone = result.code === 'entity_deleted' || result.code === 'entity_not_found' || (isCreation && result.status === 'rejected');
+  const isGone =
+    (isCreation && result.status === 'rejected') ||
+    result.code === 'entity_deleted' ||
+    result.code === 'entity_not_found' ||
+    result.code === 'parent_deleted';
   if (wantsDeletion && isGone) {
     // The author finally wanted this entity not to exist, and it does not.
     return { ...NOTHING, remove: seqs([...chain, ...(isCreation ? repliesBelow(related, operation) : [])]) };

@@ -26,9 +26,9 @@ function isUnacceptable(error: unknown): error is ApiError {
 /** Sends batches until nothing is left that may be sent. Failures propagate to the caller. */
 export async function pushOutbox(request: PushRequest): Promise<void> {
   const { scope, api, remoteId, userId, clock, signal, onBatch } = request;
-  let limits = BATCH_LIMITS;
+  let maxOperations = BATCH_LIMITS.maxOperations;
   for (;;) {
-    const batch = await freezeBatch(scope, isoNow(clock), limits);
+    const batch = await freezeBatch(scope, isoNow(clock), { ...BATCH_LIMITS, maxOperations });
     const [first] = batch;
     if (!first) return;
     try {
@@ -41,12 +41,13 @@ export async function pushOutbox(request: PushRequest): Promise<void> {
     } catch (error) {
       if (!isUnacceptable(error)) throw error;
       if (batch.length > 1) {
-        // One malformed operation spoils the whole batch. Send them one by one to find it.
-        limits = { ...limits, maxOperations: 1 };
+        // One malformed operation spoils the whole batch. Narrow it down until it is alone.
+        maxOperations = Math.ceil(batch.length / 2);
         continue;
       }
       await applyResults(scope, [refusal(first, error)]);
     }
+    maxOperations = Math.min(BATCH_LIMITS.maxOperations, maxOperations * 2);
     onBatch?.(batch.length);
   }
 }

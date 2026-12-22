@@ -10,7 +10,7 @@ import { backoffDelay, type Clock } from './timing';
 
 export type SyncApi = Pick<
   ApiClient,
-  'getSession' | 'getDocument' | 'getSnapshot' | 'getChanges' | 'postOperations'
+  'confirmUser' | 'getDocument' | 'getSnapshot' | 'getChanges' | 'postOperations'
 >;
 
 export type SyncFailureKind =
@@ -65,7 +65,6 @@ class HaltError extends Error {
   }
 }
 
-const SIGN_IN: SyncFailure = { kind: 'signin', message: 'Your session on this server has ended.' };
 const REVOKED: SyncFailure = {
   kind: 'revoked',
   message: 'The server no longer offers this document to your account.',
@@ -172,10 +171,7 @@ export class SyncEngine {
     const { scope } = this.options;
     if (!(await scope.document())?.hasLocalCopy) return;
     try {
-      if (this.documentRefreshWanted) {
-        await this.refreshDocument(signal);
-        this.documentRefreshWanted = false;
-      }
+      if (this.documentRefreshWanted) await this.refreshDocument(signal);
       do {
         await this.push(signal);
         await this.pull(signal);
@@ -227,15 +223,20 @@ export class SyncEngine {
   }
 
   private async rebuild(signal: AbortSignal, options?: SnapshotOptions): Promise<void> {
-    const { scope, api } = this.options;
-    const snapshot = await api.getSnapshot(scope.documentId, { signal });
+    const { scope, api, userId } = this.options;
+    const snapshot = await api.getSnapshot(scope.documentId, { signal, actingUserId: userId });
     signal.throwIfAborted();
     await applySnapshot(scope, snapshot, options);
   }
 
   private async refreshDocument(signal: AbortSignal): Promise<string> {
-    const { scope, api } = this.options;
-    const document = await api.getDocument(scope.documentId, { signal });
+    const { scope, api, userId } = this.options;
+    // Reset first: a notification during the request may be about something newer than its answer.
+    this.documentRefreshWanted = false;
+    const document = await api.getDocument(scope.documentId, { signal, actingUserId: userId }).catch((error: unknown) => {
+      this.documentRefreshWanted = true;
+      throw error;
+    });
     signal.throwIfAborted();
     await scope.transact(async () => {
       const row = await scope.document();
@@ -252,8 +253,8 @@ export class SyncEngine {
    */
   private async loseAccess(signal: AbortSignal): Promise<never> {
     const { scope, api, userId } = this.options;
-    const session = await api.getSession({ signal });
-    if (session.user?.id !== userId) throw new HaltError(SIGN_IN);
+    await api.confirmUser(userId, { signal });
+    signal.throwIfAborted();
     await scope.transact(async () => {
       if (await scope.document()) await scope.patchDocument({ access: 'revoked' });
     });
@@ -262,7 +263,7 @@ export class SyncEngine {
 
   private fail(error: unknown): void {
     if (error instanceof HaltError || (error instanceof ApiError && error.is(401))) {
-      const failure = error instanceof HaltError ? error.failure : { ...SIGN_IN, message: error.detail };
+      const failure = error instanceof HaltError ? error.failure : { kind: 'signin' as const, message: error.detail };
       this.update({ phase: 'halted', connected: false, failure, nextRetryAt: null });
       return;
     }

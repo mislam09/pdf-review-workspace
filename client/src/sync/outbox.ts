@@ -21,8 +21,8 @@ import { project, type AttentionItem, type AttentionOptions } from './project';
 
 export const BATCH_LIMITS: BatchLimits = {
   maxOperations: LIMITS.maxOperationsPerBatch,
-  // Two hundred long comments with large highlights would otherwise make a multi-megabyte request.
-  maxBytes: 1024 * 1024,
+  // A batch has to get through within one request timeout, also on a slow mobile connection.
+  maxBytes: 256 * 1024,
 };
 
 /** Writes a plan. Must run inside `scope.transact`. */
@@ -138,13 +138,15 @@ async function settle(
  */
 async function adoptRemote(scope: DocumentScope, remote: Annotation | Reply | null): Promise<void> {
   if (remote === null || remote.deleted) return;
-  if (isAnnotation(remote)) {
-    const known = (await scope.annotation(remote.id))?.revision ?? 0;
-    if (remote.revision > known) await scope.putAnnotation(remote, remote.revision);
-  } else {
-    const known = (await scope.reply(remote.id))?.revision ?? 0;
-    if (remote.revision > known) await scope.putReply(remote, remote.revision);
-  }
+  const known = isAnnotation(remote) ? await scope.annotation(remote.id) : await scope.reply(remote.id);
+  if (known && known.revision >= remote.revision) return;
+  if (isAnnotation(remote)) await scope.putAnnotation(remote, remote.revision);
+  else await scope.putReply(remote, remote.revision);
+  // This version already contains the author's own accepted edits, so they must not be shown on top of it.
+  const contained = (await scope.operationsAround(remote.id)).filter(
+    ({ entityId, state, ackRevision }) => entityId === remote.id && state === 'acked' && (ackRevision ?? 0) <= remote.revision,
+  );
+  await scope.deleteOperations(contained.map((operation) => operation.seq));
 }
 
 /** Drops a refused change and the edits that depend on it. */

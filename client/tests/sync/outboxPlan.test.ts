@@ -221,6 +221,14 @@ describe('results for deletions', () => {
     expect(planResult([create, deletion], result, 0).remove).toEqual([create.seq, deletion.seq]);
   });
 
+  it('is satisfied when a reply disappeared together with its mark', () => {
+    const reply = { entityId: 'reply', parentId: MARK };
+    const update = record({ type: 'reply.update', payload: { body: 'edited' } }, { ...reply, state: 'sent' });
+    const removal = record({ type: 'reply.delete', payload: {} }, { ...reply, afterOpId: update.opId, baseRevision: null });
+    const refused = { opId: update.opId, status: 'rejected', sequence: null, revision: null, code: 'parent_deleted', message: null, current: null } as const;
+    expect(planResult([update, removal], refused, 0)).toEqual({ add: [], put: [], remove: [update.seq, removal.seq] });
+  });
+
   it('ignores a receipt for an operation that the pull has already settled', () => {
     const result = { opId: 'gone', status: 'accepted', sequence: 4, revision: 2, code: null, message: null, current: null } as const;
     expect(planResult([record(updateBody('a'))], result, 9)).toEqual({ add: [], put: [], remove: [] });
