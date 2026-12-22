@@ -13,7 +13,7 @@ export interface EntityCounts {
   readonly replies: number;
 }
 
-/** Bytes of JSON bodies. */
+/** Bytes of JSON bodies, and separately of the headers around them. */
 export interface OperationTraffic {
   /** POST operations: what the person who edits sends. */
   readonly request: Distribution;
@@ -23,6 +23,8 @@ export interface OperationTraffic {
   readonly ownChanges: Distribution;
   /** GET changes by one other person. */
   readonly readerChanges: Distribution;
+  /** Headers of each of these requests together with those of its answer. */
+  readonly headers: Distribution;
 }
 
 export type EditCounts = Partial<Record<EditKind, number>>;
@@ -132,13 +134,14 @@ function summarize(
       response: describe(exchanges.map(({ push }) => push.responseBytes)),
       ownChanges: describe(exchanges.map(({ ownPull }) => ownPull.responseBytes)),
       readerChanges: describe(exchanges.map(({ readerPull }) => readerPull.responseBytes)),
+      headers: describe(exchanges.flatMap(({ push, ownPull, readerPull }) => [push, ownPull, readerPull].map(({ headerBytes }) => headerBytes))),
     },
     fullState: describe(states.map((state) => Buffer.byteLength(state))),
     fullStateGzip: describe(states.map((state) => gzipSync(state).byteLength)),
   };
 }
 
-/** Everything the operations protocol moved, for the author and one reader together. */
+/** All JSON that the operations protocol moved, for the author and one reader together. */
 export function totalBytes({ request, response, ownChanges, readerChanges }: OperationTraffic): number {
   return sum([request.total, response.total, ownChanges.total, readerChanges.total]);
 }

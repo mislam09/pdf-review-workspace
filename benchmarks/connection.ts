@@ -4,12 +4,23 @@ export interface Exchange {
   readonly path: string;
   readonly requestBytes: number;
   readonly responseBytes: number;
+  /** First lines and headers of the request and its answer, written the way HTTP/1.1 does. */
+  readonly headerBytes: number;
   /** From sending the request until the last byte of the answer has arrived. */
   readonly elapsedMs: number;
 }
 
 /** What an unreliable network does to one exchange. */
 export type Fault = 'request lost' | 'response lost';
+
+/**
+ * Counts the headers that the application itself causes. Those that a browser adds on its own
+ * account, such as User-Agent, are not included.
+ */
+function headerBytes(firstLine: string, headers: Headers): number {
+  const lines = [firstLine, ...Array.from(headers, ([name, value]) => `${name}: ${value}`), ''];
+  return Buffer.byteLength(lines.map((line) => `${line}\r\n`).join(''));
+}
 
 /**
  * Stands in for a browser's network layer: it keeps cookies, measures the bodies that the
@@ -53,6 +64,9 @@ export class Connection {
         path: url.pathname,
         requestBytes: Buffer.byteLength(init.body ?? ''),
         responseBytes: body.byteLength,
+        headerBytes:
+          headerBytes(`${init.method ?? 'GET'} ${url.pathname}${url.search} HTTP/1.1`, headers) +
+          headerBytes(`HTTP/1.1 ${response.status} ${response.statusText}`, response.headers),
         elapsedMs,
       });
     }

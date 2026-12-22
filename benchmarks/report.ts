@@ -104,7 +104,18 @@ function renderSingleTotals(documents: readonly DocumentResult[]): string {
         megabytes(pdfBytes * single.fullState.count * TRANSFERS_PER_EDIT),
       ]),
     ),
+    `The same with HTTP headers. Here a request and its answer have ${headerRange(documents)} of them, and an edit takes three requests with the operations and two with the full state:`,
+    table(
+      ['Document', 'Operations', 'Full state per edit', 'Full state per edit, gzip'],
+      documents.map(({ name, single }) => [name, ...compare(single, { withHeaders: true })]),
+    ),
   ].join('\n\n');
+}
+
+function headerRange(documents: readonly DocumentResult[]): string {
+  const headers = documents.map(({ single }) => single.operations.headers);
+  const [smallest, largest] = [Math.min(...headers.map(({ min }) => min)), Math.max(...headers.map(({ max }) => max))];
+  return `${(smallest / 1000).toFixed(1)} to ${kilobytes(largest)}`;
 }
 
 function renderBatchTotals(documents: readonly DocumentResult[]): string {
@@ -118,10 +129,12 @@ function renderBatchTotals(documents: readonly DocumentResult[]): string {
 }
 
 /** Bytes of the operations, of the full state, and of the compressed full state. */
-function compare({ operations, fullState, fullStateGzip }: EditTraffic): string[] {
-  const reference = totalBytes(operations);
-  const alternatives = [fullState, fullStateGzip].map(({ total }) => {
-    const bytes = total * TRANSFERS_PER_EDIT;
+function compare({ operations, fullState, fullStateGzip }: EditTraffic, { withHeaders = false } = {}): string[] {
+  const { headers } = operations;
+  const headersPerRequest = withHeaders ? headers.total / headers.count : 0;
+  const reference = totalBytes(operations) + headersPerRequest * headers.count;
+  const alternatives = [fullState, fullStateGzip].map(({ total, count }) => {
+    const bytes = (total + headersPerRequest * count) * TRANSFERS_PER_EDIT;
     return `${kilobytes(bytes)} (${ratio(bytes / reference)})`;
   });
   return [kilobytes(reference), ...alternatives];

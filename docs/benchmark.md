@@ -13,12 +13,13 @@ You need Docker and the dependencies from `npm ci`.
 npm run benchmark
 ```
 
-The first run also builds the application image. After that it takes one to one and a half
-minutes.
+The first run also builds the application image. After that it takes about a minute.
+
 The script starts the shipped server and PostgreSQL with an empty database, in a Compose project
-of its own (`prw-ops-benchmark`) on port 8292. Set `BENCHMARK_PORT` if that port is in use. At the
-end, also after an error or Ctrl+C, it removes the containers, volumes and image it created. An
-installed copy is not touched.
+of its own (`prw-ops-benchmark`) on port 8292. Set `BENCHMARK_PORT` if that port is in use. The
+only setting that differs from an installed copy is the limit on requests per minute, because the
+script edits faster than people do. At the end, also after an error or Ctrl+C, it removes the
+containers, volumes and image it created. An installed copy is not touched.
 
 It writes the raw numbers to `benchmarks/results.json` and replaces the results section below.
 Neither is edited by hand.
@@ -30,19 +31,22 @@ with 100, 300 or 600 marks: two thirds are text highlights with their quote, the
 notes. Four of ten have a reply.
 
 **Edits.** Two accounts, alex and sam, take turns. Of 100 edits about 40 create a mark, 25 change a
-comment, 15 resolve or reopen a mark, 15 are replies and 5 delete a mark. A fixed seed decides
-everything, so each run makes the same edits.
+comment, 15 resolve or reopen a mark, 15 are replies and 5 delete a mark. A fixed seed decides all
+of this, so each run measures the same edits.
 
 **Measured bytes.** The script does not imitate the client. It runs the client's own modules for
 storage, edits, synchronization and serialization in Node.js and counts the JSON bodies that they
 send and receive. For every edit these are the operation, the server's answer to it, the change as
-fetched by the author, and the change as fetched by the other person.
+fetched by the author, and the change as fetched by the other person. The HTTP headers of these
+three requests are counted separately, and a second table includes them.
 
 **Compared with the full state.** The simplest way to synchronize marks is to send all of them
 after every edit. Its size is that of the same records in the same JSON, taken after each edit. It
 counts twice: once sent by the author and once fetched by the other person. The answer to the
-author is assumed to be empty. The column with gzip shows what compression would do for it; the
-application itself does not compress its requests or answers.
+author is assumed to be empty, and the two requests are given the same headers on average. This
+design is calculated from the measured states; nothing sends them. The column with gzip shows what
+compression would do for it. The application itself does not compress its requests or answers, so
+the operations are never counted compressed.
 
 **Compared with the whole PDF.** This is the manual baseline: somebody sends the PDF to the other
 person after every edit. It also counts twice, once for the upload and once for the download.
@@ -128,19 +132,24 @@ The answer to a fetch that finds nothing new has 52 bytes.
 
 ## What follows from this
 
-An operation is as large as the edit it describes, whatever the size of the document. The full
-state grows with the number of marks. That is why the difference is largest for single edits in
-documents with many marks, which is how people work while they are connected.
+An operation is as large as the edit it describes, whatever the size of the document, while the
+full state grows with the number of marks. The difference is therefore largest when people make
+single edits in a document that already has many marks.
 
-It becomes small when many edits are sent together, as after a long time offline. A compressed full
-state can then be smaller than the operations. Bytes were not the only reason for the design,
-though: two people who send full states overwrite each other's work, while operations with expected
-revisions can be merged and conflicts can be detected.
+It is smaller in practice than the JSON alone suggests. The headers of the three requests weigh
+more than a typical edit, so the second table is the one to look at for the setup on one computer,
+which uses HTTP/1.1. It also becomes small when many edits are sent together, as after a long time
+offline: a compressed full state is then smaller than the uncompressed operations.
+
+Bytes were not the only reason for the design. Two people who send full states overwrite each
+other's work, while operations with expected revisions can be merged and conflicts can be detected.
 
 ## What is not measured
 
-- HTTP headers, cookies, TLS and TCP. Every request adds some hundred bytes of headers, which
-  matters more for small operations than for large bodies.
+- Headers that a browser adds by itself. Chromium 161 added about 0.5 kB to each request in a
+  separate check, which makes the difference in the second table somewhat smaller still.
+- HTTPS. With HTTP/2, which browsers use there, headers are compressed and repeated ones take little
+  space, so the figures there should lie between the two tables. TLS and TCP are not counted at all.
 - Signing in, antiforgery tokens, live notifications, the regular check for changes every 30
   seconds, and the first download of the PDF and its marks.
 - Networks. Client and server run on the same computer, so the times contain no real latency.
@@ -148,5 +157,6 @@ revisions can be merged and conflicts can be detected.
 - The browser. IndexedDB is replaced by an implementation in memory, and nothing is drawn.
 
 With the same seed the sizes of the JSON bodies are the same in every run. Compressed sizes differ
-slightly, because identifiers and times do. The times depend on the computer and on what else it is
+slightly, because identifiers and times do. How many edits conflict in the check of convergence
+depends on which requests happen to meet. The times depend on the computer and on what else it is
 doing; the environment is listed with the results.

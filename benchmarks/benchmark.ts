@@ -63,10 +63,12 @@ export async function runBenchmark(): Promise<void> {
   }
 }
 
-/** Turns Ctrl+C into an error, so that everything is still removed. */
+/** Turns Ctrl+C or a closed terminal into an error, so that everything is still removed. */
 function interruption(): Promise<never> {
   return new Promise((_, reject) => {
-    process.once('SIGINT', () => reject(new Error('Interrupted.')));
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+      process.once(signal, () => reject(new Error(`Stopped by ${signal}.`)));
+    }
   });
 }
 
