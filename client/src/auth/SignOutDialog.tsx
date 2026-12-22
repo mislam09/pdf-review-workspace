@@ -62,7 +62,9 @@ type UnsynchronizedDialogProps = Omit<SignOutDialogProps, 'obstacle' | 'store'> 
 function UnsynchronizedDialog({ store, isSigningOut, onSignOut, onClose }: UnsynchronizedDialogProps) {
   const entries = useLiveQuery(() => store.listDocuments(), [store]);
   const [exportedId, setExportedId] = useState<string | null>(null);
-  const changed = (entries ?? [])
+  // The question is about numbers, so it waits until they are known.
+  if (!entries) return null;
+  const changed = entries
     .map(({ document, counts }) => ({ document, changes: counts.unsent + counts.refused }))
     .filter(({ changes }) => changes > 0);
   const total = changed.reduce((sum, { changes }) => sum + changes, 0);
@@ -78,19 +80,19 @@ function UnsynchronizedDialog({ store, isSigningOut, onSignOut, onClose }: Unsyn
           <Button onClick={onClose} disabled={isSigningOut}>
             Cancel
           </Button>
-          {entries && total === 0 ? (
+          {total === 0 ? (
             <Button variant="primary" onClick={() => onSignOut(false)} disabled={isSigningOut}>
               Sign out
             </Button>
           ) : (
-            <Button variant="danger" onClick={() => onSignOut(true)} disabled={!entries || isSigningOut}>
+            <Button variant="danger" onClick={() => onSignOut(true)} disabled={isSigningOut}>
               Discard changes and sign out
             </Button>
           )}
         </>
       }
     >
-      {entries && total === 0 ? (
+      {total === 0 ? (
         <p>All changes have reached the server in the meantime. Signing out removes the shared documents from this device.</p>
       ) : (
         <>
