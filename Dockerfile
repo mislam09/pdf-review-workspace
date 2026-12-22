@@ -8,6 +8,7 @@ COPY client/package.json client/
 COPY tests/e2e/package.json tests/e2e/
 COPY tests/fixtures/package.json tests/fixtures/
 RUN npm ci --workspace client --no-audit --no-fund
+COPY THIRD_PARTY_NOTICES.md ./
 COPY client/ client/
 RUN npm run bundle --workspace client
 

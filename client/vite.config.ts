@@ -39,6 +39,17 @@ function pdfjsAssets(): Plugin {
   };
 }
 
+/** Ships the license texts next to the bundle they apply to. */
+function licenseNotices(): Plugin {
+  const notices = new URL('../THIRD_PARTY_NOTICES.md', import.meta.url);
+  return {
+    name: 'license-notices',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'third-party-notices.txt', source: readFileSync(notices) });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const localEdition = mode === 'local';
   const base = process.env.BASE_PATH ?? (localEdition ? '/pdf-review-workspace/' : '/');
@@ -63,6 +74,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       pdfjsAssets(),
+      licenseNotices(),
       VitePWA({
         registerType: 'prompt',
         injectRegister: false,
@@ -84,7 +96,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           // Only the build output is cached. API responses and PDFs never go into Cache Storage.
-          globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,wasm,bcmap,pfb,ttf,icc,pdf}'],
+          globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,wasm,bcmap,pfb,ttf,icc,pdf,txt}'],
           // The PDF.js worker is larger than Workbox's 2 MiB default, which would silently leave it out.
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           navigateFallback: `${base}index.html`,
