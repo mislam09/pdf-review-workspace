@@ -83,7 +83,9 @@ describe('mark overlay', () => {
     await user.tab();
     await user.keyboard(' ');
     await user.keyboard('x');
-    expect(onSelectMark.mock.calls).toEqual([['highlight'], ['area']]);
+    // A screen reader sends a click without any position.
+    fireEvent.click(buttons[2] as HTMLElement);
+    expect(onSelectMark.mock.calls).toEqual([['highlight'], ['area'], ['note']]);
   });
 
   it('picks the pin first, then the smaller shape, and accepts clicks on number tags', async () => {

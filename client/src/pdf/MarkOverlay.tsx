@@ -117,6 +117,11 @@ export function MarkOverlay({
             data-kind={mark.kind}
             data-hovered={mark.id === hoveredMarkId || undefined}
             onKeyDown={(event) => handleKeyDown(event, mark.id)}
+            // Never from a pointer, but screen readers activate a button by sending it a click.
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelectMark(mark.id);
+            }}
           >
             {mark.kind === 'area' &&
               polygons.map((polygon, index) => (
