@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Check, type LucideIcon } from 'lucide-react';
 import styles from './Menu.module.css';
@@ -27,18 +27,23 @@ interface MenuProps {
     onClick: () => void;
   }) => ReactNode;
   align?: 'start' | 'end';
+  /** Called with the menu once it is on the page, for a place where it needs help to be seen. */
+  onOpen?: (menu: HTMLElement) => void;
 }
 
 /** Button-triggered menu following the ARIA menu button pattern: arrows, Home/End, Escape, outside click. */
-export function Menu({ items, trigger, align = 'end' }: MenuProps) {
+export function Menu({ items, trigger, align = 'end', onOpen }: MenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const id = useId();
+  const reportOpen = useEffectEvent(() => menu.current && onOpen?.(menu.current));
 
   useEffect(() => {
     if (!open) return;
     const items = enabledItems(root.current);
     (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0])?.focus();
+    reportOpen();
     const closeOnOutsidePress = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -78,7 +83,7 @@ export function Menu({ items, trigger, align = 'end' }: MenuProps) {
         onClick: () => setOpen((value) => !value),
       })}
       {open && (
-        <div id={id} role="menu" className={`${styles.menu} ${styles[align]}`} onKeyDown={onKeyDown}>
+        <div ref={menu} id={id} role="menu" className={`${styles.menu} ${styles[align]}`} onKeyDown={onKeyDown}>
           {items.map(({ id: itemId, label, description, icon: Icon, sample, checked, danger, disabled, onSelect }) => (
             <button
               key={itemId}

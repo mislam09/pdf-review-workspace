@@ -126,6 +126,8 @@ export const Thread = memo(function Thread({
           <span className={styles.markActions}>
             {permissions.edit && (
               <Menu
+                // At the lower end of the list, the edge of the sidebar would cut the menu off.
+                onOpen={(menu) => menu.scrollIntoView({ block: 'nearest' })}
                 items={ANNOTATION_COLORS.map((color) => ({
                   id: color,
                   label: MARK_COLORS[color].label,

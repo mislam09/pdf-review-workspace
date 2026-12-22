@@ -15,6 +15,7 @@
   border-radius: 8px;
   background: var(--surface);
   box-shadow: var(--shadow-pop);
+  scroll-margin: var(--s2);
 }
 
 .start {
