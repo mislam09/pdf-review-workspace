@@ -1,0 +1,38 @@
+# Local-only notes and tool settings
+.work/
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# Secrets and per-install configuration
+.env
+.env.*
+!.env.example
+/data/
+/backups/
+
+# Node
+node_modules/
+dist/
+dist-local/
+*.tsbuildinfo
+.vite/
+coverage/
+
+# Playwright
+test-results/
+playwright-report/
+.playwright/
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+*.log
