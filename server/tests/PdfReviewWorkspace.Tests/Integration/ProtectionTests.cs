@@ -63,6 +63,24 @@ public sealed class ProtectionTests(PostgresServer postgres)
     }
 
     [Fact]
+    public async Task RequestLogShowsTheStatusTheClientGot()
+    {
+        await using var app = await TestApp.StartAsync(postgres);
+        using var client = await app.CreateClient().RegisterAsync();
+        var path = $"/api/documents/{Guid.NewGuid()}";
+
+        await client.GetAsync(path + "?token=not-for-the-log").ShouldBeProblemAsync(404, "document_unavailable");
+
+        // The entry is written after the response has been sent.
+        await Eventually.TrueAsync(() => FindEntries().Any());
+        Assert.Contains("StatusCode: 404", FindEntries().Single(), StringComparison.Ordinal);
+        Assert.DoesNotContain(app.Log.Lines, line => line.Contains("not-for-the-log", StringComparison.Ordinal));
+
+        IEnumerable<string> FindEntries() => app.Log.Lines.Where(line =>
+            line.Contains("HttpLoggingMiddleware", StringComparison.Ordinal) && line.Contains(path, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task LogContainsNoPersonalContentOrSecrets()
     {
         await using var app = await TestApp.StartAsync(postgres);

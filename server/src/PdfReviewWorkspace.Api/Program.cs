@@ -86,15 +86,16 @@ if (hosting.CreateForwardedHeadersOptions() is { } forwardedHeaders)
 }
 
 app.UseSecurityHeaders();
-app.UseExceptionHandler();
-app.UseStatusCodePages(error => ApiProblem.ForStatus(error.HttpContext.Response.StatusCode).WriteAsync(error.HttpContext));
 if (hosting.Https)
 {
     app.UseHsts();
 }
 
 app.UseStaticSite();
+// Outside the exception handler, so that the log shows the status code the client got.
 app.UseHttpLogging();
+app.UseExceptionHandler();
+app.UseStatusCodePages(error => ApiProblem.ForStatus(error.HttpContext.Response.StatusCode).WriteAsync(error.HttpContext));
 app.UseRouting();
 app.UseUnmatchedRequests();
 app.UseHubOriginCheck();

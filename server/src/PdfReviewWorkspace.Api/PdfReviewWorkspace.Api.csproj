@@ -5,4 +5,8 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="PdfPig" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Holds the password of the local development database, which has no business on a server. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 </Project>
