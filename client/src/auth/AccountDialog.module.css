@@ -1,0 +1,8 @@
+.fields {
+  display: grid;
+  gap: var(--s4);
+}
+
+.switch {
+  margin-right: auto;
+}

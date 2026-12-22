@@ -1,0 +1,27 @@
+.documents {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.documents li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+}
+
+.documents li + li {
+  border-top: 1px solid var(--line);
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
