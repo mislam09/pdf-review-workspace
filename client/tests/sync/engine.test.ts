@@ -4,6 +4,7 @@ import { applyChanges, applySnapshot } from '../../src/sync/apply';
 import { Device } from './support/device';
 import { isPull, isPush, isSnapshot } from './support/fakeBrowser';
 import { FakeServer, type ServerUser } from './support/fakeServer';
+import { KillSwitch } from './support/killSwitch';
 
 let server: FakeServer;
 let alice: ServerUser;
@@ -519,6 +520,36 @@ describe('lost, late and repeated responses', () => {
     expect(server.document(documentId).changes).toHaveLength(1);
     expect(await a.marks()).toMatchObject([{ id: mark, body: 'exactly once', pending: false }]);
     await expectConverged(a);
+  });
+
+  it.each(['change feed', 'snapshot'])('has exactly one effect wherever the tab is closed while it follows the %s', async (source) => {
+    const contested = await a.createNote('original');
+    await a.sync();
+    await b.sync();
+    for (let steps = 1; ; steps += 1) {
+      const mine = await a.createNote(`mine ${steps}`);
+      await a.reply(mine, `reply ${steps}`);
+      await a.edit(contested, `edit ${steps}`);
+      await b.createNote(`theirs ${steps}`);
+      await b.sync();
+      if (source === 'snapshot') server.prunedBefore = server.document(documentId).latestSequence;
+
+      const life = new KillSwitch();
+      const tab = a.secondTab({ db: await life.openDb(a.db.name), fetch: life.wrapFetch(a.browser.fetch) });
+      life.killAfter(steps);
+      await tab.sync();
+      if (!life.dead) {
+        expect(steps).toBeGreaterThan(40);
+        break;
+      }
+      await a.sync();
+      expect(await a.operations()).toEqual([]);
+      await expectConverged(a);
+      const { annotations, replies } = server.state(documentId);
+      expect(annotations.find((annotation) => annotation.id === contested)?.body).toBe(`edit ${steps}`);
+      expect([annotations.length, replies.length]).toEqual([1 + 2 * steps, steps]);
+      await b.sync();
+    }
   });
 
   it('recognises its own change in the feed when the receipt never arrives', async () => {
