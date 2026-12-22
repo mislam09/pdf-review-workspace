@@ -14,7 +14,7 @@
   ],
   "scripts": {
     "dev": "npm run dev -w client",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --project benchmarks",
     "lint": "eslint . --max-warnings 0",
     "test": "npm run test -w client",
     "build": "npm run build -w client",
@@ -22,7 +22,8 @@
     "fixtures": "npm run generate -w tests/fixtures",
     "quickstart": "node scripts/build-quickstart.mjs",
     "notices": "node scripts/build-notices.mjs",
-    "e2e": "npm run e2e -w tests/e2e"
+    "e2e": "npm run e2e -w tests/e2e",
+    "benchmark": "node benchmarks/run.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
