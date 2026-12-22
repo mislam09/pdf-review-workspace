@@ -1,5 +1,6 @@
 import { ApiClient, type ApiClientOptions } from '../api/client';
 import type { ReviewDb } from '../storage/db';
+import { StorageError } from '../storage/errors';
 import { ProfileStore, type StoreEnvironment } from '../storage/profileStore';
 import { SignalRChannel, type LiveChannel } from '../sync/live';
 import { SyncManager } from '../sync/manager';
@@ -109,9 +110,19 @@ export class OnlineServices {
     if (state.status !== 'signed-in' || !account) {
       await this.sync.deactivate();
     } else if (this.sync.activeStore !== account.store) {
-      const refreshLibrary = (signal: AbortSignal) => this.library.refresh(account.store, { signal });
+      const refreshLibrary = (signal: AbortSignal) => this.refreshLibrary(account.store, signal);
       await this.sync.activate({ ...account, refreshLibrary });
       this.resumePublishing();
+    }
+  }
+
+  private async refreshLibrary(store: ProfileStore, signal: AbortSignal): Promise<void> {
+    try {
+      await this.library.refresh(store, { signal });
+    } catch (error) {
+      // This browser remembers another account than the one in use here. The server knows which is right.
+      if (error instanceof StorageError && error.code === 'wrong_profile') this.reloadSession();
+      throw error;
     }
   }
 

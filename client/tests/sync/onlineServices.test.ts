@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { rememberedAccount } from '../../src/storage/accountMeta';
+import { rememberAccount, rememberedAccount } from '../../src/storage/accountMeta';
 import { ProfileStore } from '../../src/storage/profileStore';
 import { ReviewCommands } from '../../src/storage/reviewCommands';
 import { POLL_INTERVAL_MS } from '../../src/sync/manager';
@@ -16,6 +16,7 @@ let browser: FakeBrowser;
 let shared: SharedByTabs;
 
 const isList = (request: FakeRequest): boolean => request.method === 'GET' && request.path === 'documents';
+const isSession = (request: FakeRequest): boolean => request.path === 'auth/session';
 const isFile = (request: FakeRequest): boolean => request.path.endsWith('/file');
 
 beforeEach(async () => {
@@ -137,6 +138,16 @@ describe('synchronizing in the background', () => {
     pull.release();
     await becomes(tab, 'Up to date');
     expect(server.state(documentId).annotations).toHaveLength(1);
+  });
+
+  it('sends what a tab left behind that was closed right after an edit', async () => {
+    const tab = await openDocument();
+    tab.services.sync.setActiveDocument(null);
+    const closed = new ReviewCommands(ProfileStore.account(shared.db, alice));
+    await closed.createMark(documentId, note('last words'));
+    tab.clock.advance(POLL_INTERVAL_MS);
+    await becomes(tab, 'Up to date');
+    expect(server.state(documentId).annotations).toMatchObject([{ body: 'last words' }]);
   });
 
   it('stops when a copy is removed in another tab', async () => {
@@ -268,6 +279,63 @@ describe('accounts', () => {
     expect(tab.services.session.state).toMatchObject({ status: 'signed-in', user: { id: alice.id } });
   });
 
+  it('follows a switch that another tab announces while an older answer is still on its way', async () => {
+    const [tab, other] = [await openTab(), await openTab()];
+    const session = browser.holdNext(isSession, 'after');
+    const reload = tab.services.session.load();
+    await session.waiting;
+    await other.services.session.login({ username: 'bob', password: bob.password });
+    session.release();
+    await reload;
+    expect(tab.services.session.state).toMatchObject({ status: 'signed-in', user: { id: bob.id } });
+    expect(await rememberedAccount(shared.db)).toMatchObject({ id: bob.id });
+  });
+
+  it('do not get each other\'s document list when a switch was never announced', async () => {
+    const tab = await openDocument();
+    const bobsOwn = server.addDocument(bob);
+    server.setRole(documentId, bob, null);
+    // The tab that signed in was closed before it could tell anybody.
+    browser.userId = bob.id;
+    await tab.services.sync.refreshLibrary();
+    const alices = ProfileStore.account(shared.db, alice);
+    expect(await alices.listDocuments()).toMatchObject([{ document: { id: documentId, role: 'owner', access: 'active' } }]);
+    await vi.waitFor(async () => {
+      expect(tab.services.session.state.user?.id).toBe(bob.id);
+      expect((await tab.store.listDocuments()).map((entry) => entry.document.id)).toEqual([bobsOwn]);
+    });
+  });
+
+  it('do not download each other\'s documents when a switch was never announced', async () => {
+    const tab = await openTab();
+    browser.userId = bob.id;
+    await expect(tab.services.library.download(tab.store, documentId)).rejects.toMatchObject({ code: 'account_changed' });
+    expect(await shared.db.files.count()).toBe(0);
+  });
+
+  it('repair themselves when another tab remembered an outdated account', async () => {
+    const tab = await openTab();
+    await rememberAccount(shared.db, bob);
+    await tab.services.sync.refreshLibrary();
+    await vi.waitFor(async () => expect(await rememberedAccount(shared.db)).toMatchObject({ id: alice.id }));
+    await tab.services.sync.refreshLibrary();
+    expect(tab.services.sync.libraryError).toBeNull();
+  });
+
+  it('keep synchronizing while an attempt to sign in to another one is refused', async () => {
+    const tab = await openDocument();
+    const login = browser.holdNext((request) => request.path === 'auth/login');
+    const attempt = tab.services.session.login({ username: 'bob', password: 'wrong' });
+    await login.waiting;
+    await tab.commands.createMark(documentId, note('meanwhile'));
+    await becomes(tab, 'Up to date');
+    login.release();
+    await expect(attempt).rejects.toMatchObject({ code: 'invalid_credentials' });
+    await tab.commands.createMark(documentId, note('afterwards'));
+    await becomes(tab, 'Up to date');
+    expect(server.state(documentId).annotations).toHaveLength(2);
+  });
+
   it('registers and starts with an empty library', async () => {
     const tab = await openTab();
     await tab.services.session.register({ username: 'carol', displayName: 'Carol', password: 'long enough password' });
@@ -323,6 +391,29 @@ describe('signing out', () => {
     await becomes(tab, 'Up to date');
   });
 
+  it('tells other tabs that the session has ended even if a last edit keeps the documents here', async () => {
+    const [tab, other] = [await openDocument(), await openTab()];
+    const logout = browser.holdNext((request) => request.path === 'auth/logout', 'after');
+    const result = tab.services.session.logout();
+    await logout.waiting;
+    // Written by a third tab that is closed at once, so nothing else makes the other one ask.
+    await new ReviewCommands(ProfileStore.account(shared.db, alice)).createMark(documentId, note('at the last moment'));
+    logout.release();
+    expect(await result).toEqual({ signedOut: false, unsynchronized: 1 });
+    expect(tab.services.session.state).toMatchObject({ status: 'expired', user: { id: alice.id } });
+    await vi.waitFor(() => expect(other.services.session.state.status).toBe('expired'));
+    expect((await other.status(documentId)).label).toBe('Sign in to synchronize');
+  });
+
+  it('continues with the account that meanwhile signed in from another tab', async () => {
+    const tab = await openDocument();
+    browser.userId = bob.id;
+    expect(await tab.services.session.logout()).toEqual({ signedOut: true });
+    await vi.waitFor(() => expect(tab.services.session.state).toMatchObject({ status: 'signed-in', user: { id: bob.id } }));
+    expect(browser.userId).toBe(bob.id);
+    expect(await ProfileStore.account(shared.db, alice).listDocuments()).toEqual([]);
+  });
+
   it('is final for downloads that finish later in another tab', async () => {
     const [tab, other] = [await openTab(), await openTab()];
     const file = browser.holdNext(isFile, 'after');
@@ -372,6 +463,45 @@ describe('the library of shared documents', () => {
     list.release();
     await refresh;
     expect(await tab.store.getDocument(added)).toMatchObject({ access: 'active', hasLocalCopy: true });
+  });
+
+  it('is loaded again when something changed while it was loading', async () => {
+    const tab = await openTab();
+    await tab.services.sync.refreshLibrary();
+    const list = browser.holdNext(isList, 'after');
+    void tab.services.sync.refreshLibrary();
+    await list.waiting;
+    const added = server.addDocument(alice);
+    const second = tab.services.sync.refreshLibrary();
+    list.release();
+    await second;
+    expect(await tab.store.getDocument(added)).not.toBeNull();
+  });
+
+  it('keeps the newer copy when the same document is downloaded twice at once', async () => {
+    const tab = await openTab();
+    const file = browser.holdNext(isFile, 'after');
+    const slow = tab.services.library.download(tab.store, documentId);
+    await file.waiting;
+    await remoteNote('from bob');
+    await tab.services.library.download(tab.store, documentId);
+    await becomes(tab, 'Up to date');
+    file.release();
+    expect(await slow).toMatchObject({ cursor: 1 });
+    expect(await tab.texts(documentId)).toEqual(['from bob']);
+    expect((await tab.status(documentId)).label).toBe('Up to date');
+  });
+
+  it('does not claim that other documents are up to date when the server is out of reach', async () => {
+    const tab = await openDocument();
+    tab.services.sync.setActiveDocument(null);
+    // The browser itself has not noticed anything.
+    browser.offline = true;
+    tab.clock.advance(POLL_INTERVAL_MS);
+    await becomes(tab, 'Offline');
+    browser.offline = false;
+    tab.clock.advance(60_000);
+    await becomes(tab, 'Up to date');
   });
 
   it('reports why the list could not be refreshed', async () => {

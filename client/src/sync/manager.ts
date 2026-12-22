@@ -5,6 +5,7 @@ import type { AccountContext, ProfileStore } from '../storage/profileStore';
 import { SyncEngine, type EngineState, type SyncApi } from './engine';
 import type { LiveChannel } from './live';
 import type { PageEnvironment, PageEvent } from './page';
+import { hasSendable } from './outbox';
 import type { SingleFlight } from './singleFlight';
 import type { Clock } from './timing';
 
@@ -45,6 +46,7 @@ export class SyncManager {
   private activeDocumentId: string | null = null;
   private cancelPoll: (() => void) | null = null;
   private libraryRefresh: Promise<void> | null = null;
+  private libraryRefreshWanted = false;
   private libraryProblem: string | null = null;
 
   constructor(options: SyncManagerOptions) {
@@ -144,8 +146,12 @@ export class SyncManager {
     void this.refreshLibrary();
   }
 
-  /** Refreshes the document list. Never rejects: the outcome is in `libraryError`. */
+  /**
+   * Refreshes the document list. Resolves once a list that was requested after this call has
+   * been stored. Never rejects: the outcome is in `libraryError`.
+   */
   refreshLibrary(): Promise<void> {
+    this.libraryRefreshWanted = true;
     this.libraryRefresh ??= this.loadLibrary().finally(() => {
       this.libraryRefresh = null;
     });
@@ -153,16 +159,25 @@ export class SyncManager {
   }
 
   private async loadLibrary(): Promise<void> {
-    const { account } = this;
-    if (!account) return;
+    while (this.account && this.libraryRefreshWanted) {
+      this.libraryRefreshWanted = false;
+      await this.loadLibraryOnce(this.account);
+    }
+  }
+
+  private async loadLibraryOnce(account: ActiveAccount): Promise<void> {
     try {
       await account.refreshLibrary(account.lifetime.signal);
       this.setLibraryProblem(null);
       for (const document of await account.store.listSynchronized()) {
-        if (document.serverSequence > document.cursor) account.engines.get(document.id)?.trigger();
+        // Unsent changes can be left over from a tab that was closed right after an edit.
+        const isBehind = document.serverSequence > document.cursor || (await hasSendable(account.store.scope(document.id)));
+        if (isBehind) account.engines.get(document.id)?.trigger();
       }
     } catch (error) {
       if (isAbortError(error)) return;
+      // The other documents cannot be reached either, so their last pull proves nothing any more.
+      if (error instanceof ApiError && (error.kind === 'network' || error.status >= 500)) this.recheckAll();
       const expected = error instanceof ApiError || error instanceof StorageError;
       if (!expected) console.error('The document list could not be refreshed', error);
       this.setLibraryProblem(error instanceof Error ? error.message : 'The document list could not be refreshed.');
@@ -228,6 +243,14 @@ export class SyncManager {
         void this.refreshLibrary();
         this.schedulePoll();
         break;
+    }
+  }
+
+  /** Lets every engine find out for itself whether the server can be reached. */
+  private recheckAll(): void {
+    for (const engine of this.account?.engines.values() ?? []) {
+      engine.connectionLost();
+      engine.trigger();
     }
   }
 

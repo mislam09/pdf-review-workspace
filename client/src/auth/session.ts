@@ -48,14 +48,14 @@ export class SessionStore {
   private current: SessionState = { status: 'unknown', user: null, limits: null, profileId: LOCAL_PROFILE };
   private context: AccountContext | null = null;
   private loading: Promise<SessionState> | null = null;
-  /** Counts sign-ins and sign-outs, so that an older answer cannot undo a newer one. */
+  /** Counts sign-ins and sign-outs in any tab: an answer from before the latest one is outdated. */
   private changes = 0;
 
   constructor(options: SessionStoreOptions) {
     this.options = options;
     this.channel = options.channel === undefined ? new BroadcastChannel(SESSION_CHANNEL) : options.channel;
     // The message says only that something changed; the cookie tells the server what it is now.
-    if (this.channel) this.channel.onmessage = () => void this.reloadAfterMessage();
+    if (this.channel) this.channel.onmessage = () => void this.reload();
     this.stopListening = options.api.onUnauthorized((error) => this.onUnauthorized(error));
   }
 
@@ -84,7 +84,7 @@ export class SessionStore {
 
   /** Asks the server who is signed in. Without an answer the remembered account is used offline. */
   load(): Promise<SessionState> {
-    this.loading ??= this.fetchSession().finally(() => {
+    this.loading ??= this.fetchLatest().finally(() => {
       this.loading = null;
     });
     return this.loading;
@@ -109,23 +109,28 @@ export class SessionStore {
     if (unsynchronized > 0 && !options.discardUnsynchronized) return { signedOut: false, unsynchronized };
     try {
       await this.options.quiesce?.();
+      let endedHere = true;
       try {
         await this.options.api.logout();
       } catch (error) {
         // The session had ended already, or belongs to another account that signed in elsewhere.
         if (!(error instanceof ApiError) || !error.is(401)) throw error;
+        endedHere = false;
       }
       this.changes += 1;
       const cleared = await context?.store.clearProfile(options);
       if (cleared?.removed === false) {
         // Edited in the moment between the first check and now, so it is not lost after all.
         this.update({ ...this.current, status: 'expired' });
-        return { signedOut: false, unsynchronized: cleared.unsynchronized };
+      } else {
+        this.useAccount(null);
+        this.update({ ...this.current, status: 'anonymous', user: null, profileId: LOCAL_PROFILE });
       }
-      this.useAccount(null);
-      this.update({ ...this.current, status: 'anonymous', user: null, profileId: LOCAL_PROFILE });
       this.announce();
-      return { signedOut: true };
+      if (!endedHere) await this.reload();
+      return cleared?.removed === false
+        ? { signedOut: false, unsynchronized: cleared.unsynchronized }
+        : { signedOut: true };
     } finally {
       // Whatever was paused can start again if the account is still signed in.
       this.notify();
@@ -140,8 +145,16 @@ export class SessionStore {
     return state;
   }
 
-  private async fetchSession(): Promise<SessionState> {
-    const before = this.changes;
+  /** Asks again if somebody signed in or out while the question was on its way. */
+  private async fetchLatest(): Promise<SessionState> {
+    for (;;) {
+      const before = this.changes;
+      const state = await this.fetchSession(before);
+      if (before === this.changes) return state;
+    }
+  }
+
+  private async fetchSession(before: number): Promise<SessionState> {
     if (this.current.status === 'unknown') {
       // Cached documents can be shown at once; the answer may take a while on a bad connection.
       const user = await rememberedAccount(this.options.db);
@@ -193,10 +206,12 @@ export class SessionStore {
     if (this.current.status !== 'signed-in') return;
     this.update({ ...this.current, status: 'expired' });
     // Somebody else signed in, so their documents have to be shown instead.
-    if (error.code === 'account_changed') void this.reloadAfterMessage();
+    if (error.code === 'account_changed') void this.reload();
   }
 
-  private async reloadAfterMessage(): Promise<void> {
+  /** Reads the session again although nothing was changed in this tab. */
+  private async reload(): Promise<void> {
+    this.changes += 1;
     try {
       await this.load();
     } catch (error) {

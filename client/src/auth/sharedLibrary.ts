@@ -25,7 +25,7 @@ export class SharedLibrary {
     // Documents that appear while the request runs, for example by accepting an invitation,
     // are missing from its response without having been revoked.
     const knownBefore = await store.documentIds();
-    const documents = await this.api.listDocuments(options);
+    const documents = await this.api.listDocuments(asOwnerOf(store, options));
     options.signal?.throwIfAborted();
     try {
       await db.transaction('rw', [db.documents, db.meta], async () => {
@@ -58,19 +58,20 @@ export class SharedLibrary {
   ): Promise<DocumentRecord> {
     const existing = await store.getDocument(documentId);
     if (existing?.hasLocalCopy) return existing;
-    const snapshot = await this.api.getSnapshot(documentId, options);
+    const snapshot = await this.api.getSnapshot(documentId, asOwnerOf(store, options));
     const file = await this.api.downloadFile(snapshot.document, options);
     options.signal?.throwIfAborted();
     const scope = store.scope(documentId);
     return scope.transact(async () => {
       await requireRememberedProfile(store.db, store.profileId);
-      await storeSharedCopy(scope, snapshot, file);
+      // Another tab may have been faster, and its copy may already have received newer changes.
+      if (!(await scope.document())?.hasLocalCopy) await storeSharedCopy(scope, snapshot, file);
       return scope.requireDocument();
     });
   }
 
   async rename(store: ProfileStore, documentId: string, title: string, options?: RequestOptions): Promise<void> {
-    const document = await this.api.renameDocument(documentId, requireTitle(title), options);
+    const document = await this.api.renameDocument(documentId, requireTitle(title), asOwnerOf(store, options));
     const scope = store.scope(documentId);
     await scope.transact(async () => {
       if (await scope.document()) await scope.patchDocument(serverFields(document));
@@ -89,7 +90,7 @@ export class SharedLibrary {
     const unsynchronized = await store.unsynchronizedCount(documentId);
     if (unsynchronized > 0 && !options.discardUnsynchronized) return { removed: false, unsynchronized };
     try {
-      await this.api.deleteDocument(documentId, { signal: options.signal });
+      await this.api.deleteDocument(documentId, asOwnerOf(store, options));
     } catch (error) {
       // Already deleted, for example on another device: the outcome is the desired one.
       if (!(error instanceof ApiError) || !error.is(404)) throw error;
@@ -110,7 +111,7 @@ export class SharedLibrary {
     token: string,
     options?: RequestOptions,
   ): Promise<{ readonly document: DocumentRecord; readonly alreadyMember: boolean }> {
-    const { document, alreadyMember } = await this.api.acceptInvitation(token, options);
+    const { document, alreadyMember } = await this.api.acceptInvitation(token, asOwnerOf(store, options));
     const scope = store.scope(document.id);
     const row = await scope.transact(async () => {
       await requireRememberedProfile(store.db, store.profileId);
@@ -119,6 +120,11 @@ export class SharedLibrary {
     });
     return { document: row, alreadyMember };
   }
+}
+
+/** Makes sure that the answer is about the account whose rows it changes. */
+function asOwnerOf(store: ProfileStore, options: RequestOptions = {}): RequestOptions {
+  return { signal: options.signal, actingUserId: store.author.userId ?? undefined };
 }
 
 /** An unfinished publication is already listed as the local document it comes from. */
