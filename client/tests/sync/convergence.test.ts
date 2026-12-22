@@ -56,9 +56,11 @@ describe('random edits over an unreliable network, in tabs that are closed at an
   it('meet every kind of trouble', async () => {
     const seen = new Set<string>();
     let crashes = 0;
+    let overtakenForms = 0;
     for (const seed of seeds(10)) {
       const simulation = await simulate(seed);
       crashes += simulation.crashes;
+      overtakenForms += simulation.overtakenForms;
       const document = simulation.server.document(simulation.documentId);
       for (const { result } of document.receipts.values()) seen.add(result.code ?? result.status);
       const browsers = simulation.desks.map((desk) => desk.first.browser);
@@ -71,6 +73,7 @@ describe('random edits over an unreliable network, in tabs that are closed at an
     }
     expect([...seen].sort()).toEqual(['accepted', 'entity_deleted', 'parent_deleted', 'rebuilt', 'repeated', 'stale_revision']);
     expect(crashes).toBeGreaterThan(10);
+    expect(overtakenForms).toBeGreaterThan(0);
   });
 
   it('happen in the same way for the same seed', async () => {

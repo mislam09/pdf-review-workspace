@@ -65,6 +65,8 @@ export class Simulation {
   readonly typedAt = new Map<string, Desk>();
   /** How often a tab was closed in the middle of something. */
   crashes = 0;
+  /** How often a form was saved after somebody else had replaced the text it was opened on. */
+  overtakenForms = 0;
   documentId = '';
   private reviewer: ServerUser | null = null;
   private counter = 0;
@@ -132,6 +134,8 @@ export class Simulation {
       // Nobody was told that the change was saved.
       if (!life.dead && !(error instanceof CommandError)) throw error;
     }
+    // An edit normally starts an exchange. Without one it waits, so several edits pile up.
+    if (this.chance(0.6)) device.engine.retryNow();
   }
 
   private async edit(desk: Desk, device: Device): Promise<void> {
@@ -143,14 +147,18 @@ export class Simulation {
     for (const { body, replies } of marks) for (const shown of [body, ...replies.map((reply) => reply.body)]) seen.add(shown);
     this.seenBefore.set(text, new Set(seen));
     this.typedAt.set(text, desk);
-    const mark = this.pick(marks);
+    // Half of the time everybody works on the same mark, or they would hardly ever collide.
+    const { form } = desk;
+    const others = marks.filter(({ id }) => id !== form?.markId);
+    const mark = this.chance(0.5) ? others.find(({ permissions }) => permissions.edit) : this.pick(others);
     const reply = mark && this.pick(mark.replies);
     const choice = this.random();
-    if (attention.length > 0 && this.chance(0.15)) return this.settle(desk, device);
-    const { form } = desk;
+    if (attention.length > 0 && this.chance(0.3)) return this.settle(desk, device);
     if (form && this.chance(0.15)) {
       desk.form = null;
       this.seenBefore.set(text, form.seen);
+      const current = marks.find(({ id }) => id === form.markId)?.body;
+      if (current !== undefined && !form.seen.has(current) && this.typedAt.get(current) !== desk) this.overtakenForms += 1;
       await commands.updateMark(documentId, form.markId, { body: text }, form.revision);
       drafts.set(form.markId, { text, markId: form.markId });
       return;
@@ -168,7 +176,7 @@ export class Simulation {
       drafts.set(mark.id, { text, markId: mark.id });
     } else if (choice < 0.6) {
       if (mark.permissions.resolve) await commands.setResolved(documentId, mark.id, !mark.resolved, mark.revision);
-    } else if (choice < 0.7) {
+    } else if (choice < 0.64) {
       if (!mark.permissions.delete) return;
       await commands.deleteMark(documentId, mark.id, mark.revision);
       // Deleting a thread gives up the texts in it, also a reply just written in another tab.
@@ -258,15 +266,16 @@ export class Simulation {
       if (choice < 0.5) await this.act(desk, tab);
       // Two tabs at the same moment, possibly on the same mark.
       else if (choice < 0.58) await Promise.all(desk.tabs.map((each) => this.act(desk, each)));
-      else if (choice < 0.62) desk.first.browser.offline = !desk.first.browser.offline;
+      else if (choice < 0.62) desk.first.browser.offline = !desk.first.browser.offline && this.chance(0.5);
       else if (choice < 0.67) tab.life.killAfter(1 + Math.floor(this.random() * 25));
       else if (choice < 0.71 && desk.tabs.length < 3) await this.openTab(desk);
       // The server forgets its history, so whoever is behind has to start from a snapshot.
       else if (choice < 0.73) this.server.prunedBefore = this.server.document(this.documentId).latestSequence;
       else if (choice < 0.75) this.server.setRole(this.documentId, this.reviewer!, this.pick(['viewer', 'reviewer', 'reviewer', null])!);
       else if (choice < 0.79) await this.refreshLibrary(desk);
-      // Not awaited: exchanges of several devices overlap with each other and with edits.
-      else tab.device.engine.retryNow();
+      // A live notification reaches some of the devices. Nobody waits for the exchanges it
+      // starts, so they overlap with each other and with edits.
+      else for (const { tabs } of this.desks) if (this.chance(0.5)) this.pick(tabs)?.device.engine.retryNow();
     }
   }
 
