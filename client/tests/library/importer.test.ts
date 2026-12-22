@@ -54,11 +54,12 @@ describe('Importer', () => {
   });
 
   it('explains full storage and leaves nothing behind', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(store, 'importDocument').mockRejectedValue(new StorageError('quota'));
     await importer.open([pdfFile('image-only.pdf')]);
     expect(importer.state.failures[0]?.message).toMatch(/no storage space left/);
     expect(await storedNames()).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('counts files that are added while others are being checked', async () => {

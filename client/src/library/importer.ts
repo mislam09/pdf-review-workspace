@@ -1,5 +1,6 @@
 import { LIMITS } from '../domain/model';
 import { inspectPdf } from '../pdf/engine';
+import { StorageError } from '../storage/errors';
 import type { ProfileStore } from '../storage/profileStore';
 import type { DocumentRecord } from '../storage/records';
 import { errorMessage } from '../ui/errorMessage';
@@ -93,6 +94,7 @@ export class Importer {
     const bytes = await readBytes(file);
     const inspection = await inspectPdf(bytes, { signal });
     if (!inspection.ok) throw new RefusedFileError(inspection.message);
+    signal.throwIfAborted();
     return this.store.importDocument({
       // The bytes that were checked, not the file on disk, which may have changed since.
       file: new Blob([bytes], { type: 'application/pdf' }),
@@ -102,10 +104,11 @@ export class Importer {
   }
 
   private reportFailure(fileName: string, error: unknown): void {
-    const isExpected = error instanceof RefusedFileError;
-    if (!isExpected) console.error(`Importing ${fileName} failed`, error);
+    const isRefused = error instanceof RefusedFileError;
+    const isStorageFull = error instanceof StorageError && error.code === 'quota';
+    if (!isRefused && !isStorageFull) console.error(`Importing ${fileName} failed`, error);
     this.lastFailureId += 1;
-    const message = isExpected ? error.message : errorMessage(error);
+    const message = isRefused ? error.message : errorMessage(error);
     this.update({ failures: [...this.current.failures, { id: this.lastFailureId, fileName, message }] });
   }
 
