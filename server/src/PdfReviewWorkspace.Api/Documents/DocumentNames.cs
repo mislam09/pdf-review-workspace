@@ -33,4 +33,11 @@ public static class DocumentNames
         var printable = string.Concat(lastSegment.Where(character => !char.IsControl(character))).Trim();
         return printable.Length is > 0 and <= MaxOriginalNameLength && printable.Trim('.').Length > 0 ? printable : null;
     }
+
+    /// <summary>
+    /// The name to save a download under. A PDF can be a valid HTML page or script at the same time,
+    /// so a name such as "invoice.html" must not decide which program opens the file.
+    /// </summary>
+    public static string ToDownloadName(string originalName) =>
+        originalName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? originalName : originalName + ".pdf";
 }

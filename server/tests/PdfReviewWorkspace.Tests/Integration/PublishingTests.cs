@@ -374,6 +374,36 @@ public sealed class PublishingTests(PostgresServer postgres, TestApp app) : ICla
         Assert.Equal(0, await app.QuerySqlAsync<long>($"SELECT count(*) FROM documents WHERE owner_id = '{client.User.Id}'"));
     }
 
+    [Theory]
+    [InlineData("report.pdf", "report.pdf")]
+    [InlineData("REPORT.PDF", "REPORT.PDF")]
+    [InlineData("page.html", "page.html.pdf")]
+    [InlineData("\u202Efdp.exe", "\u202Efdp.exe.pdf")]
+    [InlineData("a\"; filename=\"b.exe", "a\"; filename=\"b.exe.pdf")]
+    public async Task DownloadIsAlwaysNamedAsAPdf(string originalName, string downloadName)
+    {
+        using var client = await app.CreateClient().RegisterAsync();
+        var document = await ApiClient.ReadAsync<DocumentDto>(await client.UploadAsync(RepositoryFiles.ReadPdf("signature-field.pdf"), originalName: originalName));
+        Assert.Equal(originalName, document.OriginalName);
+
+        var disposition = (await client.GetAsync($"/api/documents/{document.Id}/file")).Content.Headers.ContentDisposition!;
+
+        Assert.Equal(("attachment", downloadName), (disposition.DispositionType, disposition.FileNameStar));
+        Assert.Equal(["filename", "filename*"], disposition.Parameters.Select(parameter => parameter.Name));
+    }
+
+    [Fact]
+    public async Task MissingFileIsAServerErrorThatDoesNotShowItsPath()
+    {
+        using var client = await app.CreateClient().RegisterAsync();
+        var document = await client.PublishAsync();
+        File.Delete(Path.Combine(app.FilesPath, $"{document.Id}.pdf"));
+
+        var problem = await client.GetAsync($"/api/documents/{document.Id}/file").ShouldBeProblemAsync(500, "internal_error");
+
+        Assert.DoesNotContain(".pdf", problem.Detail, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task DocumentDeletedDuringARepeatedUploadIsPublishedAgain()
     {

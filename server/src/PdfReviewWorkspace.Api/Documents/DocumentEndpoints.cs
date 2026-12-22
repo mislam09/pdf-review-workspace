@@ -82,7 +82,7 @@ public static class DocumentEndpoints
 
         // SetHttpFileName adds the RFC 5987 form (filename*) that keeps non-ASCII names intact.
         var disposition = new ContentDispositionHeaderValue("attachment");
-        disposition.SetHttpFileName(document.OriginalName);
+        disposition.SetHttpFileName(DocumentNames.ToDownloadName(document.OriginalName));
         response.Headers.ContentDisposition = disposition.ToString();
         response.Headers.CacheControl = "private, no-store";
         response.Headers["X-Content-SHA256"] = document.Sha256;
