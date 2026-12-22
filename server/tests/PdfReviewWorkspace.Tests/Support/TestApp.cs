@@ -99,7 +99,10 @@ public class TestApp(PostgresServer postgres) : IAsyncLifetime
 
     /// <summary>The way to the server, without cookies and without following redirects.</summary>
     public HttpMessageHandler CreateHandler() =>
-        UsesKestrel ? new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false } : Host.Server.CreateHandler();
+        UsesKestrel
+            // Never send a large body without the server's go-ahead, however long a busy machine takes to give it.
+            ? new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, Expect100ContinueTimeout = Timeout.InfiniteTimeSpan }
+            : Host.Server.CreateHandler();
 
     public IReadOnlyList<string> ListStoredFiles() => [.. Directory.GetFiles(FilesPath).Select(path => Path.GetFileName(path)).Order()];
 

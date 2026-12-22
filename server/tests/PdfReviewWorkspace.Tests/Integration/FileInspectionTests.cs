@@ -33,9 +33,8 @@ public sealed class FileInspectionTests(PostgresServer postgres)
         Assert.All(errors, error => Assert.True(error is null or ApiException { Problem.Code: "rate_limited" }));
         Assert.Contains(app.Log.Lines, line => line.Contains("PDF inspection exceeded", StringComparison.Ordinal));
 
-        // The slot is free again afterwards.
-        using var client = await app.CreateClient().RegisterAsync();
-        await client.PublishAsync();
+        // The slot is free again afterwards: the next inspection gets it instead of being turned away.
+        Assert.Equal(PdfVerdict.Invalid, (await runner.InspectAsync(pipe, 250, TestContext.Current.CancellationToken)).Verdict);
     }
 
     [Fact]

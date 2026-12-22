@@ -55,11 +55,13 @@ public sealed class ProtectionTests(PostgresServer postgres)
         await client.SendOperationsAsync(document.Id, TestOperation.Note(body: new string('x', 17 * 1024 * 1024))).ShouldBeProblemAsync(413, "payload_too_large");
         await client.UploadAsync(HandmadePdf.OfSize((25 * 1024 * 1024) + 1)).ShouldBeProblemAsync(413, "file_too_large");
         Assert.Equal(HttpStatusCode.Created, (await client.UploadAsync(HandmadePdf.OfSize(25 * 1024 * 1024))).StatusCode);
-        // Without a declared length, the web server's own limit on the request notices first.
-        using var undeclared = ApiClient.UploadForm(
-            new Dictionary<string, string> { ["publishKey"] = Guid.NewGuid().ToString(), ["title"] = "T", ["originalName"] = "n.pdf", ["sha256"] = new('0', 64) },
-            new StreamContent(new UnseekableStream(new byte[26 * 1024 * 1024])));
-        await client.SendAsync(HttpMethod.Post, "/api/documents", undeclared).ShouldBeProblemAsync(413, "file_too_large");
+
+        // Without a declared length, the web server's own limit on the request notices first, in the
+        // middle of the body. It answers and hangs up, and a client that is still sending can lose the
+        // connection before it reads the answer. Such an attempt proves nothing and is repeated.
+        HttpResponseMessage? refused = null;
+        await Eventually.TrueAsync(async () => (refused = await TryUploadWithoutLengthAsync(client, 26 * 1024 * 1024)) is not null);
+        await refused!.ShouldBeProblemAsync(413, "file_too_large");
 
         // The largest batch the rules allow still fits: 100 comments of 10,000 three-byte characters.
         var batch = Enumerable.Range(0, 100).Select(_ => TestOperation.Note(body: new string('審', 10_000))).ToArray();
@@ -152,6 +154,22 @@ public sealed class ProtectionTests(PostgresServer postgres)
     }
 
     /// <summary>A body whose length nobody knows in advance, so it is sent in chunks.</summary>
+    /// <summary>Returns null when the connection broke before there was an answer.</summary>
+    private static async Task<HttpResponseMessage?> TryUploadWithoutLengthAsync(ApiClient client, int size)
+    {
+        using var form = ApiClient.UploadForm(
+            new Dictionary<string, string> { ["publishKey"] = Guid.NewGuid().ToString(), ["title"] = "T", ["originalName"] = "n.pdf", ["sha256"] = new('0', 64) },
+            new StreamContent(new UnseekableStream(new byte[size])));
+        try
+        {
+            return await client.SendAsync(HttpMethod.Post, "/api/documents", form);
+        }
+        catch (HttpRequestException exception) when (exception.InnerException is IOException)
+        {
+            return null;
+        }
+    }
+
     private sealed class UnseekableStream(byte[] content) : ReadOnlyStream
     {
         private int position;

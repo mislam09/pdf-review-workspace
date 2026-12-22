@@ -20,6 +20,9 @@ public sealed class ApiClient : IDisposable
 {
     public const string Password = "correct horse battery";
 
+    /// <summary>Bodies above this size wait for the server's go-ahead, so that a refusal arrives before the body is on its way.</summary>
+    private const int LargeBodyBytes = 64 * 1024;
+
     private readonly HttpClient http;
     private string? csrfToken;
 
@@ -71,7 +74,18 @@ public sealed class ApiClient : IDisposable
     public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null)
     {
         var content = body as HttpContent ?? (body is null ? null : JsonContent.Create(body, options: ApiJson.Options));
+        if (content is JsonContent)
+        {
+            // Serializes now, because the length is only known afterwards.
+            await content.LoadIntoBufferAsync(Cancellation);
+        }
+
         using var request = new HttpRequestMessage(method, path) { Content = content };
+        if (content?.Headers.ContentLength > LargeBodyBytes)
+        {
+            request.Headers.ExpectContinue = true;
+        }
+
         request.Headers.Add(AntiforgeryHeader.Name, await GetCsrfTokenAsync());
         return await SendRawAsync(request);
     }
