@@ -9,7 +9,6 @@ import {
   useState,
   type CSSProperties,
   type MouseEvent,
-  type PointerEvent,
   type Ref,
 } from 'react';
 import type { AnnotationColor, AnnotationShape } from '../domain/model';
@@ -33,7 +32,8 @@ export type ReviewTool = 'select' | 'highlight' | 'area' | 'note';
 export interface PdfPageViewHandle {
   /**
    * Turns the text selected on the page into a highlight, whichever tool is active. Returns
-   * false when no text is selected. This is the way to highlight without a pointer.
+   * false when no text is selected or the view is read-only. This is the way to highlight
+   * without a pointer.
    */
   createHighlightFromSelection(): boolean;
 }
@@ -179,6 +179,7 @@ function LoadedPage({
   );
 
   const createHighlightFromSelection = useCallback((): boolean => {
+    if (readOnly) return false;
     const element = pageRef.current;
     const range = element && textLayer ? selectedRange(textLayer.element) : null;
     if (!element || !textLayer || !range) return false;
@@ -189,7 +190,7 @@ function LoadedPage({
     document.getSelection()?.removeAllRanges();
     onCreate({ kind: 'highlight', geometry: { quads } }, quoteFromLines(lines), pageIndex);
     return true;
-  }, [textLayer, viewport, onCreate, pageIndex]);
+  }, [readOnly, textLayer, viewport, onCreate, pageIndex]);
   useImperativeHandle(ref, () => ({ createHighlightFromSelection }), [createHighlightFromSelection]);
 
   const pointer = useTextGestures({
@@ -245,16 +246,12 @@ function LoadedPage({
       data-page-rotation={viewport.rotation}
       data-over-mark={hoveredHere !== null || undefined}
       aria-busy={state === 'rendering'}
-      {...(drawingTool
-        ? {}
-        : {
-            onPointerDown: pointer.onPointerDown,
-            onClick: handleClick,
-            onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
-              if (event.pointerType === 'mouse' && event.buttons === 0) hover(markAt(event)?.id ?? null);
-            },
-            onPointerLeave: () => hover(null),
-          })}
+      onPointerMove={(event) => {
+        if (event.pointerType === 'mouse' && event.buttons === 0) hover(markAt(event)?.id ?? null);
+      }}
+      onPointerLeave={() => hover(null)}
+      // The drawing layer handles clicks itself, and a page that failed to render has only its button.
+      {...(isRendered && !drawingTool && { onPointerDown: pointer.onPointerDown, onClick: handleClick })}
     >
       <div ref={canvasRef} className={styles.canvas} role="img" aria-label={`Page ${pageIndex + 1}`} />
       {isRendered && <MarkTints placements={placements} size={viewport} />}
