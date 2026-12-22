@@ -44,6 +44,8 @@
 /* In the bar at the lower edge the labels are captions below the icons. */
 @media (max-width: 899px) {
   .tools {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
     gap: 2px;
   }
 

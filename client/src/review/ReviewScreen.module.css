@@ -28,6 +28,8 @@
 
 .bottomBar {
   display: flex;
+  /* Very narrow windows and large text sizes need a second row. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s1);
   min-height: 52px;
@@ -48,6 +50,7 @@
   }
 
   .bottomBar .unavailable {
+    flex: 1;
     padding: var(--s1) var(--s2);
   }
 }

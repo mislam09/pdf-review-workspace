@@ -48,17 +48,18 @@ export function TextForm({
 
   const submit = async () => {
     if (isSaving) return;
-    if (emptyMessage !== null && text.trim() === '') {
-      setProblem(emptyMessage);
+    // With the focus on the field, a screen reader reads the problem, which describes it.
+    const showProblem = (message: string) => {
+      setProblem(message);
       form.current?.querySelector('textarea')?.focus();
-      return;
-    }
+    };
+    if (emptyMessage !== null && text.trim() === '') return showProblem(emptyMessage);
     setIsSaving(true);
     setProblem(null);
     try {
       await onSubmit();
     } catch (error) {
-      setProblem(errorMessage(error));
+      showProblem(errorMessage(error));
     } finally {
       setIsSaving(false);
     }

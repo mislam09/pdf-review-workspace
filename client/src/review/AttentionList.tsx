@@ -52,6 +52,9 @@ export function AttentionList({
     onShown();
   }, [isRequested, onShown]);
 
+  /** A settled entry goes away together with the button that was pressed. */
+  const passFocusOn = (isLast: boolean) => (isLast ? onEmpty() : heading.current?.focus());
+
   const numberOf = (markId: string) => marks.find(({ id }) => id === markId)?.number ?? null;
 
   return (
@@ -62,7 +65,14 @@ export function AttentionList({
         </h3>
         {attention.length > 0 && <span>{attention.length}</span>}
       </div>
-      {unsendable > 0 && <UnsendableChanges count={unsendable} isRevoked={document.access === 'revoked'} onExport={onExport} />}
+      {unsendable > 0 && (
+        <UnsendableChanges
+          count={unsendable}
+          isRevoked={document.access === 'revoked'}
+          onExport={onExport}
+          onDiscarded={() => passFocusOn(true)}
+        />
+      )}
       {attention.length > 0 && (
         <ul className={styles.entries}>
           {attention.map((item) => (
@@ -75,8 +85,7 @@ export function AttentionList({
               viewer={viewer}
               onGoToPage={onGoToPage}
               onSettled={(newMarkId) => {
-                if (attention.length > 1 || unsendable > 0) heading.current?.focus();
-                else onEmpty();
+                passFocusOn(attention.length === 1 && unsendable === 0);
                 if (newMarkId && item.pageIndex !== null) onSelectMark(newMarkId, item.pageIndex);
               }}
             />
@@ -87,7 +96,14 @@ export function AttentionList({
   );
 }
 
-function UnsendableChanges({ count: changes, isRevoked, onExport }: { count: number; isRevoked: boolean; onExport: () => void }) {
+interface UnsendableChangesProps {
+  readonly count: number;
+  readonly isRevoked: boolean;
+  readonly onExport: () => void;
+  readonly onDiscarded: () => void;
+}
+
+function UnsendableChanges({ count: changes, isRevoked, onExport, onDiscarded }: UnsendableChangesProps) {
   const { documentId, commands } = useReview();
   const [isConfirming, setIsConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -97,6 +113,7 @@ function UnsendableChanges({ count: changes, isRevoked, onExport }: { count: num
     setIsConfirming(false);
     try {
       await commands.discardUnsynchronized(documentId);
+      onDiscarded();
     } catch (error) {
       setProblem(errorMessage(error));
     }
@@ -125,7 +142,10 @@ function UnsendableChanges({ count: changes, isRevoked, onExport }: { count: num
           onConfirm={() => void discard()}
           onClose={() => setIsConfirming(false)}
         >
-          <p>This deletes {amount} from this device. Nobody else has them, and they cannot be recovered.</p>
+          <p>
+            This deletes {amount} from this device.{' '}
+            {changes === 1 ? 'Nobody else has it, and it' : 'Nobody else has them, and they'} cannot be recovered.
+          </p>
         </ConfirmDialog>
       )}
     </div>

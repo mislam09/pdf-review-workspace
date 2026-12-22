@@ -32,7 +32,7 @@ export function Byline({ item, children }: BylineProps) {
         {formatWhen(createdAt)}
       </time>
       {children}
-      {pending && <span className={styles.pending}>Not synchronized yet</span>}
+      {pending && <span className={styles.pending}>Not synchronized</span>}
       {needsAttention && <span className={styles.attention}>Your change needs a decision</span>}
     </p>
   );

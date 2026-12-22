@@ -245,7 +245,6 @@ export function ReviewScreen({
       {isNarrow && (
         <div className={styles.bottomBar}>
           {tools}
-          <span className={styles.space} />
           <CommentsButton
             ref={commentsButton}
             count={marks.length}

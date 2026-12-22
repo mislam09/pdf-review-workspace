@@ -6,7 +6,7 @@ import { useDrafts } from './drafts';
 import { useReview } from './reviewContext';
 import { Thread } from './Thread';
 import styles from './ThreadList.module.css';
-import { useRemovedThreadFocus } from './useRemovedThreadFocus';
+import { useKeptThreadFocus } from './useKeptThreadFocus';
 
 interface ThreadListProps {
   /** All marks of the document in the order of their numbers. */
@@ -47,7 +47,7 @@ export function ThreadList({
   );
   const listedIds = useMemo(() => listed.map((mark) => mark.id), [listed]);
   const pages = useMemo(() => [...Map.groupBy(listed, (mark) => mark.pageIndex)], [listed]);
-  const focusHandlers = useRemovedThreadFocus(list, listedIds, onEmptied);
+  const focusHandlers = useKeptThreadFocus(list, listedIds, onEmptied);
 
   const showPage = useEffectEvent((shown: number) => {
     // A thread that was just chosen is in view already.

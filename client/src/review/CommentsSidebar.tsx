@@ -93,7 +93,7 @@ export function CommentsSidebar(props: CommentsSidebarProps) {
             onExport={props.onExport}
           />
         )}
-        <StrandedDrafts forms={strandedForms(forms, marks)} />
+        <StrandedDrafts forms={strandedForms(forms, marks)} onSettled={focusHeading} />
         <ThreadList
           marks={marks}
           hidesResolved={filter === 'unresolved'}
@@ -113,7 +113,15 @@ export function CommentsSidebar(props: CommentsSidebarProps) {
           <Button size="small" variant="quiet" onClick={() => drafts.restoreDiscarded()}>
             Restore text
           </Button>
-          <IconButton size="small" icon={X} label="Close message" onClick={() => drafts.forgetDiscarded()} />
+          <IconButton
+            size="small"
+            icon={X}
+            label="Close message"
+            onClick={() => {
+              drafts.forgetDiscarded();
+              focusHeading();
+            }}
+          />
         </div>
       )}
     </aside>

@@ -75,6 +75,10 @@
   color: var(--ink-2);
 }
 
+.thread[data-resolved] form {
+  color: var(--ink);
+}
+
 .quote {
   display: -webkit-box;
   overflow: hidden;

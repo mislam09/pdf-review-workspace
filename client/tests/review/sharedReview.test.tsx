@@ -76,6 +76,8 @@ describe('forms and live updates', () => {
     await sync(bobs);
     expect(server.document(documentId).annotations.get(id)?.body).toBe('Written elsewhere');
     expect(within(await attention()).getByText('Written here')).toBeDefined();
+    // "Edit comment" is not offered before the decision, so the focus cannot return to it.
+    expect(document.activeElement).toBe(button('Go to mark 1'));
   });
 
   it('keeps the form of a reply while other replies arrive and the list changes', async () => {
@@ -104,8 +106,10 @@ describe('forms and live updates', () => {
     const rest = within(await screen.findByRole('region', { name: 'Unsaved text' }));
     expect(rest.getByText('Mark 1 on page 1 was deleted. Your text was not saved.')).toBeDefined();
     expect(rest.getByLabelText('Your text')).toHaveProperty('value', 'A long answer');
+    expect(document.activeElement).toBe(rest.getByLabelText('Your text'));
     await user.click(rest.getByRole('button', { name: 'Discard text' }));
     expect(screen.queryByRole('region', { name: 'Unsaved text' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Comments' }));
   });
 
   it('keeps the form of a discussion that is resolved elsewhere while the filter hides resolved ones', async () => {
@@ -283,5 +287,6 @@ describe('changes that need attention', () => {
     await user.click(region.getByRole('button', { name: 'Discard unsent changes' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard changes' }));
     await waitFor(() => expect(threads()).toHaveLength(0));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Comments' }));
   });
 });

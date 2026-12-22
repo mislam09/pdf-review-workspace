@@ -24,10 +24,14 @@ export function CommentsButton({ count, isOpen, onToggle, ref }: CommentsButtonP
       aria-expanded={isOpen}
       onClick={onToggle}
     >
-      <span className={styles.count}>
-        {isWriting ? <Pencil size={16} aria-hidden="true" /> : <MessageSquareText size={16} aria-hidden="true" />}
-        {count}
-      </span>
+      {isWriting ? (
+        <Pencil size={17} aria-hidden="true" />
+      ) : (
+        <span className={styles.count}>
+          <MessageSquareText size={16} aria-hidden="true" />
+          {count.toLocaleString()}
+        </span>
+      )}
       <span className={styles.caption}>{isWriting ? 'Unsaved' : 'Comments'}</span>
     </Button>
   );
