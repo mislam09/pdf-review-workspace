@@ -55,7 +55,10 @@ public static class ReviewEndpoints
     {
         try
         {
-            if (request.HasJsonContentType() && await request.ReadFromJsonAsync<OperationsRequest>(cancellationToken) is { } batch)
+            // The serializer checks every property for null but not the elements of a list.
+            if (request.HasJsonContentType()
+                && await request.ReadFromJsonAsync<OperationsRequest>(cancellationToken) is { } batch
+                && !batch.Operations.Contains(null!))
             {
                 return batch;
             }

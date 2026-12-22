@@ -1,0 +1,123 @@
+using PdfReviewWorkspace.Api.Review;
+using PdfReviewWorkspace.Tests.Support;
+using static PdfReviewWorkspace.Tests.Support.TestOperation;
+
+namespace PdfReviewWorkspace.Tests.Integration;
+
+/// <summary>Requests that really overlap: they run in parallel through the whole server against PostgreSQL.</summary>
+public sealed class ConcurrencyTests(TestApp app) : IClassFixture<TestApp>
+{
+    [Fact]
+    public async Task ParallelWritersGetGaplessUniqueSequences()
+    {
+        const int batchesPerWriter = 20;
+        var shared = await SharedDocument.CreateAsync(app);
+        ApiClient[] writers = [shared.Owner, shared.Reviewer];
+
+        var responses = await Task.WhenAll(writers.SelectMany(writer => Enumerable.Range(0, batchesPerWriter).Select(_ =>
+        {
+            var mark = Guid.NewGuid();
+            return Task.Run(() => writer.ApplyAsync(shared.Id, Note(mark), Edit(mark, 1), Reply(mark)));
+        })));
+
+        var results = responses.SelectMany(response => response.Results).ToList();
+        Assert.All(results, result => Assert.Equal(OperationStatus.Accepted, result.Status));
+        var expected = Enumerable.Range(1, writers.Length * batchesPerWriter * 3).Select(number => (long)number).ToList();
+        Assert.Equal(expected, results.Select(result => result.Sequence!.Value).Order());
+
+        var changes = (await shared.Viewer.GetChangesAsync(shared.Id)).Changes;
+        Assert.Equal(expected, changes.Select(change => change.Sequence));
+        Assert.Equal(results.ToDictionary(result => result.Sequence!.Value, result => result.OpId), changes.ToDictionary(change => change.Sequence, change => change.OpId));
+    }
+
+    [Fact]
+    public async Task OnlyOneOfManyEditsOfTheSameRevisionWins()
+    {
+        var shared = await SharedDocument.CreateAsync(app);
+        var mark = Guid.NewGuid();
+        await shared.Reviewer.ApplyAsync(shared.Id, Note(mark));
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 20).Select(number =>
+            Task.Run(async () => (Text: $"Edit {number}", Result: (await shared.Reviewer.ApplyAsync(shared.Id, Edit(mark, 1, $"Edit {number}"))).OnlyResult()))));
+
+        var winner = Assert.Single(responses, response => response.Result.Status == OperationStatus.Accepted);
+        winner.Result.IsAccepted(2);
+        foreach (var loser in responses.Where(response => response.Text != winner.Text))
+        {
+            Assert.Equal((winner.Text, 2), (loser.Result.IsConflict(ResultCode.StaleRevision).Annotation!.Body, loser.Result.Current!.Annotation!.Revision));
+        }
+
+        Assert.Equal(winner.Text, Assert.Single((await shared.Owner.GetSnapshotAsync(shared.Id)).Annotations).Body);
+    }
+
+    [Fact]
+    public async Task SameOperationSentInParallelIsAppliedOnce()
+    {
+        var shared = await SharedDocument.CreateAsync(app);
+        var operation = Note();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => Task.Run(async () => (await shared.Reviewer.ApplyAsync(shared.Id, operation)).OnlyResult())));
+
+        Assert.All(results, result => Assert.Equal((OperationStatus.Accepted, 1L, 1), (result.Status, result.Sequence!.Value, result.Revision!.Value)));
+        Assert.Single(results, result => !result.Replayed);
+        Assert.Single((await shared.Owner.GetSnapshotAsync(shared.Id)).Annotations);
+    }
+
+    [Fact]
+    public async Task EditAndDeletionAtTheSameTimeNeverKeepADeletedMark()
+    {
+        var shared = await SharedDocument.CreateAsync(app);
+        var marks = Enumerable.Range(0, 15).Select(_ => Guid.NewGuid()).ToList();
+        await shared.Reviewer.ApplyAsync(shared.Id, [.. marks.Select(mark => Note(mark))]);
+
+        await Task.WhenAll(marks.Select(async mark =>
+        {
+            var edit = Task.Run(async () => (await shared.Reviewer.ApplyAsync(shared.Id, Edit(mark, 1))).OnlyResult());
+            var delete = Task.Run(async () => (await shared.Owner.ApplyAsync(shared.Id, Delete(mark, 1))).OnlyResult());
+            var (edited, deleted) = (await edit, await delete);
+            if (edited.Status == OperationStatus.Accepted)
+            {
+                // The owner decided about a version that no longer existed, and is asked again.
+                deleted.IsConflict(ResultCode.StaleRevision);
+            }
+            else
+            {
+                edited.IsConflict(ResultCode.EntityDeleted);
+                deleted.IsAccepted(2);
+            }
+        }));
+    }
+
+    [Fact]
+    public async Task SnapshotsTakenDuringWritesAreConsistent()
+    {
+        var shared = await SharedDocument.CreateAsync(app);
+        var writer = Task.Run(async () =>
+        {
+            for (var i = 0; i < 60; i++)
+            {
+                // Two sequences per batch, one of each kind. Seeing half a batch would break the sums below.
+                var mark = Guid.NewGuid();
+                await shared.Reviewer.ApplyAsync(shared.Id, Note(mark), Reply(mark));
+            }
+        }, TestContext.Current.CancellationToken);
+
+        var observed = new List<long>();
+        while (!writer.IsCompleted)
+        {
+            var snapshot = await shared.Viewer.GetSnapshotAsync(shared.Id);
+            Assert.Equal(snapshot.Sequence, snapshot.Document.LatestSequence);
+            Assert.Equal(snapshot.Sequence, snapshot.Annotations.Count + snapshot.Replies.Count);
+            Assert.Equal(snapshot.Annotations.Count, snapshot.Replies.Count);
+            Assert.Equal(snapshot.Annotations.Count, snapshot.Document.OpenThreads);
+            observed.Add(snapshot.Sequence);
+
+            // What was missing in the snapshot is exactly what follows its sequence.
+            var next = await shared.Viewer.GetChangesAsync(shared.Id, snapshot.Sequence);
+            Assert.Equal(Enumerable.Range(1, next.Changes.Count).Select(offset => snapshot.Sequence + offset), next.Changes.Select(change => change.Sequence));
+        }
+
+        await writer;
+        Assert.True(observed.Distinct().Count() > 3, "The snapshots did not overlap with the writes, so the test proved nothing.");
+    }
+}
