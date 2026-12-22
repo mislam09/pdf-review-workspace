@@ -7,11 +7,11 @@ import styles from './StorageFooter.module.css';
 
 const HOSTING_GUIDE = 'https://github.com/mislam09/pdf-review-workspace/blob/main/docs/deployment.md';
 
-/** Facts about storage as reported by the browser. `version` changes when documents do. */
-export function StorageFooter({ version }: { readonly version: unknown }) {
+/** Facts about storage as reported by the browser. They are read again when `documents` changes. */
+export function StorageFooter({ documents }: { readonly documents: unknown }) {
   const { online } = useServices();
-  const facts = useStorageFacts(version);
   const { worksOffline } = useOfflineSupport();
+  const facts = useStorageFacts(documents, worksOffline);
   return (
     <footer className={styles.footer}>
       {facts && (

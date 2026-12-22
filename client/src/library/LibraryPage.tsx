@@ -83,7 +83,7 @@ export function LibraryPage({ importer }: { readonly importer: Importer }) {
       )}
       {online && <SharedDocuments key={account?.user.id ?? 'none'} account={account} online={online} />}
 
-      <StorageFooter version={localEntries} />
+      <StorageFooter documents={localEntries} />
       {isDragging && (
         <div className={styles.dropArea} aria-hidden="true">
           <p>Drop PDF files to open them</p>

@@ -16,8 +16,11 @@ async function readStorageFacts(): Promise<StorageFacts> {
   return { usedBytes: estimate?.usedBytes ?? null, isPersistent };
 }
 
-/** Reads the facts again whenever `version` changes. Null until the browser has answered. */
-export function useStorageFacts(version: unknown): StorageFacts | null {
+/**
+ * Reads the facts again when the documents change and when the application itself has been
+ * stored for offline use, which takes several megabytes. Null until the browser has answered.
+ */
+export function useStorageFacts(documents: unknown, worksOffline: boolean): StorageFacts | null {
   const [facts, setFacts] = useState<StorageFacts | null>(null);
   useEffect(() => {
     let isCurrent = true;
@@ -28,7 +31,7 @@ export function useStorageFacts(version: unknown): StorageFacts | null {
     return () => {
       isCurrent = false;
     };
-  }, [version]);
+  }, [documents, worksOffline]);
   return facts;
 }
 
