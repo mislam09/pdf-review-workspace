@@ -134,7 +134,7 @@ function describeChoices(item: AttentionItem, waitingReplies: number): Choice[] 
   const { options, mine, entityType } = item;
   const isReply = entityType === 'reply';
   const touched = touchedParts(item);
-  const replies = waitingReplies > 0 ? ` and your ${count(waitingReplies, 'reply', 'replies')} to it` : '';
+  const replies = waitingReplies > 0 ? ` and ${count(waitingReplies, 'reply', 'replies')} to it` : '';
 
   const reapply = (): string => {
     if (mine === null) return `Deletes the ${isReply ? 'reply' : 'mark'} for everyone, with what the server has now.`;
@@ -148,7 +148,7 @@ function describeChoices(item: AttentionItem, waitingReplies: number): Choice[] 
     {
       option: 'keepServer',
       label: 'Keep the server version',
-      consequence: mine === null ? `The ${isReply ? 'reply' : 'mark'} is not deleted.` : 'Your version is deleted from this device.',
+      consequence: mine === null ? `The ${isReply ? 'reply' : 'mark'} is not deleted.` : 'Deletes your version from this device.',
     },
     { option: 'reapply', label: 'Use my version', consequence: reapply() },
     {
@@ -162,7 +162,7 @@ function describeChoices(item: AttentionItem, waitingReplies: number): Choice[] 
     {
       option: 'discard',
       label: 'Discard my change',
-      consequence: mine === null ? 'Nothing is lost.' : `Your version${replies} is deleted from this device for good.`,
+      consequence: mine === null ? 'Nothing is lost.' : `Deletes your version${replies} from this device for good.`,
     },
   ];
   return choices.filter(({ option }) => options[option]);
