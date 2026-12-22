@@ -45,7 +45,7 @@ public sealed record ApiProblem(
         new(DefaultTitle, StatusCodes.Status429TooManyRequests, "rate_limited", "Too many requests in a short time. Wait a moment and try again.");
 
     public static ApiProblem Internal { get; } =
-        new(DefaultTitle, StatusCodes.Status500InternalServerError, "internal_error", "Something went wrong on the server. Nothing was changed by this request.");
+        new(DefaultTitle, StatusCodes.Status500InternalServerError, "internal_error", "Something went wrong on the server. If you were changing something, check whether it was saved.");
 
     public static ApiProblem TemporarilyUnavailable { get; } =
         new(DefaultTitle, StatusCodes.Status503ServiceUnavailable, "temporarily_unavailable", "The server cannot reach its database right now. Try again shortly.");
