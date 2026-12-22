@@ -25,12 +25,14 @@ public sealed class DocumentAccess(AppDbContext db)
     }
 
     /// <summary>
-    /// Locks the document row until the current transaction ends, then checks membership. Every
-    /// write to a document, its members or its review data goes through here first, so a role that
-    /// was read under the lock cannot change before the write is committed.
+    /// Locks the document row until the current transaction ends and returns it with the caller's
+    /// role. Every write to a document, its members or its review data goes through here first, so
+    /// a role that was read under the lock cannot change before the write is committed.
     /// </summary>
     public async Task<LockedDocument> LockAsync(Guid documentId, Guid userId, CancellationToken cancellationToken)
     {
+        // Checked before waiting as well, so that nobody else can queue for the lock and hold up the members.
+        await RequireMemberAsync(documentId, userId, cancellationToken);
         var document = await LockRowAsync(documentId, cancellationToken)
             ?? throw new ApiException(ApiProblem.DocumentUnavailable);
         return new LockedDocument(document, await RequireMemberAsync(documentId, userId, cancellationToken));

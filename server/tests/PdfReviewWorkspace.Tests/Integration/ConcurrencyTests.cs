@@ -124,6 +124,92 @@ public sealed class ConcurrencyTests(PostgresServer postgres, TestApp app) : ICl
     }
 
     [Fact]
+    public async Task MemberRemovedWhileTheirBatchWaitsForTheLockIsRefused()
+    {
+        var shared = await SharedDocument.CreateAsync(app);
+        await using var competing = await CompetingTransaction.LockAsync(app, shared.Id);
+
+        var sending = shared.Reviewer.SendOperationsAsync(shared.Id, Note());
+        await competing.CommitWhileSomeoneWaitsAsync($"DELETE FROM document_members WHERE document_id = '{shared.Id}' AND user_id = '{shared.Reviewer.User.Id}'");
+
+        await sending.ShouldBeProblemAsync(404, "document_unavailable");
+        Assert.Equal(0, (await shared.Owner.GetSnapshotAsync(shared.Id)).Sequence);
+    }
+
+    [Fact]
+    public async Task BatchThatWaitedContinuesTheSequenceItFinds()
+    {
+        var shared = await SharedDocument.CreateAsync(app);
+        await using var competing = await CompetingTransaction.LockAsync(app, shared.Id);
+
+        var sending = shared.Reviewer.ApplyAsync(shared.Id, Note());
+        await competing.CommitWhileSomeoneWaitsAsync($"UPDATE documents SET latest_sequence = 41 WHERE id = '{shared.Id}'");
+
+        Assert.Equal(42, (await sending).OnlyResult().Sequence);
+    }
+
+    [Fact]
+    public async Task DocumentDeletedWhileABatchWaitsIsReportedAsGone()
+    {
+        var shared = await SharedDocument.CreateAsync(app);
+        await using var competing = await CompetingTransaction.LockAsync(app, shared.Id);
+
+        var sending = shared.Reviewer.SendOperationsAsync(shared.Id, Note());
+        await competing.CommitWhileSomeoneWaitsAsync($"DELETE FROM documents WHERE id = '{shared.Id}'");
+
+        await sending.ShouldBeProblemAsync(404, "document_unavailable");
+    }
+
+    [Fact]
+    public async Task InvitationRevokedWhileItsAcceptanceWaitsStaysRevoked()
+    {
+        var shared = await SharedDocument.CreateAsync(app);
+        var token = await shared.Owner.InviteAsync(shared.Id, DocumentRole.Reviewer);
+        await using var competing = await CompetingTransaction.LockAsync(app, shared.Id);
+
+        var accepting = shared.Outsider.AcceptAsync(token);
+        await competing.CommitWhileSomeoneWaitsAsync($"UPDATE invitations SET revoked_at = now() WHERE document_id = '{shared.Id}' AND accepted_at IS NULL");
+
+        await accepting.ShouldBeProblemAsync(410, "invitation_revoked");
+        await shared.Outsider.GetAsync($"/api/documents/{shared.Id}").ShouldBeProblemAsync(404, "document_unavailable");
+    }
+
+    [Fact]
+    public async Task PublicationCompletedWhileItsCancellationWaitsIsKept()
+    {
+        using var owner = await app.CreateClient().RegisterAsync();
+        var document = await ApiClient.ReadAsync<DocumentDto>(await owner.UploadAsync(RepositoryFiles.ReadPdf("text-mixed-sizes.pdf")));
+        await using var competing = await CompetingTransaction.LockAsync(app, document.Id);
+
+        var cancelling = owner.SendAsync(HttpMethod.Delete, $"/api/documents/{document.Id}?onlyIfUnpublished=true");
+        await competing.CommitWhileSomeoneWaitsAsync($"UPDATE documents SET published_at = now() WHERE id = '{document.Id}'");
+
+        await cancelling.ShouldBeProblemAsync(409, "already_published");
+    }
+
+    [Fact]
+    public async Task OutsidersNeverQueueForTheLockOfAForeignDocument()
+    {
+        var shared = await SharedDocument.CreateAsync(app);
+        await using var competing = await CompetingTransaction.LockAsync(app, shared.Id);
+
+        // Waiting would tell them that the document exists and is busy, and would hold up its members in turn.
+        foreach (var (method, path, body) in new (HttpMethod, string, object?)[]
+        {
+            (HttpMethod.Delete, "", null),
+            (HttpMethod.Patch, "", new { title = "Mine now" }),
+            (HttpMethod.Post, "/operations", new { operations = new[] { Note() } }),
+            (HttpMethod.Post, "/publish/complete", null),
+            (HttpMethod.Post, "/invitations", new { role = "viewer" }),
+        })
+        {
+            await shared.Outsider.SendAsync(method, $"/api/documents/{shared.Id}{path}", body)
+                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
+                .ShouldBeProblemAsync(404, "document_unavailable");
+        }
+    }
+
+    [Fact]
     public async Task UploadWhoseCommitWasInDoubtKeepsItsFile()
     {
         await using var link = new DatabaseLink(await postgres.CreateDatabaseAsync());
