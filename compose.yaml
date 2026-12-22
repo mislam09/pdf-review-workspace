@@ -62,6 +62,9 @@ services:
         condition: service_healthy
     environment:
       Secrets__Directory: /run/secrets/app
+      # The database driver would otherwise look for Kerberos first and log an error, because the
+      # image does not contain it.
+      PGGSSENCMODE: disable
     volumes:
       # Uploaded PDFs and the keys that protect sign-in cookies.
       - app-data:/data

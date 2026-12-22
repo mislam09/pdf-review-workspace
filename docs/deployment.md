@@ -4,10 +4,13 @@ This page is for people who can use Docker but do not know this project. The ser
 sharing and synchronization to the PDF reader. It consists of two containers: the application and
 a PostgreSQL database.
 
-You need Docker Engine 25 or later with Docker Compose 2.24 or later, about 3 GB of free disk space
-for the first build, and about 1 GB of memory. Everything on this page was tried with Docker
-Compose 5.8 on macOS (Apple silicon, Colima) unless it says otherwise. The backup scripts were also
-tried in Alpine and Ubuntu Linux.
+You need Docker Engine 25 or later with Docker Compose 2.24 or later, and about 4 GB of free disk
+space for the first build. The two containers use about 150 MB of memory when idle. Checking an
+uploaded PDF can take up to 512 MB more, and two are checked at the same time.
+
+The commands on this page were run on macOS (Apple silicon) with Colima, Docker Engine 29.5 and
+Compose 5.8. The backup scripts were also run in Alpine and Ubuntu Linux. Windows was not tested;
+the scripts need a Linux shell there, such as WSL.
 
 ## Start it on one computer
 
@@ -17,12 +20,12 @@ cd pdf-review-workspace
 docker compose up --detach --build --wait
 ```
 
-The first start builds the application, which takes a few minutes. The command returns when the
-server is ready. Then open <http://localhost:8090> and create an account.
+The first start downloads the build tools and builds the application, which can take several
+minutes. The command returns when the server is ready. Then open <http://localhost:8090> and create an account.
 
 Nothing has to be configured. The first start generates a random database password and creates the
-tables. The server can only be reached from the computer it runs on; [use it from other
-computers](#put-it-on-the-internet-with-https) explains how to change that.
+tables. The server can only be reached from the computer it runs on; the section about
+[HTTPS](#put-it-on-the-internet-with-https) explains how to change that.
 
 If port 8090 is in use, choose another one before the start:
 
@@ -73,8 +76,8 @@ Then apply it:
 docker compose up --detach --wait
 ```
 
-The server checks its settings when it starts. With an invalid value it stops, and
-`docker compose logs app` names the setting.
+The server checks its settings when it starts. If a value is invalid, this command reports that the
+`app` container is unhealthy, and `docker compose logs app` names the setting.
 
 ### Limits and quotas
 
@@ -112,7 +115,7 @@ itself for edits. The counters are kept in memory and start again with the serve
 | `PdfInspection__MemoryLimitMegabytes` | `512` | Most memory for checking one PDF |
 | `Storage__CleanupInterval` | `01:00:00` | How often leftovers of failed uploads are removed |
 | `Storage__OrphanMinimumAge` | `06:00:00` | How old leftovers must be. At least one hour. |
-| `Logging__LogLevel__Default` | `Information` | `Warning` logs less |
+| `Logging__LogLevel__Microsoft.AspNetCore.HttpLogging` | `Information` | `Warning` leaves out the line for every request |
 | `AllowedHosts` | `localhost;127.0.0.1;[::1]` | Host names the server answers to |
 | `Hosting__Https` | `false` | Secure cookies and HSTS. The HTTPS setup below switches it on. |
 | `Hosting__KnownNetworks__0`, `Hosting__KnownProxies__0` | none | Reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` headers are believed |
@@ -249,7 +252,7 @@ it, because they do not know who issued it.
 cat >> .env <<'SETTINGS'
 COMPOSE_FILE=compose.yaml:deploy/compose.https.yaml
 PUBLIC_HOST=review.localhost
-HTTP_PORT=8080
+HTTP_PORT=8081
 HTTPS_PORT=8443
 SETTINGS
 docker compose up --detach --build --wait
