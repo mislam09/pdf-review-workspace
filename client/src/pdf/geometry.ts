@@ -120,6 +120,24 @@ export function quadToCssPolygon(viewport: PageViewportLike, quad: Quad): CssPoi
   return quadCorners(quad).map((corner) => pdfPointToCss(viewport, corner));
 }
 
+/** Moves the sides of a parallelogram outwards, to draw a frame around a mark. */
+export function expandPolygon(corners: readonly CssPoint[], distanceOut: number): CssPoint[] {
+  const [topLeft, topRight, bottomRight, bottomLeft] = corners;
+  if (!topLeft || !topRight || !bottomRight || !bottomLeft) return [...corners];
+  const step = (from: CssPoint, to: CssPoint): CssPoint => {
+    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+    return { x: ((to.x - from.x) / length) * distanceOut, y: ((to.y - from.y) / length) * distanceOut };
+  };
+  const across = step(topLeft, topRight);
+  const down = step(topLeft, bottomLeft);
+  return [
+    { x: topLeft.x - across.x - down.x, y: topLeft.y - across.y - down.y },
+    { x: topRight.x + across.x - down.x, y: topRight.y + across.y - down.y },
+    { x: bottomRight.x + across.x + down.x, y: bottomRight.y + across.y + down.y },
+    { x: bottomLeft.x - across.x + down.x, y: bottomLeft.y - across.y + down.y },
+  ];
+}
+
 /* ---------------------------------------------------------------- text selection */
 
 /** Boxes belong to one line when they share at least this part of the smaller one's height. */
@@ -134,7 +152,8 @@ interface LineBox extends CssRect {
   readonly order: number;
 }
 
-function rotatePoint({ x, y }: CssPoint, degrees: number): CssPoint {
+/** Rotates about the page's top-left corner; positive angles turn clockwise on screen. */
+export function rotatePoint({ x, y }: CssPoint, degrees: number): CssPoint {
   if (degrees === 0) return { x, y };
   const radians = (degrees * Math.PI) / 180;
   const cos = Math.cos(radians);

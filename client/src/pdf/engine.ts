@@ -20,6 +20,8 @@ export interface PdfHandle {
   /** Title from the file's own metadata, or null when it has none. */
   readonly title: string | null;
   getPage(pageIndex: number): Promise<PDFPageProxy>;
+  /** Displayed size in points, with the page's own rotation applied. Pages can differ. */
+  getPageSize(pageIndex: number): Promise<{ readonly width: number; readonly height: number }>;
   /** The text layer and the search index both use this, so their item numbers agree. */
   getTextContent(pageIndex: number): Promise<PdfTextContent>;
   destroy(): Promise<void>;
@@ -75,6 +77,10 @@ export async function openPdf(bytes: Uint8Array): Promise<PdfHandle> {
       pageCount: pdf.numPages,
       title,
       getPage: (pageIndex) => pdf.getPage(pageIndex + 1),
+      getPageSize: async (pageIndex) => {
+        const { width, height } = (await pdf.getPage(pageIndex + 1)).getViewport({ scale: 1 });
+        return { width, height };
+      },
       getTextContent: async (pageIndex) => (await pdf.getPage(pageIndex + 1)).getTextContent(),
       destroy: () => task.destroy(),
     };

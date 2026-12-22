@@ -1,0 +1,236 @@
+/*
+ * Layers of a page, from back to front: canvas, colour of marks, search results, text,
+ * outlines and numbers of marks, drawing surface. They are stacked by their order in the
+ * document. None of them may get a z-index, because that would stop the tints from
+ * blending with the canvas.
+ */
+
+.page {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  width: var(--page-width);
+  height: var(--page-height);
+  background: #ffffff;
+  color: #1b2126;
+}
+
+.page[data-over-mark] :is(.text, .textLayer *) {
+  cursor: pointer;
+}
+
+.canvas,
+.text,
+.tints,
+.searchMatches,
+.marks,
+.drawing,
+.drawing svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.text[hidden] {
+  display: none;
+}
+
+.canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tints,
+.searchMatches {
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------------- text layer */
+
+/*
+ * What PDF.js's TextLayer expects from its stylesheet: it positions each run of text in
+ * percent and supplies --font-height, --scale-x and --rotate.
+ */
+.textLayer {
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--page-width);
+  height: var(--page-height);
+  overflow: clip;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  text-size-adjust: none;
+  /* Glyph widths grow evenly with the zoom instead of snapping to whole pixels. */
+  text-rendering: geometricPrecision;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+}
+
+.textLayer:is([data-main-rotation='90'], [data-main-rotation='270']) {
+  width: var(--page-height);
+  height: var(--page-width);
+}
+
+.textLayer[data-main-rotation='90'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.textLayer[data-main-rotation='180'] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.textLayer[data-main-rotation='270'] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
+.textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+  user-select: text;
+}
+
+.textLayer span {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(calc(1 / var(--min-font-size)));
+}
+
+.textLayer ::selection {
+  background: color-mix(in srgb, AccentColor, transparent 65%);
+  color: transparent;
+}
+
+.page[data-tool='highlight'] .textLayer ::selection {
+  background: color-mix(in srgb, var(--mark-color), transparent 45%);
+}
+
+.textLayer br::selection {
+  background: transparent;
+}
+
+/*
+ * While text is being selected this covers the empty parts of the page. Without it, moving
+ * the pointer off the text would extend the selection to the end of the page.
+ */
+.endOfContent {
+  position: absolute;
+  inset: 100% 0 0;
+  cursor: default;
+  user-select: none;
+}
+
+.selecting .endOfContent {
+  top: 0;
+}
+
+.textLayer span {
+  z-index: 1;
+}
+
+/* --------------------------------------------------------------------------- marks */
+
+.marks {
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+}
+
+.mark {
+  outline: none;
+}
+
+.number {
+  fill: #1b2126;
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.frame {
+  fill: none;
+  stroke: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.mark[data-hovered] .frame {
+  stroke: #56616b;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.mark[aria-pressed='true'] .frame {
+  stroke: #1b2126;
+  stroke-dasharray: none;
+}
+
+.mark:focus-visible .frame {
+  stroke: var(--accent, #0b5c6b);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+
+.searchMatches path {
+  fill: #0b5c6b;
+  fill-opacity: 0.16;
+}
+
+.searchMatches path[data-active] {
+  fill-opacity: 0.34;
+  stroke: #0b5c6b;
+  stroke-width: 2;
+}
+
+/* ------------------------------------------------------------------------- drawing */
+
+.drawing {
+  cursor: crosshair;
+  /* The gesture draws; it must not scroll the page at the same time. */
+  touch-action: none;
+  user-select: none;
+}
+
+.drawing:focus-visible {
+  outline: 2px solid var(--accent, #0b5c6b);
+  outline-offset: 2px;
+}
+
+.crosshair {
+  fill: none;
+  stroke: #1b2126;
+  stroke-width: 2;
+}
+
+.error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  font: 14px/1.5 system-ui, sans-serif;
+  text-align: center;
+}
+
+.error p {
+  margin: 0;
+}
