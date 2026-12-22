@@ -1,3 +1,5 @@
+using System.Net;
+using PdfReviewWorkspace.Api.Documents;
 using PdfReviewWorkspace.Api.Review;
 using PdfReviewWorkspace.Tests.Support;
 using static PdfReviewWorkspace.Tests.Support.TestOperation;
@@ -5,7 +7,7 @@ using static PdfReviewWorkspace.Tests.Support.TestOperation;
 namespace PdfReviewWorkspace.Tests.Integration;
 
 /// <summary>Requests that really overlap: they run in parallel through the whole server against PostgreSQL.</summary>
-public sealed class ConcurrencyTests(TestApp app) : IClassFixture<TestApp>
+public sealed class ConcurrencyTests(PostgresServer postgres, TestApp app) : IClassFixture<TestApp>
 {
     [Fact]
     public async Task ParallelWritersGetGaplessUniqueSequences()
@@ -119,5 +121,43 @@ public sealed class ConcurrencyTests(TestApp app) : IClassFixture<TestApp>
 
         await writer;
         Assert.True(observed.Distinct().Count() > 3, "The snapshots did not overlap with the writes, so the test proved nothing.");
+    }
+
+    [Fact]
+    public async Task UploadWhoseCommitWasInDoubtKeepsItsFile()
+    {
+        await using var link = new DatabaseLink(await postgres.CreateDatabaseAsync());
+        await using var distant = await TestApp.StartAsync(postgres, ("ConnectionStrings:Default", link.ConnectionString));
+        using var client = await distant.CreateClient().RegisterAsync();
+        var (pdf, publishKey) = (RepositoryFiles.ReadPdf("text-mixed-sizes.pdf"), Guid.NewGuid());
+
+        link.LoseTheAnswerToTheNextCommit();
+        await client.UploadAsync(pdf, publishKey).ShouldBeProblemAsync(503, "temporarily_unavailable");
+
+        // The database did commit, so the retry finds the document, and the document has its file.
+        var retried = await client.UploadAsync(pdf, publishKey);
+        Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
+        var document = await ApiClient.ReadAsync<DocumentDto>(retried);
+        var download = await client.GetAsync($"/api/documents/{document.Id}/file");
+        Assert.Equal(pdf, await download.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task BatchWhoseCommitWasInDoubtIsAppliedOnce()
+    {
+        await using var link = new DatabaseLink(await postgres.CreateDatabaseAsync());
+        await using var distant = await TestApp.StartAsync(postgres, ("ConnectionStrings:Default", link.ConnectionString));
+        using var client = await distant.CreateClient().RegisterAsync();
+        var document = await client.PublishAsync();
+        TestOperation[] batch = [Note(), Note()];
+
+        link.LoseTheAnswerToTheNextCommit();
+        await client.SendOperationsAsync(document.Id, batch).ShouldBeProblemAsync(503, "temporarily_unavailable");
+        // Sent again while the first commit may still be on its way. The document lock makes it wait for the outcome.
+        var retried = await client.ApplyAsync(document.Id, batch);
+
+        Assert.All(retried.Results, result => Assert.True(result.Replayed));
+        Assert.Equal(new long?[] { 1, 2 }, retried.Results.Select(result => result.Sequence));
+        Assert.Equal(2, (await client.GetSnapshotAsync(document.Id)).Annotations.Count);
     }
 }

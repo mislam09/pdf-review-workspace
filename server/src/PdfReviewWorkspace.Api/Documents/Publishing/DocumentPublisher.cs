@@ -1,7 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Npgsql;
 using PdfReviewWorkspace.Api.Documents.Inspection;
 using PdfReviewWorkspace.Api.Infrastructure;
 using PdfReviewWorkspace.Api.Persistence;
@@ -70,7 +69,7 @@ public sealed partial class DocumentPublisher(
 
         // One publication per account at a time from here on. Without the lock, two uploads could
         // each find room for themselves in the quota, or both miss the other's publish key.
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {ownerId} FOR NO KEY UPDATE", cancellationToken);
+        await LockAccountAsync(db, ownerId, cancellationToken);
         if (await FindPublishedAsync(ownerId, metadata, cancellationToken) is { } existing)
         {
             return new PublishResult(existing, Created: false);
@@ -106,13 +105,16 @@ public sealed partial class DocumentPublisher(
         }
         catch
         {
-            await DeleteUnlessCommittedAsync(document.Id);
+            await DeleteUnlessCommittedAsync(document.Id, ownerId);
             throw;
         }
 
         LogPublished(document.Id, ownerId, document.PageCount, document.SizeBytes);
         return new PublishResult(document.Id, Created: true);
     }
+
+    private static async Task LockAccountAsync(AppDbContext context, Guid ownerId, CancellationToken cancellationToken) =>
+        await context.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {ownerId} FOR NO KEY UPDATE", cancellationToken);
 
     /// <summary>Returns the document this publish key already produced. Throws when it was used for other bytes.</summary>
     private async Task<Guid?> FindPublishedAsync(Guid ownerId, PublishMetadata metadata, CancellationToken cancellationToken)
@@ -149,21 +151,26 @@ public sealed partial class DocumentPublisher(
     }
 
     /// <summary>
-    /// Undoes the file move after a failed commit. An error during commit does not prove that
-    /// nothing was committed, because the connection may have broken just after. So the row decides.
+    /// Undoes the file move after a failed commit. An error during commit does not prove that nothing
+    /// was committed: when the connection breaks, the database may carry the commit out regardless,
+    /// even a little later. That transaction still holds the account lock, so waiting for the lock
+    /// means waiting for its outcome. Only then does the row, or its absence, say what happened.
     /// </summary>
-    private async Task DeleteUnlessCommittedAsync(Guid documentId)
+    private async Task DeleteUnlessCommittedAsync(Guid documentId, Guid ownerId)
     {
         try
         {
             await using var fresh = await contexts.CreateDbContextAsync();
+            await using var transaction = await fresh.Database.BeginTransactionAsync();
+            await LockAccountAsync(fresh, ownerId, CancellationToken.None);
             if (!await fresh.Documents.AnyAsync(document => document.Id == documentId))
             {
                 storage.Delete(documentId);
             }
         }
-        catch (NpgsqlException exception)
+        catch (Exception exception)
         {
+            // Whatever went wrong here, the caller has to report the failed commit and not this.
             LogLeftForCleanup(exception, documentId);
         }
     }
