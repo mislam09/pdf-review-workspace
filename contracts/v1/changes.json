@@ -1,0 +1,104 @@
+{
+  "changes": [
+    {
+      "sequence": 4,
+      "opId": "0190c0de-0000-7000-8000-000000000054",
+      "entityType": "reply",
+      "annotation": null,
+      "reply": {
+        "id": "0190c0de-0000-7000-8000-000000000030",
+        "annotationId": "0190c0de-0000-7000-8000-000000000020",
+        "body": "Added in the glossary.",
+        "authorId": "0190c0de-0000-7000-8000-000000000002",
+        "authorName": "Reviewer – 审阅者",
+        "createdAt": "2026-01-05T09:04:00.000Z",
+        "updatedAt": "2026-01-05T09:04:00.000Z",
+        "revision": 1,
+        "deleted": false
+      },
+      "at": "2026-01-05T09:04:00.000Z"
+    },
+    {
+      "sequence": 5,
+      "opId": "0190c0de-0000-7000-8000-000000000055",
+      "entityType": "annotation",
+      "annotation": {
+        "id": "0190c0de-0000-7000-8000-000000000021",
+        "pageIndex": 2,
+        "color": "blue",
+        "body": "",
+        "quote": null,
+        "resolved": true,
+        "authorId": "0190c0de-0000-7000-8000-000000000002",
+        "authorName": "Reviewer – 审阅者",
+        "createdAt": "2026-01-05T09:02:00.000Z",
+        "updatedAt": "2026-01-05T09:05:00.000Z",
+        "revision": 2,
+        "deleted": false,
+        "kind": "area",
+        "geometry": {
+          "quad": [
+            100,
+            400,
+            260,
+            400,
+            260,
+            300,
+            100,
+            300
+          ]
+        }
+      },
+      "reply": null,
+      "at": "2026-01-05T09:05:00.000Z"
+    },
+    {
+      "sequence": 6,
+      "opId": "0190c0de-0000-7000-8000-000000000056",
+      "entityType": "annotation",
+      "annotation": {
+        "id": "0190c0de-0000-7000-8000-000000000020",
+        "pageIndex": 0,
+        "color": "yellow",
+        "body": "",
+        "quote": null,
+        "resolved": false,
+        "authorId": "0190c0de-0000-7000-8000-000000000001",
+        "authorName": "Owner",
+        "createdAt": "2026-01-05T09:01:00.000Z",
+        "updatedAt": "2026-01-05T09:09:00.000Z",
+        "revision": 2,
+        "deleted": true,
+        "kind": "highlight",
+        "geometry": {
+          "quads": [
+            [
+              72,
+              712.5,
+              210.25,
+              712.5,
+              210.25,
+              698,
+              72,
+              698
+            ],
+            [
+              72,
+              696,
+              150,
+              696,
+              150,
+              681.5,
+              72,
+              681.5
+            ]
+          ]
+        }
+      },
+      "reply": null,
+      "at": "2026-01-05T09:09:00.000Z"
+    }
+  ],
+  "latestSequence": 6,
+  "hasMore": false
+}

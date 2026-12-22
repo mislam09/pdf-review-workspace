@@ -1,0 +1,11 @@
+{
+  "title": "Some fields need attention.",
+  "status": 400,
+  "code": "validation_failed",
+  "detail": null,
+  "errors": {
+    "username": [
+      "Use 3 to 32 letters, digits, dots, dashes or underscores."
+    ]
+  }
+}

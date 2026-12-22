@@ -1,0 +1,16 @@
+{
+  "authenticated": true,
+  "user": {
+    "id": "0190c0de-0000-7000-8000-000000000001",
+    "username": "owner.one",
+    "displayName": "Owner"
+  },
+  "limits": {
+    "maxFileBytes": 26214400,
+    "maxPages": 250,
+    "maxEntitiesPerDocument": 10000,
+    "maxOperationsPerBatch": 100,
+    "storageBytesPerUser": 262144000,
+    "documentsPerUser": 20
+  }
+}

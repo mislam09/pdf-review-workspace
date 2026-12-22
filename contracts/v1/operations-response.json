@@ -1,0 +1,59 @@
+{
+  "results": [
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000051",
+      "status": "accepted",
+      "sequence": 1,
+      "revision": 1,
+      "code": null,
+      "message": null,
+      "current": null,
+      "replayed": false
+    },
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000054",
+      "status": "conflict",
+      "sequence": null,
+      "revision": null,
+      "code": "stale_revision",
+      "message": "This mark changed on the server after you last loaded it.",
+      "current": {
+        "entityType": "annotation",
+        "annotation": {
+          "id": "0190c0de-0000-7000-8000-000000000022",
+          "pageIndex": 4,
+          "color": "pink",
+          "body": "مرحبا — проверить 🙂\nsecond line",
+          "quote": null,
+          "resolved": false,
+          "authorId": "0190c0de-0000-7000-8000-000000000002",
+          "authorName": "Reviewer – 审阅者",
+          "createdAt": "2026-01-05T09:03:00.000Z",
+          "updatedAt": "2026-01-05T09:03:00.000Z",
+          "revision": 1,
+          "deleted": false,
+          "kind": "note",
+          "geometry": {
+            "point": [
+              306.5,
+              420.125
+            ]
+          }
+        },
+        "reply": null
+      },
+      "replayed": false
+    },
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000058",
+      "status": "rejected",
+      "sequence": null,
+      "revision": null,
+      "code": "not_permitted",
+      "message": "Only the author can edit this reply.",
+      "current": null,
+      "replayed": true
+    }
+  ],
+  "latestSequence": 6
+}

@@ -1,0 +1,6 @@
+{
+  "title": "The request could not be completed.",
+  "status": 409,
+  "code": "quota_storage_exceeded",
+  "detail": "Publishing this file would exceed your 250 MiB storage limit on this server."
+}

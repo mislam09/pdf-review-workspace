@@ -1,0 +1,18 @@
+{
+  "members": [
+    {
+      "userId": "0190c0de-0000-7000-8000-000000000001",
+      "username": "owner.one",
+      "displayName": "Owner",
+      "role": "owner",
+      "joinedAt": "2026-01-05T09:00:00.000Z"
+    },
+    {
+      "userId": "0190c0de-0000-7000-8000-000000000002",
+      "username": "reviewer.two",
+      "displayName": "Reviewer – 审阅者",
+      "role": "reviewer",
+      "joinedAt": "2026-01-05T09:07:00.000Z"
+    }
+  ]
+}

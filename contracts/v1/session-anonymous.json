@@ -1,0 +1,12 @@
+{
+  "authenticated": false,
+  "user": null,
+  "limits": {
+    "maxFileBytes": 26214400,
+    "maxPages": 250,
+    "maxEntitiesPerDocument": 10000,
+    "maxOperationsPerBatch": 100,
+    "storageBytesPerUser": 262144000,
+    "documentsPerUser": 20
+  }
+}

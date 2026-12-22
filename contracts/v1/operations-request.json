@@ -1,0 +1,137 @@
+{
+  "operations": [
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000051",
+      "entityId": "0190c0de-0000-7000-8000-000000000020",
+      "expectedRevision": 0,
+      "type": "annotation.create",
+      "payload": {
+        "kind": "highlight",
+        "geometry": {
+          "quads": [
+            [
+              72,
+              712.5,
+              210.25,
+              712.5,
+              210.25,
+              698,
+              72,
+              698
+            ],
+            [
+              72,
+              696,
+              150,
+              696,
+              150,
+              681.5,
+              72,
+              681.5
+            ]
+          ]
+        },
+        "pageIndex": 0,
+        "color": "yellow",
+        "body": "Define this term.",
+        "quote": "immutable original"
+      }
+    },
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000052",
+      "entityId": "0190c0de-0000-7000-8000-000000000021",
+      "expectedRevision": 0,
+      "type": "annotation.create",
+      "payload": {
+        "kind": "area",
+        "geometry": {
+          "quad": [
+            100,
+            400,
+            260,
+            400,
+            260,
+            300,
+            100,
+            300
+          ]
+        },
+        "pageIndex": 2,
+        "color": "blue",
+        "body": "",
+        "quote": null
+      }
+    },
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000053",
+      "entityId": "0190c0de-0000-7000-8000-000000000022",
+      "expectedRevision": 0,
+      "type": "annotation.create",
+      "payload": {
+        "kind": "note",
+        "geometry": {
+          "point": [
+            306.5,
+            420.125
+          ]
+        },
+        "pageIndex": 4,
+        "color": "pink",
+        "body": "مرحبا — проверить 🙂\nsecond line",
+        "quote": null
+      }
+    },
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000054",
+      "entityId": "0190c0de-0000-7000-8000-000000000022",
+      "expectedRevision": 1,
+      "type": "annotation.update",
+      "payload": {
+        "color": "green",
+        "body": "Reworded"
+      }
+    },
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000055",
+      "entityId": "0190c0de-0000-7000-8000-000000000021",
+      "expectedRevision": 1,
+      "type": "annotation.setResolved",
+      "payload": {
+        "resolved": true
+      }
+    },
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000056",
+      "entityId": "0190c0de-0000-7000-8000-000000000020",
+      "expectedRevision": 1,
+      "type": "annotation.delete",
+      "payload": {}
+    },
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000057",
+      "entityId": "0190c0de-0000-7000-8000-000000000030",
+      "expectedRevision": 0,
+      "type": "reply.create",
+      "payload": {
+        "annotationId": "0190c0de-0000-7000-8000-000000000021",
+        "body": "Agreed."
+      }
+    },
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000058",
+      "entityId": "0190c0de-0000-7000-8000-000000000030",
+      "expectedRevision": 1,
+      "type": "reply.update",
+      "payload": {
+        "body": "Agreed, with one change."
+      }
+    },
+    {
+      "opId": "0190c0de-0000-7000-8000-000000000059",
+      "entityId": "0190c0de-0000-7000-8000-000000000030",
+      "expectedRevision": 2,
+      "type": "reply.delete",
+      "payload": {}
+    }
+  ]
+}

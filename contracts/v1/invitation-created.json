@@ -1,0 +1,11 @@
+{
+  "invitation": {
+    "id": "0190c0de-0000-7000-8000-000000000040",
+    "role": "reviewer",
+    "status": "pending",
+    "createdAt": "2026-01-05T09:06:00.000Z",
+    "expiresAt": "2026-01-12T09:06:00.000Z",
+    "acceptedByName": null
+  },
+  "token": "dGhpcy1pcy1ub3QtYS1yZWFsLWludml0YXRpb24tdG9rZW4"
+}

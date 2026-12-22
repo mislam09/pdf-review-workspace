@@ -1,0 +1,20 @@
+{
+  "invitations": [
+    {
+      "id": "0190c0de-0000-7000-8000-000000000040",
+      "role": "reviewer",
+      "status": "pending",
+      "createdAt": "2026-01-05T09:06:00.000Z",
+      "expiresAt": "2026-01-12T09:06:00.000Z",
+      "acceptedByName": null
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000041",
+      "role": "viewer",
+      "status": "accepted",
+      "createdAt": "2026-01-05T09:06:00.000Z",
+      "expiresAt": "2026-01-12T09:06:00.000Z",
+      "acceptedByName": "Reader"
+    }
+  ]
+}

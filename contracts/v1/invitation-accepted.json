@@ -1,0 +1,21 @@
+{
+  "document": {
+    "id": "0190c0de-0000-7000-8000-000000000010",
+    "title": "Section 4 draft",
+    "originalName": "section-4.pdf",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sizeBytes": 48213,
+    "pageCount": 5,
+    "ownerId": "0190c0de-0000-7000-8000-000000000001",
+    "ownerName": "Owner",
+    "role": "reviewer",
+    "createdAt": "2026-01-05T09:00:00.000Z",
+    "modifiedAt": "2026-01-05T09:09:00.000Z",
+    "publishedAt": "2026-01-05T09:01:00.000Z",
+    "publishKey": null,
+    "latestSequence": 6,
+    "openThreads": 2,
+    "resolvedThreads": 1
+  },
+  "alreadyMember": false
+}
