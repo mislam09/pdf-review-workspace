@@ -1,0 +1,45 @@
+.field {
+  display: grid;
+  gap: var(--s1);
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+textarea.input {
+  min-height: 76px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.hint {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+
+.error {
+  color: var(--danger);
+  font-size: var(--text-s);
+}
+
+@media (pointer: coarse) {
+  .input {
+    min-height: 40px;
+    /* Below 16px, iOS zooms the page when the field receives focus. */
+    font-size: 1rem;
+  }
+}

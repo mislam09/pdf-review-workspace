@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build": "tsc -b --noEmit && vite build",
-    "build:local": "tsc -b --noEmit && vite build --mode local"
+    "build:local": "tsc -b --noEmit && vite build --mode local",
+    "bundle": "vite build"
   },
   "dependencies": {
     "@microsoft/signalr": "10.0.11",

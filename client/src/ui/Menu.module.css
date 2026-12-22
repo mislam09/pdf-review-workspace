@@ -1,0 +1,79 @@
+.root {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 30;
+  display: grid;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.start {
+  left: 0;
+}
+
+.end {
+  right: 0;
+}
+
+.menu button {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  text-align: left;
+}
+
+.menu button svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ink-2);
+}
+
+.menu button:hover:enabled,
+.menu button:focus-visible {
+  background: var(--surface-3);
+  box-shadow: none;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.menu button:hover:enabled:not(:focus-visible) {
+  outline: none;
+}
+
+.menu button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.menu small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+
+.menu .danger,
+.menu .danger svg {
+  color: var(--danger);
+}
+
+@media (pointer: coarse) {
+  .menu button {
+    min-height: 44px;
+  }
+}
