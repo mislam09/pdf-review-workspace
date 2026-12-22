@@ -1,0 +1,247 @@
+/**
+ * Generates every PDF used by the automated tests, plus manifest.json with the known
+ * position of each piece of text in PDF user space (`npm run fixtures`). Output is
+ * deterministic except for the two encrypted files, whose random salts would change on
+ * every run; those are kept once they exist. Delete them to regenerate.
+ *
+ * All content is written for this project. There is no third-party or personal material.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { deflateSync } from 'node:zlib';
+import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { PDFDocument as EncryptablePDFDocument } from '@cantoo/pdf-lib';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const outDir = join(here, 'pdf');
+mkdirSync(outDir, { recursive: true });
+
+const FIXED_DATE = new Date('2026-01-05T09:00:00Z');
+const manifest = {};
+
+async function newDocument(title) {
+  const pdf = await PDFDocument.create({ updateMetadata: false });
+  pdf.setTitle(title);
+  pdf.setAuthor('PDF Review Workspace test fixtures');
+  pdf.setProducer('PDF Review Workspace fixture generator');
+  pdf.setCreator('tests/fixtures/generate.mjs');
+  pdf.setCreationDate(FIXED_DATE);
+  pdf.setModificationDate(FIXED_DATE);
+  return pdf;
+}
+
+function record(name, bytes, extra = {}) {
+  const buffer = Buffer.from(bytes);
+  writeFileSync(join(outDir, name), buffer);
+  manifest[name] = {
+    sizeBytes: buffer.length,
+    sha256: createHash('sha256').update(buffer).digest('hex'),
+    ...extra,
+  };
+}
+
+/** Draws text and returns its user-space box, using the font's own metrics. */
+function drawKnownText(page, font, text, x, y, size, rotate = 0) {
+  page.drawText(text, { x, y, size, font, color: rgb(0.1, 0.1, 0.12), rotate: degrees(rotate) });
+  return { text, x, y, size, rotate, width: font.widthOfTextAtSize(text, size) };
+}
+
+/** Truecolor PNG without any image library, so the scanned-page fixture needs no source photo. */
+function makePng(width, height, pixel) {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(body));
+    return Buffer.concat([len, body, sum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) raw.set(pixel(x, y), y * (width * 3 + 1) + 1 + x * 3);
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw, { level: 9 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+const PARAGRAPH = [
+  'A review mark is stored separately from the page it refers to.',
+  'The original file never changes, so its checksum stays the same',
+  'however many comments are added. Each mark keeps the corners of',
+  'the text it covers in page coordinates rather than screen pixels.',
+];
+
+/** Five pages with different sizes, including landscape. Every page has unique searchable text. */
+async function textMixedSizes() {
+  const pdf = await newDocument('Mixed page sizes');
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const sizes = [[612, 792], [595.28, 841.89], [792, 612], [420, 595], [900, 1200]];
+  const pages = sizes.map(([w, h], i) => {
+    const page = pdf.addPage([w, h]);
+    const items = [drawKnownText(page, bold, `Fixture page ${i + 1}`, 60, h - 80, 20)];
+    PARAGRAPH.forEach((line, n) => items.push(drawKnownText(page, font, line, 60, h - 120 - n * 18, 11)));
+    items.push(drawKnownText(page, font, `Unique marker ${['alpha', 'bravo', 'charlie', 'delta', 'echo'][i]}`, 60, 60, 12));
+    return { rotate: 0, mediaBox: [0, 0, w, h], cropBox: [0, 0, w, h], items };
+  });
+  record('text-mixed-sizes.pdf', await pdf.save({ useObjectStreams: false }), { pageCount: 5, pages });
+}
+
+/**
+ * Pages at /Rotate 0, 90, 180 and 270 with a CropBox that does not start at the origin,
+ * and one page whose MediaBox itself has a non-zero (negative) origin. Text is drawn so
+ * that it reads upright once the rotation is applied.
+ */
+async function rotatedCropped() {
+  const pdf = await newDocument('Rotated and cropped pages');
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const pages = [];
+  const media = [0, 0, 612, 792];
+  const crop = [50, 70, 550, 730];
+  for (const rotate of [0, 90, 180, 270]) {
+    const page = pdf.addPage([612, 792]);
+    page.setCropBox(crop[0], crop[1], crop[2] - crop[0], crop[3] - crop[1]);
+    page.setRotation(degrees(rotate));
+    const origin = {
+      0: (n) => [90, 640 - n * 24],
+      90: (n) => [130 + n * 24, 110],
+      180: (n) => [510, 160 + n * 24],
+      270: (n) => [470 - n * 24, 690],
+    }[rotate];
+    const lines = [`Rotation ${rotate} heading`, `Second line at ${rotate}`, `Third line at ${rotate}`];
+    const items = lines.map((line, n) => drawKnownText(page, font, line, ...origin(n), 14, rotate));
+    // A one-point frame just inside the crop box makes misplacement visible in renders.
+    page.drawRectangle({ x: crop[0] + 6, y: crop[1] + 6, width: crop[2] - crop[0] - 12, height: crop[3] - crop[1] - 12, borderWidth: 1, borderColor: rgb(0.6, 0.6, 0.65) });
+    pages.push({ rotate, mediaBox: media, cropBox: crop, items });
+  }
+  const offset = pdf.addPage([500, 500]);
+  offset.setMediaBox(-100, -50, 500, 500);
+  offset.setCropBox(-100, -50, 500, 500);
+  const items = [drawKnownText(offset, font, 'Negative origin page', -60, 380, 16), drawKnownText(offset, font, 'Text left of the zero line', -90, 200, 12)];
+  pages.push({ rotate: 0, mediaBox: [-100, -50, 400, 450], cropBox: [-100, -50, 400, 450], items });
+  record('rotated-cropped.pdf', await pdf.save({ useObjectStreams: false }), { pageCount: 5, pages });
+}
+
+/** One page that is only an image, standing in for a scan. There is no text to extract. */
+async function imageOnly() {
+  const pdf = await newDocument('Image-only page');
+  const page = pdf.addPage([612, 792]);
+  const width = 306;
+  const height = 396;
+  const png = makePng(width, height, (x, y) => {
+    const inBlock = x > 40 && x < 140 && y > 60 && y < 120;
+    const textRow = y > 150 && y < 330 && Math.floor(y / 6) % 3 === 0 && x > 40 && x < 40 + ((y * 37) % 90) + 130;
+    if (inBlock) return [58, 92, 138];
+    if (textRow) return [70, 70, 74];
+    return [246, 244, 238];
+  });
+  const image = await pdf.embedPng(png);
+  page.drawImage(image, { x: 0, y: 0, width: 612, height: 792 });
+  record('image-only.pdf', await pdf.save({ useObjectStreams: false }), {
+    pageCount: 1,
+    pages: [{ rotate: 0, mediaBox: [0, 0, 612, 792], cropBox: [0, 0, 612, 792], items: [], block: [82, 554, 278, 670] }],
+  });
+}
+
+async function pageCountDocument(count) {
+  const pdf = await newDocument(`${count} pages`);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  for (let i = 0; i < count; i++) pdf.addPage([300, 200]).drawText(`Page ${i + 1} of ${count}`, { x: 30, y: 100, size: 14, font });
+  record(`pages-${count}.pdf`, await pdf.save(), { pageCount: count });
+}
+
+/** Contains document-level JavaScript and a launch-style link. Neither may ever run. */
+async function activeContent() {
+  const pdf = await newDocument('Active content');
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const page = pdf.addPage([612, 792]);
+  page.drawText('This file contains a script and a link that must not run.', { x: 60, y: 700, size: 13, font });
+  pdf.addJavaScript('open', 'app.alert("script ran"); this.submitForm("http://127.0.0.1:9/leak");');
+  const link = pdf.context.obj({
+    Type: 'Annot', Subtype: 'Link', Rect: [60, 640, 300, 660], Border: [0, 0, 1],
+    A: { Type: 'Action', S: 'URI', URI: PDFString.of('http://127.0.0.1:9/link') },
+  });
+  page.node.set(PDFName.of('Annots'), pdf.context.obj([pdf.context.register(link)]));
+  record('active-content.pdf', await pdf.save({ useObjectStreams: false }), { pageCount: 1 });
+}
+
+/** Declares a signature field (SigFlags 3) so the export warning can be exercised. It is not a real signature. */
+async function signatureField() {
+  const pdf = await newDocument('Signature field');
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const page = pdf.addPage([612, 792]);
+  page.drawText('This page declares a signature field.', { x: 60, y: 700, size: 13, font });
+  const field = pdf.context.register(pdf.context.obj({
+    FT: 'Sig', Type: 'Annot', Subtype: 'Widget', T: PDFString.of('Signature1'), F: 132, Rect: [60, 600, 260, 650], P: page.ref,
+  }));
+  page.node.set(PDFName.of('Annots'), pdf.context.obj([field]));
+  pdf.catalog.set(PDFName.of('AcroForm'), pdf.context.obj({ Fields: [field], SigFlags: 3 }));
+  record('signature-field.pdf', await pdf.save({ useObjectStreams: false }), { pageCount: 1 });
+}
+
+/** Password protection is applied with a test-only fork; the application itself never encrypts files. */
+async function encrypted() {
+  for (const [name, options] of [
+    ['encrypted-user-password.pdf', { userPassword: 'fixture-user', ownerPassword: 'fixture-owner' }],
+    ['encrypted-owner-only.pdf', { userPassword: '', ownerPassword: 'fixture-owner' }],
+  ]) {
+    const existing = join(outDir, name);
+    if (existsSync(existing)) {
+      record(name, readFileSync(existing), { pageCount: 1, encrypted: true });
+      continue;
+    }
+    const pdf = await EncryptablePDFDocument.create({ updateMetadata: false });
+    pdf.setCreationDate(FIXED_DATE);
+    pdf.setModificationDate(FIXED_DATE);
+    pdf.addPage([612, 792]).drawText('Encrypted fixture', { x: 60, y: 700, size: 14 });
+    pdf.encrypt({ ...options, permissions: { modifying: false } });
+    record(name, await pdf.save({ useObjectStreams: false }), { pageCount: 1, encrypted: true });
+  }
+}
+
+async function broken() {
+  const pdf = await newDocument('Truncated');
+  pdf.addPage([612, 792]).drawText('Truncated fixture', { x: 60, y: 700, size: 14 });
+  const bytes = Buffer.from(await pdf.save({ useObjectStreams: false }));
+  // Keep a plausible header, then replace everything that follows with noise.
+  const noise = Buffer.alloc(2048);
+  for (let i = 0, s = 12345; i < noise.length; i++) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    noise[i] = s & 0xff;
+  }
+  record('corrupt.pdf', Buffer.concat([bytes.subarray(0, 9), noise]), { invalid: true });
+  record('not-a-pdf.pdf', Buffer.from('This is a plain text file with a .pdf name.\n'), { invalid: true });
+  record('empty.pdf', Buffer.alloc(0), { invalid: true });
+}
+
+await textMixedSizes();
+await rotatedCropped();
+await imageOnly();
+await pageCountDocument(250);
+await pageCountDocument(251);
+await activeContent();
+await signatureField();
+await encrypted();
+await broken();
+writeFileSync(join(here, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+console.log(`Wrote ${Object.keys(manifest).length} fixtures to ${outDir}`);

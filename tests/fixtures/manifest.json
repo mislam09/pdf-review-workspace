@@ -1,0 +1,614 @@
+{
+  "text-mixed-sizes.pdf": {
+    "sizeBytes": 5541,
+    "sha256": "5ee7575ed8679359a680be8836425664b22eb6ed78266191d5bc04d6d74f0c7a",
+    "pageCount": 5,
+    "pages": [
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "cropBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "items": [
+          {
+            "text": "Fixture page 1",
+            "x": 60,
+            "y": 712,
+            "size": 20,
+            "rotate": 0,
+            "width": 135.6
+          },
+          {
+            "text": "A review mark is stored separately from the page it refers to.",
+            "x": 60,
+            "y": 672,
+            "size": 11,
+            "rotate": 0,
+            "width": 292.787
+          },
+          {
+            "text": "The original file never changes, so its checksum stays the same",
+            "x": 60,
+            "y": 654,
+            "size": 11,
+            "rotate": 0,
+            "width": 310.024
+          },
+          {
+            "text": "however many comments are added. Each mark keeps the corners of",
+            "x": 60,
+            "y": 636,
+            "size": 11,
+            "rotate": 0,
+            "width": 337.82099999999997
+          },
+          {
+            "text": "the text it covers in page coordinates rather than screen pixels.",
+            "x": 60,
+            "y": 618,
+            "size": 11,
+            "rotate": 0,
+            "width": 304.32599999999996
+          },
+          {
+            "text": "Unique marker alpha",
+            "x": 60,
+            "y": 60,
+            "size": 12,
+            "rotate": 0,
+            "width": 111.312
+          }
+        ]
+      },
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          595.28,
+          841.89
+        ],
+        "cropBox": [
+          0,
+          0,
+          595.28,
+          841.89
+        ],
+        "items": [
+          {
+            "text": "Fixture page 2",
+            "x": 60,
+            "y": 761.89,
+            "size": 20,
+            "rotate": 0,
+            "width": 135.6
+          },
+          {
+            "text": "A review mark is stored separately from the page it refers to.",
+            "x": 60,
+            "y": 721.89,
+            "size": 11,
+            "rotate": 0,
+            "width": 292.787
+          },
+          {
+            "text": "The original file never changes, so its checksum stays the same",
+            "x": 60,
+            "y": 703.89,
+            "size": 11,
+            "rotate": 0,
+            "width": 310.024
+          },
+          {
+            "text": "however many comments are added. Each mark keeps the corners of",
+            "x": 60,
+            "y": 685.89,
+            "size": 11,
+            "rotate": 0,
+            "width": 337.82099999999997
+          },
+          {
+            "text": "the text it covers in page coordinates rather than screen pixels.",
+            "x": 60,
+            "y": 667.89,
+            "size": 11,
+            "rotate": 0,
+            "width": 304.32599999999996
+          },
+          {
+            "text": "Unique marker bravo",
+            "x": 60,
+            "y": 60,
+            "size": 12,
+            "rotate": 0,
+            "width": 111.312
+          }
+        ]
+      },
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          792,
+          612
+        ],
+        "cropBox": [
+          0,
+          0,
+          792,
+          612
+        ],
+        "items": [
+          {
+            "text": "Fixture page 3",
+            "x": 60,
+            "y": 532,
+            "size": 20,
+            "rotate": 0,
+            "width": 135.6
+          },
+          {
+            "text": "A review mark is stored separately from the page it refers to.",
+            "x": 60,
+            "y": 492,
+            "size": 11,
+            "rotate": 0,
+            "width": 292.787
+          },
+          {
+            "text": "The original file never changes, so its checksum stays the same",
+            "x": 60,
+            "y": 474,
+            "size": 11,
+            "rotate": 0,
+            "width": 310.024
+          },
+          {
+            "text": "however many comments are added. Each mark keeps the corners of",
+            "x": 60,
+            "y": 456,
+            "size": 11,
+            "rotate": 0,
+            "width": 337.82099999999997
+          },
+          {
+            "text": "the text it covers in page coordinates rather than screen pixels.",
+            "x": 60,
+            "y": 438,
+            "size": 11,
+            "rotate": 0,
+            "width": 304.32599999999996
+          },
+          {
+            "text": "Unique marker charlie",
+            "x": 60,
+            "y": 60,
+            "size": 12,
+            "rotate": 0,
+            "width": 117.48
+          }
+        ]
+      },
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          420,
+          595
+        ],
+        "cropBox": [
+          0,
+          0,
+          420,
+          595
+        ],
+        "items": [
+          {
+            "text": "Fixture page 4",
+            "x": 60,
+            "y": 515,
+            "size": 20,
+            "rotate": 0,
+            "width": 135.6
+          },
+          {
+            "text": "A review mark is stored separately from the page it refers to.",
+            "x": 60,
+            "y": 475,
+            "size": 11,
+            "rotate": 0,
+            "width": 292.787
+          },
+          {
+            "text": "The original file never changes, so its checksum stays the same",
+            "x": 60,
+            "y": 457,
+            "size": 11,
+            "rotate": 0,
+            "width": 310.024
+          },
+          {
+            "text": "however many comments are added. Each mark keeps the corners of",
+            "x": 60,
+            "y": 439,
+            "size": 11,
+            "rotate": 0,
+            "width": 337.82099999999997
+          },
+          {
+            "text": "the text it covers in page coordinates rather than screen pixels.",
+            "x": 60,
+            "y": 421,
+            "size": 11,
+            "rotate": 0,
+            "width": 304.32599999999996
+          },
+          {
+            "text": "Unique marker delta",
+            "x": 60,
+            "y": 60,
+            "size": 12,
+            "rotate": 0,
+            "width": 107.976
+          }
+        ]
+      },
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          900,
+          1200
+        ],
+        "cropBox": [
+          0,
+          0,
+          900,
+          1200
+        ],
+        "items": [
+          {
+            "text": "Fixture page 5",
+            "x": 60,
+            "y": 1120,
+            "size": 20,
+            "rotate": 0,
+            "width": 135.6
+          },
+          {
+            "text": "A review mark is stored separately from the page it refers to.",
+            "x": 60,
+            "y": 1080,
+            "size": 11,
+            "rotate": 0,
+            "width": 292.787
+          },
+          {
+            "text": "The original file never changes, so its checksum stays the same",
+            "x": 60,
+            "y": 1062,
+            "size": 11,
+            "rotate": 0,
+            "width": 310.024
+          },
+          {
+            "text": "however many comments are added. Each mark keeps the corners of",
+            "x": 60,
+            "y": 1044,
+            "size": 11,
+            "rotate": 0,
+            "width": 337.82099999999997
+          },
+          {
+            "text": "the text it covers in page coordinates rather than screen pixels.",
+            "x": 60,
+            "y": 1026,
+            "size": 11,
+            "rotate": 0,
+            "width": 304.32599999999996
+          },
+          {
+            "text": "Unique marker echo",
+            "x": 60,
+            "y": 60,
+            "size": 12,
+            "rotate": 0,
+            "width": 107.976
+          }
+        ]
+      }
+    ]
+  },
+  "rotated-cropped.pdf": {
+    "sizeBytes": 4158,
+    "sha256": "edf0068e0f76204ce48e845fe13eca003223f20a3f4658441b6b33eb8770495a",
+    "pageCount": 5,
+    "pages": [
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "cropBox": [
+          50,
+          70,
+          550,
+          730
+        ],
+        "items": [
+          {
+            "text": "Rotation 0 heading",
+            "x": 90,
+            "y": 640,
+            "size": 14,
+            "rotate": 0,
+            "width": 117.516
+          },
+          {
+            "text": "Second line at 0",
+            "x": 90,
+            "y": 616,
+            "size": 14,
+            "rotate": 0,
+            "width": 100.394
+          },
+          {
+            "text": "Third line at 0",
+            "x": 90,
+            "y": 592,
+            "size": 14,
+            "rotate": 0,
+            "width": 84.812
+          }
+        ]
+      },
+      {
+        "rotate": 90,
+        "mediaBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "cropBox": [
+          50,
+          70,
+          550,
+          730
+        ],
+        "items": [
+          {
+            "text": "Rotation 90 heading",
+            "x": 130,
+            "y": 110,
+            "size": 14,
+            "rotate": 90,
+            "width": 125.3
+          },
+          {
+            "text": "Second line at 90",
+            "x": 154,
+            "y": 110,
+            "size": 14,
+            "rotate": 90,
+            "width": 108.178
+          },
+          {
+            "text": "Third line at 90",
+            "x": 178,
+            "y": 110,
+            "size": 14,
+            "rotate": 90,
+            "width": 92.596
+          }
+        ]
+      },
+      {
+        "rotate": 180,
+        "mediaBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "cropBox": [
+          50,
+          70,
+          550,
+          730
+        ],
+        "items": [
+          {
+            "text": "Rotation 180 heading",
+            "x": 510,
+            "y": 160,
+            "size": 14,
+            "rotate": 180,
+            "width": 133.084
+          },
+          {
+            "text": "Second line at 180",
+            "x": 510,
+            "y": 184,
+            "size": 14,
+            "rotate": 180,
+            "width": 115.962
+          },
+          {
+            "text": "Third line at 180",
+            "x": 510,
+            "y": 208,
+            "size": 14,
+            "rotate": 180,
+            "width": 100.38
+          }
+        ]
+      },
+      {
+        "rotate": 270,
+        "mediaBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "cropBox": [
+          50,
+          70,
+          550,
+          730
+        ],
+        "items": [
+          {
+            "text": "Rotation 270 heading",
+            "x": 470,
+            "y": 690,
+            "size": 14,
+            "rotate": 270,
+            "width": 133.084
+          },
+          {
+            "text": "Second line at 270",
+            "x": 446,
+            "y": 690,
+            "size": 14,
+            "rotate": 270,
+            "width": 115.962
+          },
+          {
+            "text": "Third line at 270",
+            "x": 422,
+            "y": 690,
+            "size": 14,
+            "rotate": 270,
+            "width": 100.38
+          }
+        ]
+      },
+      {
+        "rotate": 0,
+        "mediaBox": [
+          -100,
+          -50,
+          400,
+          450
+        ],
+        "cropBox": [
+          -100,
+          -50,
+          400,
+          450
+        ],
+        "items": [
+          {
+            "text": "Negative origin page",
+            "x": -60,
+            "y": 380,
+            "size": 16,
+            "rotate": 0,
+            "width": 146.576
+          },
+          {
+            "text": "Text left of the zero line",
+            "x": -90,
+            "y": 200,
+            "size": 12,
+            "rotate": 0,
+            "width": 122.748
+          }
+        ]
+      }
+    ]
+  },
+  "image-only.pdf": {
+    "sizeBytes": 2557,
+    "sha256": "deafcb468b6215d6b8c9606be469a32ed490c72e1af61552160dae1e89cb2f51",
+    "pageCount": 1,
+    "pages": [
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "cropBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "items": [],
+        "block": [
+          82,
+          554,
+          278,
+          670
+        ]
+      }
+    ]
+  },
+  "pages-250.pdf": {
+    "sizeBytes": 52699,
+    "sha256": "d46d99c35c20d4745786429bdff2cfcd6141a5df0c33cf211aa00941db4bc950",
+    "pageCount": 250
+  },
+  "pages-251.pdf": {
+    "sizeBytes": 52913,
+    "sha256": "494371b9d744a4dae8820b7c2f92df802964d277c0735ae00192bcee8ec1431b",
+    "pageCount": 251
+  },
+  "active-content.pdf": {
+    "sizeBytes": 2063,
+    "sha256": "e299939def312d1e0fca19aefea21f668f115835f106a3375402c88563a5cd49",
+    "pageCount": 1
+  },
+  "signature-field.pdf": {
+    "sizeBytes": 1631,
+    "sha256": "c9c8f25ab8d81a14367a73b45516c979dad064a9083fcfc2c0aa8497b40db5af",
+    "pageCount": 1
+  },
+  "encrypted-user-password.pdf": {
+    "sizeBytes": 1652,
+    "sha256": "bad9be659d96b511f10596dd66ee591ec6401d304697483e697a52b84c1a1e13",
+    "pageCount": 1,
+    "encrypted": true
+  },
+  "encrypted-owner-only.pdf": {
+    "sizeBytes": 1652,
+    "sha256": "6482e28631116d4db66bea3f8fe396dd0961ab336cf5013c7d472ba745be7e82",
+    "pageCount": 1,
+    "encrypted": true
+  },
+  "corrupt.pdf": {
+    "sizeBytes": 2057,
+    "sha256": "1405e985f5c7eb2bc145db11bd469e30e95eccc046e3bf325d1b549ce18b4ab5",
+    "invalid": true
+  },
+  "not-a-pdf.pdf": {
+    "sizeBytes": 44,
+    "sha256": "305ffd989247f892bc434542e37568fcfd560645e3c414c7459afdb985afc51d",
+    "invalid": true
+  },
+  "empty.pdf": {
+    "sizeBytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "invalid": true
+  }
+}
