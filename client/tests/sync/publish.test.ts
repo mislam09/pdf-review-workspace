@@ -291,6 +291,24 @@ describe('cancelling', () => {
     await commands.createMark(localId, note('editable again'));
   });
 
+  it.each<[string, (waiting: Publisher) => Promise<unknown>]>([
+    ['were asked to continue', (waiting) => waiting.publish(localId)],
+    ['resume by themselves', (waiting) => waiting.resumeInterrupted()],
+  ])('is final, however many tabs wait that %s', async (_, continueIn) => {
+    const upload = browser.holdNext(isUpload);
+    const stopped = expect(publisher.publish(localId)).rejects.toMatchObject({ name: 'AbortError' });
+    await upload.waiting;
+    const waiting = [openPublisher(), openPublisher()].map(continueIn);
+    // Both have read the attempt and queue for the lock.
+    await local.getDocument(localId);
+    await local.getDocument(localId);
+    await publisher.cancel(localId);
+    await stopped;
+    await Promise.all(waiting);
+    expect((await local.getDocument(localId))?.publish).toBeNull();
+    expect(server.documents.size).toBe(0);
+  });
+
   it.each(['uploading', 'ingesting'] as const)('during %s can be interrupted anywhere and is completed later', async (stage) => {
     const interrupt = async (): Promise<void> => {
       browser.failNext(stage === 'uploading' ? isUpload : isPush, 503);

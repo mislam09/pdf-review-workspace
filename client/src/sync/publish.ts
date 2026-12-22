@@ -104,22 +104,7 @@ export class Publisher {
    * promise rejects with an AbortError if the run is cancelled or paused.
    */
   publish(documentId: string): Promise<PublishOutcome> {
-    const running = this.runs.get(documentId);
-    if (running) return running.outcome;
-    const controller = new AbortController();
-    const { signal } = controller;
-    const outcome = this.options.locks
-      .run(lockName(documentId), signal, async () => {
-        await this.begin(documentId);
-        return this.advance(documentId, signal);
-      })
-      .finally(() => {
-        this.runs.delete(documentId);
-        this.report(documentId, null);
-      });
-    this.runs.set(documentId, { controller, outcome });
-    this.report(documentId, INITIAL_PROGRESS);
-    return outcome;
+    return this.start(documentId, async () => (await this.options.local.getDocument(documentId))?.publish?.attemptId ?? null);
   }
 
   /**
@@ -150,7 +135,7 @@ export class Publisher {
       const { publish } = document;
       if (publish?.ownerUserId !== account.user.id || publish.error?.retryable === false) continue;
       // The failure is recorded with the attempt, where the UI shows it.
-      await this.publish(document.id).catch(() => undefined);
+      await this.start(document.id, async () => publish.attemptId).catch(() => undefined);
     }
   }
 
@@ -161,8 +146,38 @@ export class Publisher {
     await Promise.allSettled(runs.map((run) => run.outcome));
   }
 
-  /** Freezes the document's current marks into operations, unless an attempt exists already. */
-  private async begin(documentId: string): Promise<void> {
+  /** `findAttempt` reads which attempt is to be continued; null means that a new one may start. */
+  private start(documentId: string, findAttempt: () => Promise<string | null>): Promise<PublishOutcome> {
+    const running = this.runs.get(documentId);
+    if (running) return running.outcome;
+    const controller = new AbortController();
+    const outcome = this.run(documentId, findAttempt, controller.signal).finally(() => {
+      this.runs.delete(documentId);
+      this.report(documentId, null);
+    });
+    this.runs.set(documentId, { controller, outcome });
+    this.report(documentId, INITIAL_PROGRESS);
+    return outcome;
+  }
+
+  private async run(
+    documentId: string,
+    findAttempt: () => Promise<string | null>,
+    signal: AbortSignal,
+  ): Promise<PublishOutcome> {
+    // Read before waiting for the lock: by the time it is free, another tab may have cancelled.
+    const attemptId = await findAttempt();
+    return this.options.locks.run(lockName(documentId), signal, async () => {
+      await this.begin(documentId, attemptId);
+      return this.advance(documentId, signal);
+    });
+  }
+
+  /**
+   * Freezes the document's current marks into operations, unless an attempt exists already.
+   * If `attemptId` was cancelled while this tab waited for the lock, nothing starts again.
+   */
+  private async begin(documentId: string, attemptId: string | null): Promise<void> {
     const { local } = this.options;
     const owner = this.requireAccount();
     const scope = local.scope(documentId);
@@ -177,6 +192,7 @@ export class Publisher {
         await scope.patchDocument({ publish: { ...document.publish, error: null } });
         return;
       }
+      if (attemptId !== null) return;
       const { environment } = local;
       await this.freeze(scope, {
         attemptId: environment.newId(),
