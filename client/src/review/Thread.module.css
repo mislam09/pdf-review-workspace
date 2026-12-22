@@ -6,6 +6,8 @@
   border-left: 3px solid transparent;
   background: var(--surface);
   cursor: default;
+  /* The heading with the page number stays in place and would cover the first line. */
+  scroll-margin-top: 30px;
   /* Threads out of sight cost no layout, which keeps very long lists quick. */
   content-visibility: auto;
   contain-intrinsic-size: auto 96px;

@@ -2,6 +2,7 @@ import { MessageSquarePlus, Pencil, Trash2 } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { ANNOTATION_COLORS } from '../domain/model';
 import { MARK_COLORS } from '../pdf/markLayout';
+import { reveal } from '../pdf/reveal';
 import type { VisibleMark } from '../sync/project';
 import { Button, IconButton } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -57,7 +58,7 @@ export const Thread = memo(function Thread({
     if (!isSelected && !isHovered) return;
     // Moving the list away under somebody who is typing would be worse than an unseen thread.
     if (!isSelected && document.activeElement instanceof HTMLTextAreaElement) return;
-    article.current?.scrollIntoView({ block: 'nearest' });
+    return reveal(article.current);
   }, [isSelected, isHovered]);
 
   /** After a form closes, the focus goes back to the button that opened it. */

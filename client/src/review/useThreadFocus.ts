@@ -14,7 +14,8 @@ export function useThreadFocus(marks: readonly VisibleMark[]): (markId: string) 
     const thread = document.querySelector(`[data-thread-id="${CSS.escape(request.markId)}"] button`);
     if (!(thread instanceof HTMLElement)) return;
     fulfilled.current = request;
-    thread.focus();
+    // Bringing the chosen thread into view is up to the thread itself.
+    thread.focus({ preventScroll: true });
   }, [request, marks]);
 
   return useCallback((markId) => setRequest({ markId }), []);
