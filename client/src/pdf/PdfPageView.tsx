@@ -196,8 +196,14 @@ function LoadedPage({
   const markAt = (event: MouseEvent<HTMLElement>): PageMark | null =>
     findMarkAt(placements, viewport, clientToPage({ element: event.currentTarget, viewport }, event.clientX, event.clientY));
 
+  const selectedHere = useRef<string | null>(null);
+  const selectHere = (id: string | null) => {
+    selectedHere.current = id;
+    onSelectMark(id);
+  };
+
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (pointer.isPlainClick(event)) onSelectMark(markAt(event)?.id ?? null);
+    if (pointer.isPlainClick(event)) selectHere(markAt(event)?.id ?? null);
   };
 
   const hover = (id: string | null) => {
@@ -206,9 +212,12 @@ function LoadedPage({
     onHoverMark?.(id);
   };
 
-  // Selecting a mark in the sidebar may refer to a part of the page that is scrolled away.
+  // A mark selected in the sidebar may be scrolled away. One selected on the page is in view,
+  // and scrolling would only move it from under the pointer.
   useEffect(() => {
-    if (selectedMarkId === null) return;
+    const isInView = selectedHere.current === selectedMarkId;
+    selectedHere.current = null;
+    if (selectedMarkId === null || isInView) return;
     return reveal(pageRef.current?.querySelector(`[data-mark-id="${CSS.escape(selectedMarkId)}"]`));
   }, [selectedMarkId]);
 
@@ -264,7 +273,7 @@ function LoadedPage({
           size={viewport}
           selectedMarkId={selectedMarkId}
           hoveredMarkId={hoveredMarkId ?? hoveredHere}
-          onSelectMark={onSelectMark}
+          onSelectMark={selectHere}
         />
       )}
       {drawingTool && isRendered && (
@@ -275,7 +284,7 @@ function LoadedPage({
           viewport={viewport}
           pageNumber={pageIndex + 1}
           onDraw={(shape) => onCreate(shape, null, pageIndex)}
-          onClickPage={(point) => onSelectMark(findMarkAt(placements, viewport, point)?.id ?? null)}
+          onClickPage={(point) => selectHere(findMarkAt(placements, viewport, point)?.id ?? null)}
           isOverPin={(point) => findMarkAt(placements, viewport, point)?.kind === 'note'}
         />
       )}

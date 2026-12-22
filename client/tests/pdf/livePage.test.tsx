@@ -133,6 +133,47 @@ describe('drawing the page', () => {
   });
 });
 
+describe('selecting a mark', () => {
+  const marks = [100, 400].map((y, index): PageMark => ({
+    id: `mark-${index}`,
+    number: index + 1,
+    pageIndex: 0,
+    color: 'blue',
+    resolved: false,
+    kind: 'area',
+    geometry: { quad: [100, y + 50, 200, y + 50, 200, y, 100, y] },
+  }));
+
+  it('scrolls to it when it was selected elsewhere, but leaves the page still when it was clicked there', async () => {
+    const scrollIntoView = vi.fn();
+    Object.assign(Element.prototype, { scrollIntoView });
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private readonly report: (entries: object[]) => void) {}
+        observe() {
+          queueMicrotask(() => this.report([{ isIntersecting: true, intersectionRatio: 0.4 }]));
+        }
+        disconnect() {}
+      },
+    );
+    const { onSelectMark, update } = await showReady({ marks, tool: 'select' });
+    const select = (id: string) => act(async () => update({ selectedMarkId: id }));
+
+    fireEvent.click(page(), { clientX: PAGE_ORIGIN.x + 150, clientY: PAGE_ORIGIN.y + 792 - 125, detail: 1 });
+    expect(onSelectMark).toHaveBeenLastCalledWith('mark-0');
+    await select('mark-0');
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    await select('mark-1');
+    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest', inline: 'nearest' });
+    // Selecting the first one again, now elsewhere, counts as such.
+    await select('mark-0');
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(scrollIntoView.mock.contexts.map((element) => (element as Element).getAttribute('data-mark-id'))).toEqual(['mark-1', 'mark-0']);
+  });
+});
+
 describe('selecting text with a mouse', () => {
   const LINES = [
     'A review mark is stored separately from the page it refers to.',
