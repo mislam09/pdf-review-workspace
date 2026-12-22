@@ -39,21 +39,34 @@ public class TestApp(PostgresServer postgres) : IAsyncLifetime
 
     public IServiceProvider Services => Host.Services;
 
-    public TestServer Server => Host.Server;
+    public Uri BaseAddress => Host.ClientOptions.BaseAddress;
+
+    /// <summary>True for a real web server on a free loopback port instead of the in-memory one.</summary>
+    protected virtual bool UsesKestrel => false;
 
     private Factory Host => factory ?? throw new InvalidOperationException("The application has not been started.");
 
     /// <summary>Starts an application with settings of its own. Test classes that need none use this type as a class fixture.</summary>
-    public static async Task<TestApp> StartAsync(PostgresServer postgres, params (string Key, string Value)[] settings)
+    public static Task<TestApp> StartAsync(PostgresServer postgres, params (string Key, string Value)[] settings) =>
+        StartAsync(new TestApp(postgres), settings);
+
+    public static async Task<TestApp> StartAsync(TestApp app, params (string Key, string Value)[] settings)
     {
-        var app = new TestApp(postgres);
         foreach (var (key, value) in settings)
         {
             app.settings[key] = value;
         }
 
-        await app.InitializeAsync();
-        return app;
+        try
+        {
+            await app.InitializeAsync();
+            return app;
+        }
+        catch
+        {
+            await app.DisposeAsync();
+            throw;
+        }
     }
 
     public async ValueTask InitializeAsync()
@@ -82,6 +95,10 @@ public class TestApp(PostgresServer postgres) : IAsyncLifetime
     }
 
     public ApiClient CreateClient() => new(this);
+
+    /// <summary>The way to the server, without cookies and without following redirects.</summary>
+    public HttpMessageHandler CreateHandler() =>
+        UsesKestrel ? new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false } : Host.Server.CreateHandler();
 
     public IReadOnlyList<string> ListStoredFiles() => [.. Directory.GetFiles(FilesPath).Select(path => Path.GetFileName(path)).Order()];
 
@@ -120,8 +137,12 @@ public class TestApp(PostgresServer postgres) : IAsyncLifetime
     private void Start()
     {
         factory = new Factory(this);
-        // Building the server also runs the migrations.
-        _ = factory.Server;
+        if (UsesKestrel)
+        {
+            factory.UseKestrel(0);
+        }
+
+        factory.StartServer();
     }
 
     private sealed class Factory(TestApp app) : WebApplicationFactory<Program>
@@ -145,4 +166,10 @@ public class TestApp(PostgresServer postgres) : IAsyncLifetime
             });
         }
     }
+}
+
+/// <summary>For behavior the in-memory server does not have: WebSockets, body size limits and client addresses.</summary>
+public sealed class KestrelTestApp(PostgresServer postgres) : TestApp(postgres)
+{
+    protected override bool UsesKestrel => true;
 }

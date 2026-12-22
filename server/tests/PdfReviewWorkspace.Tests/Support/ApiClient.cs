@@ -25,9 +25,9 @@ public sealed class ApiClient : IDisposable
 
     public ApiClient(TestApp app)
     {
-        http = new HttpClient(new CookieContainerHandler(Cookies) { InnerHandler = app.Server.CreateHandler() })
+        http = new HttpClient(new CookieContainerHandler(Cookies) { InnerHandler = app.CreateHandler() })
         {
-            BaseAddress = app.Server.BaseAddress,
+            BaseAddress = app.BaseAddress,
             Timeout = TimeSpan.FromMinutes(2),
         };
     }
