@@ -20,10 +20,11 @@ public sealed class StorageOptions
     public TimeSpan CleanupInterval { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>
-    /// Files younger than this are never cleaned up, because they may belong to an upload that is
-    /// still running. It has to be longer than any upload can take.
+    /// Files last written more recently than this are never cleaned up, because they may belong to an
+    /// upload that is still running. The minimum leaves room for the longest time a received file
+    /// can wait for its inspection and its database row.
     /// </summary>
-    [Range(typeof(TimeSpan), "00:01:00", "365.00:00:00")]
+    [Range(typeof(TimeSpan), "01:00:00", "365.00:00:00")]
     public TimeSpan OrphanMinimumAge { get; set; } = TimeSpan.FromHours(6);
 
     public StorageOptions ResolvePaths(string contentRoot)

@@ -177,7 +177,7 @@ public sealed class HostingTests(PostgresServer postgres)
     [Theory]
     [InlineData("Limits:MaxPages", "0")]
     [InlineData("Storage:RootPath", "")]
-    [InlineData("Storage:OrphanMinimumAge", "00:00:10")]
+    [InlineData("Storage:OrphanMinimumAge", "00:59:00")]
     [InlineData("RateLimits:ConcurrentUploads", "0")]
     [InlineData("RateLimits:Auth:Requests", "0")]
     [InlineData("Hosting:KnownProxies:0", "proxy.internal")]
