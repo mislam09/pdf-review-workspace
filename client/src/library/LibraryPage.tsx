@@ -1,46 +1,94 @@
-import { useState, type ChangeEvent } from 'react';
+import { useCallback, useRef, useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { documentHref, navigate } from '../app/routes';
+import { FolderOpen } from 'lucide-react';
+import { useAccount } from '../app/hooks';
+import { PageFrame } from '../app/PageFrame';
+import { usePageTitle } from '../app/pageTitle';
+import { documentHref, navigate, parseRoute } from '../app/routes';
 import { useServices } from '../app/services';
-import { inspectPdf } from '../pdf/engine';
-import { errorMessage } from '../ui/errorMessage';
+import { Button } from '../ui/Button';
+import { count } from '../ui/format';
+import { DocumentSection } from './DocumentSection';
+import { EmptyLibrary } from './EmptyLibrary';
+import type { Importer } from './importer';
+import { ImportStatus } from './ImportStatus';
+import styles from './LibraryPage.module.css';
+import { SharedDocuments } from './SharedDocuments';
+import { askToKeepStorage } from './storageFacts';
+import { StorageFooter } from './StorageFooter';
+import { useFileDrop } from './useFileDrop';
 
-export function LibraryPage() {
-  const { local } = useServices();
-  const entries = useLiveQuery(() => local.listDocuments(), [local]);
-  const [problem, setProblem] = useState<string | null>(null);
+export function LibraryPage({ importer }: { readonly importer: Importer }) {
+  const { local, online } = useServices();
+  const account = useAccount();
+  const localEntries = useLiveQuery(() => local.listDocuments(), [local]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [announcement, setAnnouncement] = useState('');
+  usePageTitle('Documents');
 
-  async function open(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    try {
-      const inspection = await inspectPdf(new Uint8Array(await file.arrayBuffer()));
-      if (!inspection.ok) return setProblem(inspection.message);
-      const document = await local.importDocument({
-        file,
-        originalName: file.name,
-        pageCount: inspection.pageCount,
-      });
-      navigate(documentHref(document.id));
-    } catch (error) {
-      setProblem(errorMessage(error));
-    }
+  const importFiles = useCallback(
+    async (files: readonly File[]) => {
+      const added = await importer.open(files);
+      if (added.length === 0) return;
+      askToKeepStorage();
+      const [onlyOne] = added;
+      const isStillHere = parseRoute(location.hash).name === 'library';
+      if (files.length === 1 && onlyOne && isStillHere) navigate(documentHref(onlyOne.id));
+      else setAnnouncement(`${count(added.length, 'document')} added.`);
+    },
+    [importer],
+  );
+  const isDragging = useFileDrop(importFiles);
+
+  function pick(event: ChangeEvent<HTMLInputElement>) {
+    const files = [...(event.target.files ?? [])];
+    // Choosing the same file again would otherwise not count as a change.
+    event.target.value = '';
+    void importFiles(files);
   }
 
   return (
-    <main>
-      <h1>PDF Review Workspace</h1>
-      <label>
-        Open PDF <input type="file" accept="application/pdf,.pdf" onChange={(event) => void open(event)} />
-      </label>
-      {problem && <p role="alert">{problem}</p>}
-      <ul>
-        {entries?.map(({ document }) => (
-          <li key={document.id}>
-            <a href={documentHref(document.id)}>{document.title}</a>, {document.pageCount} pages
-          </li>
-        ))}
-      </ul>
-    </main>
+    <PageFrame width="wide">
+      <div className={styles.header}>
+        <div>
+          <h1>Documents</h1>
+          <p className={styles.hint}>Open PDF files, or drop them anywhere on this page. They stay on this device.</p>
+        </div>
+        <Button variant="primary" icon={FolderOpen} onClick={() => fileInput.current?.click()}>
+          Open PDF
+        </Button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="application/pdf,.pdf"
+          multiple
+          hidden
+          data-testid="file-input"
+          onChange={pick}
+        />
+      </div>
+
+      <ImportStatus importer={importer} />
+      <p role="status" className="visually-hidden">
+        {announcement}
+      </p>
+
+      {localEntries && (
+        <DocumentSection
+          heading="On this device"
+          store={local}
+          entries={localEntries}
+          empty={<EmptyLibrary onOpenFile={importFiles} />}
+        />
+      )}
+      {online && <SharedDocuments key={account?.user.id ?? 'none'} account={account} online={online} />}
+
+      <StorageFooter version={localEntries} />
+      {isDragging && (
+        <div className={styles.dropArea} aria-hidden="true">
+          <p>Drop PDF files to open them</p>
+        </div>
+      )}
+    </PageFrame>
   );
 }

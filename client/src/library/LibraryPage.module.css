@@ -1,0 +1,27 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3) var(--s5);
+}
+
+.hint {
+  color: var(--ink-2);
+}
+
+.dropArea {
+  position: fixed;
+  inset: var(--s3);
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: 10px;
+  background: rgb(227 239 241 / 0.94);
+  color: var(--accent);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  /* The page below keeps receiving the drag events. */
+  pointer-events: none;
+}

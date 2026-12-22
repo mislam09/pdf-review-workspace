@@ -1,0 +1,160 @@
+.row {
+  position: relative;
+  padding: var(--s3) 60px var(--s3) var(--s4);
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.row:hover {
+  background: var(--surface-2);
+}
+
+.name {
+  min-width: 0;
+}
+
+.title {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+/* The whole row opens the document. The menu lies above this area. */
+.title::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.row:hover .title {
+  text-decoration: underline;
+}
+
+.title:focus-visible {
+  border-radius: var(--radius-s);
+}
+
+.origin {
+  overflow-wrap: anywhere;
+}
+
+/*
+ * Facts in a line that may wrap. Each has its separator in front. Shifting the line to the left
+ * and clipping it there hides the separator of whichever fact comes first in a line.
+ */
+.origin,
+.details {
+  --separator: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: calc(-1 * var(--separator));
+  clip-path: inset(0 0 0 var(--separator));
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+
+.origin > span {
+  min-width: 0;
+  padding-left: var(--separator);
+}
+
+.origin > span::before,
+.facts > :not(time)::before {
+  display: inline-block;
+  width: var(--separator);
+  color: var(--ink-3);
+  content: '·';
+  text-align: center;
+}
+
+.origin > span::before {
+  margin-left: calc(-1 * var(--separator));
+}
+
+.facts {
+  display: contents;
+  white-space: nowrap;
+}
+
+.facts small {
+  font-size: var(--text-s);
+}
+
+/* "Last opened Today, 14:05" in a line, but the time above its label in a column. */
+.activity {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 4px;
+}
+
+.actions {
+  /* Above the link that covers the row, and above the next row while the menu is open. */
+  position: absolute;
+  z-index: 1;
+  top: var(--s2);
+  right: var(--s2);
+}
+
+.actions:focus-within {
+  z-index: 2;
+}
+
+.condition {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+
+.condition svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.attention {
+  color: var(--warn);
+}
+
+/* Wide enough for columns: every pair of facts becomes one. */
+@media (min-width: 761px) {
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 80px 136px 128px 32px;
+    gap: 0 var(--s5);
+    padding: 10px var(--s3) 10px var(--s4);
+  }
+
+  .details {
+    display: contents;
+  }
+
+  .facts {
+    display: block;
+    color: var(--ink);
+    font-size: var(--text-m);
+  }
+
+  .facts > * {
+    display: block;
+  }
+
+  .facts small {
+    color: var(--ink-2);
+  }
+
+  .facts > :not(time)::before {
+    content: none;
+  }
+
+  .actions {
+    position: relative;
+    top: auto;
+    right: auto;
+    margin-top: -6px;
+  }
+}

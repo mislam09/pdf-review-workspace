@@ -1,0 +1,9 @@
+.placeholder h2 {
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.placeholder p,
+.empty {
+  color: var(--ink-2);
+}

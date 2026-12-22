@@ -1,0 +1,16 @@
+.empty {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s5) var(--s4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.empty p {
+  max-width: 64ch;
+}
+
+.hint {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
