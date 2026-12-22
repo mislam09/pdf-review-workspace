@@ -21,11 +21,12 @@ function installServiceWorker() {
   let becomeReady = (): void => undefined;
   const container = Object.assign(new EventTarget(), {
     ready: new Promise<void>((resolve) => (becomeReady = resolve)),
+    controller: null,
     getRegistration: async () => ({ waiting: {} }),
   });
   Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: container });
   onTestFinished(() => void Reflect.deleteProperty(navigator, 'serviceWorker'));
-  return { becomeReady: () => becomeReady() };
+  return { becomeReady: () => becomeReady(), takeOver: () => container.dispatchEvent(new Event('controllerchange')) };
 }
 
 /** The modules keep their state for the lifetime of a tab, so every test loads them anew. */
@@ -91,6 +92,20 @@ describe('offline support', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Later' }));
     expect(screen.queryByText(/^A new version is ready/)).toBeNull();
     expect(registration.activate).not.toHaveBeenCalled();
+  });
+
+  it('warns, even after "Later", once another tab has switched to the new version', async () => {
+    const worker = installServiceWorker();
+    const { startOfflineSupport } = await openNotices();
+    startOfflineSupport();
+    act(() => void worker.takeOver());
+    expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
+
+    act(() => registration.options?.onNeedRefresh?.());
+    await userEvent.click(await screen.findByRole('button', { name: 'Later' }));
+    act(() => void worker.takeOver());
+    await screen.findByText(/^Another tab switched to a new version/);
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
   });
 });
 
