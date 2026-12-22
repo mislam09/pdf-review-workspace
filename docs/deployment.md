@@ -5,12 +5,12 @@ sharing and synchronization to the PDF reader. It consists of two containers: th
 a PostgreSQL database.
 
 You need Docker with a current version of Docker Compose, and about 4 GB of free disk space for the
-first build. The two containers use about 150 MB of memory when idle. Checking an
-uploaded PDF can take up to 512 MB more, and two are checked at the same time.
+first build. The two containers use about 150 MB of memory when idle. Checking an uploaded PDF can
+take up to 512 MB more, and two are checked at the same time.
 
 The commands on this page were run on macOS (Apple silicon) with Colima, Docker Engine 29.5 and
-Compose 5.8. Older versions were not tried. The backup scripts were also run in Alpine and Ubuntu
-Linux. Windows was not tested; the scripts need a Linux shell there, such as WSL.
+Compose 5.8. The backup scripts were also run on Ubuntu with Compose 5.1 and on Alpine Linux. Older
+versions were not tried. Windows was not tested; the scripts need a Linux shell there, such as WSL.
 
 ## Start it on one computer
 
@@ -21,7 +21,8 @@ docker compose up --detach --build --wait
 ```
 
 The first start downloads the build tools and builds the application, which can take several
-minutes. The command returns when the server is ready. Then open <http://localhost:8090> and create an account.
+minutes. The command returns when the server is ready. Then open <http://localhost:8090> and create
+an account.
 
 Nothing has to be configured. The first start generates a random database password and creates the
 tables. The server can only be reached from the computer it runs on; the section about
@@ -151,17 +152,20 @@ scripts/backup.sh
 ```
 
 This writes one archive to `backups/`, for example `backups/pdf-review-workspace-20261222T221213Z.tar`.
-Give another directory as an argument if you like. The archive contains the database, the uploaded
-PDFs and the session keys, with checksums. It does not contain the database password, `.env` or
-`compose.override.yaml`; copy the last two yourself if you use them.
+Give another directory as an argument if you like. While it works, the script needs space for twice
+the size of the archive there. The archive contains the database, the uploaded PDFs and the session
+keys, with checksums. It does not contain the database password, `.env` or `compose.override.yaml`;
+copy the last two yourself if you use them.
 
-The server is stopped while the data is copied and then started again, also if something fails.
-People can keep working in the meantime; their browsers send the edits afterwards. The script also
-compares every PDF with the checksum in the database and reports damaged or missing ones.
+The server is stopped while the data is copied and then started again, also after an error or
+Ctrl+C. The database has to be running. People can keep working in the meantime; their browsers send
+the edits afterwards. The script also compares every PDF with the checksum in the database and
+reports damaged or missing ones.
 
-Keep the archive private and on another computer. Whoever has it can read all shared documents and,
-until the keys expire, could forge sign-ins. The script asks no questions, so it can be run by a
-scheduler. It does not delete old archives.
+Only your own account on the computer can read the archive. Keep it private and store a copy on
+another computer. Whoever has it can read all shared documents and, with the session keys, act as
+any of the accounts. The script asks no questions, so it can be run by a scheduler. It does not
+delete old archives.
 
 ## Restore
 
@@ -181,8 +185,9 @@ scripts/restore.sh backups/pdf-review-workspace-20261222T221213Z.tar
 ```
 
 The script checks the archive, says what is in it and what is in the installation, loads the
-data and starts the server. If the installation already has accounts or documents, it changes
-nothing and tells you so. To delete them and use the backup instead:
+data and starts the server. It unpacks the archive in the temporary directory first (`TMPDIR`, or
+else `/tmp`). If the installation already has accounts or documents, it changes nothing and tells
+you so. To delete them and use the backup instead:
 
 ```bash
 scripts/restore.sh --replace backups/pdf-review-workspace-20261222T221213Z.tar
@@ -194,10 +199,17 @@ What to expect afterwards:
 - People who were signed in at that time and use the same address stay signed in.
 - Edits that reached the server after the backup are lost. Browsers that have seen them notice
   that the server was restored and load its state. Edits they had not sent yet are kept and sent.
-- Use the version of the application that made the backup, or a newer one.
+  If such an edit builds on a lost one, it is listed under "Changes need attention" instead.
+- The application has to be the version that made the backup or a newer one. The script refuses
+  a backup of a newer version.
 
-This was tested with new volumes and with `--replace`: sign-in, sessions from before the backup, identical SHA-256 of the
-PDFs, marks, history and invitations, and also with damaged archives and interrupted runs.
+Only restore archives that you made yourself. The checksums show accidental damage, but not that
+somebody has changed the archive on purpose.
+
+This was tested with new volumes and with `--replace`: sign-in, sessions from before the backup,
+identical SHA-256 of the PDFs, marks, history and invitations, and also with damaged archives and
+interrupted runs. With Node.js installed, `npm run test:backup` repeats most of these checks in a
+Compose project of its own, without touching your installation.
 
 ## Put it on the internet with HTTPS
 
@@ -227,6 +239,9 @@ docker compose up --detach --build --wait
 If you have a `compose.override.yaml`, add `:compose.override.yaml` to the end of `COMPOSE_FILE`.
 Docker Compose no longer includes it by itself when the list is given.
 
+Browsers keep PDFs that were not shared separately for every address. Those opened at
+`http://localhost:8090` do not appear at the new one. Everybody has to sign in there again.
+
 The setup changes the following:
 
 - Caddy listens on ports 80 and 443 and redirects HTTP to HTTPS. The application itself no longer
@@ -245,8 +260,9 @@ The setup changes the following:
 
 ### Try it without a domain
 
-For a name that ends in `.localhost`, Caddy creates a certificate of its own. Browsers warn about
-it, because they do not know who issued it.
+For names that end in `.localhost`, `.local`, `.internal` or `.home.arpa`, Caddy creates a
+certificate of its own. Browsers warn about it, because they do not know who issued it. For every
+other name it requests a public one.
 
 ```bash
 cat >> .env <<'SETTINGS'
@@ -259,7 +275,8 @@ docker compose up --detach --build --wait
 ```
 
 Open <https://review.localhost:8443>. Caddy also logs an error, because it cannot install that
-certificate as trusted inside its container. This has no effect. To check it without a warning, use Caddy's root certificate:
+certificate as trusted inside its container. This has no effect. To check the connection without a
+warning, use Caddy's root certificate:
 
 ```bash
 docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
@@ -268,6 +285,10 @@ rm caddy-root.crt
 ```
 
 The redirect from HTTP leads to port 443 and therefore only works with the default ports.
+
+To return to plain HTTP, stop the application with `docker compose down`, remove the lines from
+`.env` and start it again. Accounts and documents stay. The certificates stay as well, until you
+delete them with `docker volume rm pdf-review-workspace_caddy-data`.
 
 ### What was tested
 
@@ -280,9 +301,10 @@ With a `.localhost` name and Caddy's own certificate:
   `X-Forwarded-For` header does not escape it
 - Backup and restore with this setup
 
-Not tested: a public certificate for a real domain, access over IPv6 and HTTP/3. Docker on macOS and
-Windows can hide the visitors' addresses behind its own, and then all of them share one limit on
-sign-ins. Docker Engine on Linux normally passes the addresses on; that was not tested here either.
+Not tested: a public certificate for a real domain and its renewal, access from another computer,
+IPv6 and HTTP/3. Docker on macOS and Windows can hide the visitors' addresses behind its own, and
+then all of them share one limit on sign-ins. Docker Engine on Linux normally passes the addresses
+on; that was not tested here either.
 
 ## Logs
 
