@@ -15,8 +15,9 @@
 
 The *Documents* page is the start page. **Library** leads back to it from an open document.
 
-There are two editions. The full application runs on a server and has everything on this page. The
-local edition has no accounts and no sharing, so the sections about them do not apply to it.
+There are two editions. The full application, which `docker compose up` starts, has everything on
+this page. The local edition is a website without accounts and sharing, so the sections about them
+do not apply to it. Its *Documents* page says "This edition works on one device."
 
 ## Open a PDF
 
@@ -87,6 +88,10 @@ and **Area** are the two highlight tools, and **Selection** is **Highlight selec
 
 Highlighting text needs a pointer. With the keyboard you can mark the same place as an area.
 
+The application was checked with the keyboard alone, with text of twice the size, at a zoom of 400%
+and with the forced colors of high-contrast themes, all in Chromium. It was not checked with a
+screen reader.
+
 ## Work without a connection
 
 After the first visit, the application opens without a connection. The *Documents* page says so:
@@ -101,6 +106,8 @@ These things need a connection to the server:
 - accepting an invitation, and opening a shared document for the first time on a device
 - renaming or deleting a shared document
 - exchanging changes with other people
+
+Without a connection, the application says that these things are not possible now.
 
 To give the application an icon and a window of its own, use your browser's install function, for
 example the install icon in the address bar of Chrome or Edge. This is optional.
@@ -225,6 +232,7 @@ browser profile can open them.
 
 - PDF files up to 25 MiB and 250 pages
 - No PDFs with a password or restricted permissions
+- Up to 200 lines in one highlight. The list and the exports quote its first 2,000 characters
 - No text recognition in scans
 - Links and form fields inside a PDF are shown but cannot be used
 - 20 shared documents and 250 MiB per account, unless the person who runs the server changed this.

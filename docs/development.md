@@ -56,6 +56,27 @@ to try sharing with two accounts.
 There is no service worker during development. To try offline use, run the production build
 with `docker compose up --detach --build --wait` and open <http://localhost:8090>.
 
+## The local edition
+
+```bash
+npm run build:local
+npm exec -w client -- vite preview --mode local-edition
+```
+
+The first command writes the finished website to `client/dist-local`. The second one serves it at
+<http://localhost:4173/pdf-review-workspace/> to try it out.
+
+To publish it, put the contents of that folder on a web server under `/pdf-review-workspace/`.
+Working offline needs HTTPS or `localhost`. For another path, name it in the build, with a slash at
+both ends:
+
+```bash
+BASE_PATH=/reader/ npm run build:local
+```
+
+`.github/workflows/pages.yml` builds and publishes it on GitHub Pages. The comment at its top names
+the settings that this needs.
+
 ## Checks
 
 | Command | What it does |
@@ -68,7 +89,8 @@ with `docker compose up --detach --build --wait` and open <http://localhost:8090
 | `dotnet build --configuration Release` in `server` | Server build, warnings count as errors |
 | `dotnet test --configuration Release` in `server` | Server tests; the integration tests start PostgreSQL 17 in a container |
 | `npm run e2e` | End-to-end tests, see below |
-| `node scripts/build-notices.mjs --check` | Third-party notices match the installed packages |
+| `npm run test:backup` | Backup and restore with a server and a database of their own; needs Docker, see [deployment.md](deployment.md#restore) |
+| `node scripts/build-notices.mjs --check` | Third-party notices match the installed packages and what both builds contain |
 
 CI is set up to run all of them for every push to `main` and every pull request.
 
@@ -109,11 +131,11 @@ Every test title starts with the ID of the requirement it demonstrates:
 | E07 | Offline work survives a reload and merges afterwards |
 | E08 | Competing edits are both kept; deleted marks do not come back |
 | E09 | A lost response does not create a second mark or skip another person's change |
-| E10 | The server enforces roles, removal and invitation rules |
-| E11 | Ended sessions, restarts, missing live messages and interrupted uploads are recoverable |
-| E12 | Unusable files, full storage and canceled uploads leave existing data intact |
+| E10 | The server enforces roles, removal and invitation rules, also for connections that are still open |
+| E11 | Ended sessions, removed access, restarts, missing live messages and interrupted uploads are recoverable |
+| E12 | Unusable files, full storage, refused changes and refused or canceled uploads leave existing data intact |
 | E13 | Removing, deleting and signing out are distinct and warn about unsent changes |
-| E14 | Layout from phone to desktop, and a mark made, discussed and removed with the keyboard alone |
+| E14 | Layout from phone to desktop, large text and high zoom, and a mark made, discussed and removed with the keyboard alone |
 | E15 | The local edition works from a subdirectory, offline and without any API request |
 
 To run a single test, name the workspace, so that npm passes the option on to Playwright:
@@ -135,11 +157,10 @@ renderer used by Chrome, rather than with the libraries that produced them.
 | Command | What it does |
 | --- | --- |
 | `npm run screenshots` | Takes the pictures in `docs/images` again, with the same containers as the end-to-end tests |
-| `npm run test:backup` | Tests backup and restore, see [deployment.md](deployment.md#restore) |
 | `npm run benchmark` | Measures synchronization, see [benchmark.md](benchmark.md) |
 
-The pictures show the address of the server. The ones in the repository were taken with
-`E2E_APP_PORT=8090`, the port of an installed copy, which must not be running then.
+The pictures show the address of the server. Set `E2E_APP_PORT=8090` for the address of an installed
+copy, as in the pictures of the repository. That copy must not be running then.
 
 ## Test files
 

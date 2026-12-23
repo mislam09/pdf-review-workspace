@@ -30,6 +30,12 @@ At first, only the computer it runs on can reach the application. To review with
 devices, it needs a host name and HTTPS. [Running your own server](docs/deployment.md) explains
 this, along with updates and backups.
 
+### Without a server
+
+The same reader is also available as a **local edition**: a set of static files for any web server,
+for one person on one device. It has no accounts and no sharing. Everything stays in the browser.
+[Development and testing](docs/development.md#the-local-edition) describes how to build it.
+
 ## What it does
 
 - **Review a PDF.** Highlight text, mark areas of pictures and scans, add notes, reply, and
