@@ -7,9 +7,11 @@ people you invite.
 
 ## Try it
 
-**[Open the local edition](https://mislam09.github.io/pdf-review-workspace/)** in your browser. It is
-the same reader for one person on one device, without accounts and sharing. Nothing you open is
-uploaded. Choose **Open the quickstart guide** if you have no PDF at hand.
+**[Open PDF Review Workspace — local edition](https://mislam09.github.io/pdf-review-workspace/)**
+
+The local edition runs in your browser. It is the same reader for one person on one device, without
+accounts and sharing. Nothing you open is uploaded. Choose **Open the quickstart guide** if you have
+no PDF at hand.
 
 ## Run your own server
 
