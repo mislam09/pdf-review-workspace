@@ -23,8 +23,11 @@
   display: none;
 }
 
-/* Where the toolbar gets tight, the tools keep their icons and lose their short labels. */
-@media (min-width: 900px) and (max-width: 1399px) {
+/*
+ * Where the toolbar gets tight, the tools keep their icons and lose their short labels. The limit
+ * is 1400 pixels at the usual font size and grows with a larger one.
+ */
+@media (min-width: 900px) and (max-width: 87.4375em) {
   .text {
     position: absolute;
     width: 1px;
@@ -60,6 +63,7 @@
   }
 
   .fromSelection {
+    padding: 0;
     border-color: transparent;
     background: none;
   }
