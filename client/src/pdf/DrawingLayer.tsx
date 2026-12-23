@@ -1,5 +1,5 @@
 import type { PageViewport } from 'pdfjs-dist';
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { AnnotationColor, AnnotationShape, PdfPoint } from '../domain/model';
 import { clampToPage, cssPointToPdf, cssRectToQuad, pdfPointToCss, rectFromCorners, type CssPoint } from './geometry';
 import { MARK_COLORS } from './markLayout';
@@ -46,6 +46,7 @@ export function DrawingLayer({
   pageNumber,
   onDraw,
   onClickPage,
+  onCrosshairMove,
   isOverPin,
 }: {
   tool: 'area' | 'note';
@@ -54,6 +55,8 @@ export function DrawingLayer({
   pageNumber: number;
   onDraw: (shape: AnnotationShape) => void;
   onClickPage: (point: CssPoint) => void;
+  /** Where the crosshair of the keyboard is now; null when it is gone. */
+  onCrosshairMove?: ((crosshair: Element | null) => void) | undefined;
   isOverPin: (point: CssPoint) => boolean;
 }) {
   const [gesture, setGesture] = useState<Gesture | null>(null);
@@ -61,9 +64,14 @@ export function DrawingLayer({
   const crosshairAt = gesture?.input === 'keyboard' ? gesture.current : null;
   const crosshairPath = useRef<SVGPathElement>(null);
 
-  // Nobody can place a mark at a spot they do not see. The view leaves room for the hint over the page.
+  // Nobody should have to place a mark at a spot they do not see.
+  const reportCrosshair = useEffectEvent((crosshair: Element | null) => onCrosshairMove?.(crosshair));
   useEffect(() => {
-    crosshairPath.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const crosshair = crosshairPath.current;
+    if (!crosshair) return;
+    crosshair.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    reportCrosshair(crosshair);
+    return () => reportCrosshair(null);
   }, [crosshairAt, viewport]);
 
   useEffect(() => {
@@ -160,7 +168,6 @@ export function DrawingLayer({
       className={styles.drawing}
       data-testid="drawing-layer"
       data-tool={tool}
-      data-crosshair={crosshair !== null}
       role="application"
       tabIndex={0}
       aria-label={`Page ${pageNumber}. ${INSTRUCTIONS[tool]}`}

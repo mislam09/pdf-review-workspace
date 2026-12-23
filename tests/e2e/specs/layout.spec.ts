@@ -138,53 +138,95 @@ test('E14 a mark can be made, discussed and removed with the keyboard alone', as
   await expect(viewer.paper).toBeVisible();
 });
 
-for (const [name, width, height, zoomIn] of [
-  ['a low window', 1366, 650, 0],
-  ['a small window', 800, 600, 0],
-  ['a large zoom', 1440, 900, 4],
-] as const) {
-  test(`E14 the crosshair is never hidden, in ${name}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
+for (const { name, width, height, zoomIn = 0, fontSize = 16 } of [
+  { name: 'a low window', width: 1366, height: 650 },
+  { name: 'a small window', width: 800, height: 600 },
+  { name: 'a large zoom', width: 1440, height: 900, zoomIn: 4 },
+  { name: 'a small window with text of twice the size', width: 640, height: 400, fontSize: 32 },
+  { name: 'a tiny window with large text', width: 320, height: 256, fontSize: 24 },
+]) {
+  test(`E14 the keyboard crosshair is always in sight in ${name}`, async ({ playwright, baseURL }) => {
+    const browser = await playwright.chromium.launch({ args: [`--blink-settings=defaultFontSize=${fontSize}`] });
+    const page = await browser.newPage({ baseURL, viewport: { width, height } });
     await page.goto('/');
     await openPdf(page, SHARED_FILE);
     for (let steps = 0; steps < zoomIn; steps += 1) await page.getByRole('button', { name: 'Zoom in' }).click();
+    const crosshair = page.getByTestId('crosshair');
     const hint = page.getByText('Keyboard: Enter until').locator('xpath=ancestor::div[1]');
-    /** This share of the crosshair can be seen, and the hint does not lie over it. */
-    const expectClear = async (ratio: number) => {
-      await expect(page.getByTestId('crosshair')).toBeInViewport({ ratio });
-      const [cross, box] = await Promise.all([page.getByTestId('crosshair').boundingBox(), hint.boundingBox()]);
-      if (!cross || !box) throw new Error('The crosshair and the hint are both expected');
-      const isApart = cross.y + cross.height <= box.y || cross.x + cross.width <= box.x || cross.x >= box.x + box.width;
-      expect(isApart, `crosshair at ${cross.y}, hint from ${box.y}`).toBe(true);
+    /** This share of the crosshair is in view, and no hint can be seen over it. */
+    const expectInSight = async (ratio: number) => {
+      await expect(crosshair).toBeInViewport({ ratio });
+      await expect.poll(async () => {
+        const [cross, box] = await Promise.all([crosshair.boundingBox(), hint.boundingBox()]);
+        if (!cross || !box) return 'missing';
+        const isApart = cross.y + cross.height <= box.y || cross.x + cross.width <= box.x || cross.x >= box.x + box.width;
+        const opacity = await hint.evaluate((element) => {
+          let least = 1;
+          for (let around: Element | null = element; around; around = around.parentElement) {
+            least = Math.min(least, Number(getComputedStyle(around).opacity));
+          }
+          return least;
+        });
+        // It steps aside only as long as it has to.
+        return isApart === (opacity === 1) ? 'in sight' : `apart ${isApart}, opacity ${opacity}`;
+      }).toBe('in sight');
     };
 
     await page.getByRole('radio', { name: 'Select' }).focus();
     for (let steps = 0; steps < 3; steps += 1) await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('radio', { name: 'Add note' })).toBeChecked();
-    // Whoever also chooses a color goes on to the page from there.
+    // Whoever also chooses a color goes on to the page from there. Narrow windows have them in a panel.
+    const isNarrow = width < 900;
     await page.keyboard.press('Tab');
-    if (width < 900) await page.keyboard.press('Enter');
-    if (width < 900) await page.keyboard.press('Tab');
+    if (isNarrow) await page.keyboard.press('Enter');
+    if (isNarrow) await page.keyboard.press('Tab');
     await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('radio', { name: 'Green' })).toBeChecked();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('drawing-layer')).toBeFocused();
-    await expect(page.getByRole('radio', { name: 'Green' })).toHaveCount(width < 900 ? 0 : 1);
+    await expect(page.getByRole('radio', { name: 'Green' })).toHaveCount(isNarrow ? 0 : 1);
 
     await page.keyboard.press('Enter');
-    await expectClear(1);
-    const bottom = () => page.getByTestId('crosshair').evaluate((cross) => {
-      const [box, layer] = [cross.getBoundingClientRect(), cross.closest('[data-tool]')!.getBoundingClientRect()];
-      return layer.bottom - (box.top + box.height / 2);
-    });
-    for (let steps = 0; steps < 400 && (await bottom()) > 1; steps += 1) await page.keyboard.press('ArrowDown');
-    expect(await bottom()).toBeLessThanOrEqual(1);
-    // Half of it lies outside the page by now.
-    await expectClear(0.4);
+    await expectInSight(1);
+    const paper = await page.getByTestId('pdf-page').boundingBox();
+    const steps = Math.ceil(Math.max(paper?.width ?? 0, paper?.height ?? 0) / 10) + 1;
+    for (const key of ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']) {
+      for (let step = 0; step < steps; step += 1) await page.keyboard.press(key);
+      // In a corner of the page, three quarters of it lie outside.
+      await expectInSight(0.2);
+    }
     await page.keyboard.press('Enter');
     await expect(page.getByLabel('Comment', { exact: true })).toBeFocused();
+    await browser.close();
   });
 }
+
+test('E14 the pointer marks the right spot while the keyboard crosshair is shown', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await page.goto('/');
+  const viewer = await openPdf(page, SHARED_FILE);
+  await page.getByRole('radio', { name: 'Highlight area' }).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  for (let step = 0; step < 70; step += 1) await page.keyboard.press('ArrowDown');
+  const before = await viewer.paper.boundingBox();
+  if (!before) throw new Error('The page is expected');
+  // A page that moves between pressing and releasing the button would change the area.
+  const from = { x: before.x + 300, y: before.y + before.height - 300 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 90, from.y + 60, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByRole('article')).toHaveCount(1);
+  expect(await viewer.paper.boundingBox()).toEqual(before);
+  const [area] = (await clientReview(page, viewer.documentId)).marks;
+  const scale = before.width / 612;
+  const expected = [from.x, from.y, from.x + 90, from.y + 60].map((value, index) =>
+    index % 2 === 0 ? (value - before.x) / scale : 792 - (value - before.y) / scale);
+  const [left, top, , , right, bottom] = (area?.geometry as { quad: number[] }).quad;
+  [left, top, right, bottom].forEach((value, index) => expect(value).toBeCloseTo(expected[index] ?? NaN, 0));
+});
 
 /** The element with the focus, and whether something in the accent color shows that it has it. */
 function describeFocus(): { name: string; isShown: boolean } {

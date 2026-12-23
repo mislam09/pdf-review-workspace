@@ -61,6 +61,8 @@ export interface PdfPageViewProps {
   readonly onSelectMark: (id: string | null) => void;
   readonly onHoverMark?: (id: string | null) => void;
   readonly onError?: (error: Error) => void;
+  /** Reports the crosshair that the keyboard moves with a drawing tool; null when it is gone. */
+  readonly onCrosshairMove?: (crosshair: Element | null) => void;
   readonly ref?: Ref<PdfPageViewHandle>;
 }
 
@@ -142,6 +144,7 @@ function LoadedPage({
   onSelectMark,
   onHoverMark,
   onError,
+  onCrosshairMove,
   ref,
 }: PdfPageViewProps & { page: PDFPageProxy }) {
   const pageRef = useRef<HTMLDivElement>(null);
@@ -277,6 +280,7 @@ function LoadedPage({
           viewport={viewport}
           pageNumber={pageIndex + 1}
           onDraw={(shape) => onCreate(shape, null, pageIndex)}
+          onCrosshairMove={onCrosshairMove}
           onClickPage={(point) => selectHere(findMarkAt(placements, viewport, point)?.id ?? null)}
           isOverPin={(point) => findMarkAt(placements, viewport, point)?.kind === 'note'}
         />

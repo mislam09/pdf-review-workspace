@@ -4,6 +4,7 @@ import {
   useImperativeHandle,
   useLayoutEffect,
   useRef,
+  useState,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -20,7 +21,7 @@ export interface ViewerHandle {
   revealSelectedMark(): (() => void) | undefined;
 }
 
-interface ViewerProps extends Omit<PdfPageViewProps, 'pageIndex' | 'zoom' | 'ref'> {
+interface ViewerProps extends Omit<PdfPageViewProps, 'pageIndex' | 'zoom' | 'onCrosshairMove' | 'ref'> {
   /** Null until the first page has been measured. */
   readonly zoom: PageZoom | null;
   readonly pageRef: PdfPageViewProps['ref'];
@@ -39,6 +40,15 @@ export function Viewer({ zoom, pageRef, viewRef, onTurnPage, message, ref, ...pa
   /** How far the page is scrolled, from 0 at its start to 1 at its end. */
   const progress = useRef({ x: 0.5, y: 0 });
   const isTouch = useRef(false);
+  const crosshair = useRef<Element | null>(null);
+  const messageLayer = useRef<HTMLDivElement>(null);
+  const [isMessageAside, setMessageAside] = useState(false);
+
+  /** The message steps aside while it would cover the crosshair. Moving the page instead would misplace marks. */
+  const uncoverCrosshair = () => {
+    const box = messageLayer.current?.querySelector('[data-tone]');
+    setMessageAside(crosshair.current !== null && box != null && isOverlapping(crosshair.current, box));
+  };
 
   const drawingLayer = () => scroller.current?.querySelector<HTMLElement>('[role="application"]');
   useImperativeHandle(ref, () => ({
@@ -104,7 +114,10 @@ export function Viewer({ zoom, pageRef, viewRef, onTurnPage, message, ref, ...pa
         aria-label="Page view"
         tabIndex={0}
         onKeyDown={onKeyDown}
-        onScroll={rememberProgress}
+        onScroll={() => {
+          rememberProgress();
+          uncoverCrosshair();
+        }}
         onPointerDown={(event) => {
           isTouch.current = event.pointerType === 'touch';
         }}
@@ -115,10 +128,28 @@ export function Viewer({ zoom, pageRef, viewRef, onTurnPage, message, ref, ...pa
         }}
       >
         <div className={styles.sheet}>
-          {zoom && <PdfPageView ref={pageRef} pageIndex={zoom.pageIndex} zoom={zoom.scale} {...page} />}
+          {zoom && (
+            <PdfPageView
+              ref={pageRef}
+              pageIndex={zoom.pageIndex}
+              zoom={zoom.scale}
+              onCrosshairMove={(element) => {
+                crosshair.current = element;
+                uncoverCrosshair();
+              }}
+              {...page}
+            />
+          )}
         </div>
       </div>
-      {message}
+      <div ref={messageLayer} className={styles.message} data-aside={isMessageAside}>
+        {message}
+      </div>
     </main>
   );
+}
+
+function isOverlapping(one: Element, other: Element): boolean {
+  const [a, b] = [one.getBoundingClientRect(), other.getBoundingClientRect()];
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }

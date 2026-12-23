@@ -79,8 +79,9 @@ In a narrow window, for example on a phone, the tools are at the bottom, also wi
 ### With the keyboard
 
 - Tab moves between the controls. The arrow keys change the tool and the color.
-- With **Highlight area** or **Add note** chosen, press Enter on the tool or the color until a crosshair
-  appears in the middle of the page. The arrow keys move it, together with Shift in small steps.
+- With **Highlight area** or **Add note** chosen, press Enter on the tool, or on one of the colors, until
+  a crosshair appears in the middle of the page. In a narrow window, **Color** opens the colors first.
+  The arrow keys move the crosshair, together with Shift in small steps.
 - Press Enter once more to place a note, or to set the first corner of an area. For an area, move to
   the opposite corner and press Enter again.
 - Escape cancels, and leaves the tool when there is nothing to cancel.

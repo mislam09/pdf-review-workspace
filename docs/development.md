@@ -124,7 +124,7 @@ Every test title starts with the ID of the requirement it demonstrates:
 | --- | --- |
 | E01 | A guest opens, searches and downloads a PDF without an account or an upload |
 | E02 | Marks stay on their content through zoom, fit, reload, rotation and mixed page sizes |
-| E03 | Import, marking and both exports work offline after one visit |
+| E03 | Import, marking and both exports work offline once the application is stored |
 | E04 | Exports keep text and page sizes; marks line up in an independent PDF renderer and show the numbers of the report |
 | E05 | Publishing keeps existing marks; an invited person gets access and nobody else |
 | E06 | Simultaneous work by two people converges without duplicates |
