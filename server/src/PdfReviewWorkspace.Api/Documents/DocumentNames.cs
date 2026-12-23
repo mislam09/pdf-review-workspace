@@ -19,8 +19,8 @@ public static class DocumentNames
 
     /// <summary>
     /// Reduces a client's file name to its last path segment without control characters and
-    /// direction controls, or returns null when nothing usable is left. The name is only shown and offered on download. The server
-    /// never builds a path from it.
+    /// direction controls, or returns null when nothing usable is left. The name is only shown and
+    /// offered on download. The server never builds a path from it.
     /// </summary>
     public static string? NormalizeOriginalName(string name)
     {
