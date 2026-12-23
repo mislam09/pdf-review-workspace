@@ -16,9 +16,18 @@ shell there, such as WSL.
 
 ## Start it on one computer
 
+Get the project with Git:
+
 ```bash
 git clone https://github.com/mislam09/pdf-review-workspace.git
 cd pdf-review-workspace
+```
+
+Or download the source code of the
+[latest release](https://github.com/mislam09/pdf-review-workspace/releases/latest), unpack it and open
+a terminal in its folder. Then start the application:
+
+```bash
 docker compose up --detach --build --wait
 ```
 
@@ -130,7 +139,8 @@ set by the image and `compose.yaml`. Leave them as they are, or backups will mis
 
 ## Update
 
-Make a backup first. If you got the project with Git, run this in its folder:
+[Make a backup](#back-up) first, in the folder you have used so far. If you got the project with Git, go
+on in the same folder:
 
 ```bash
 git pull
@@ -147,11 +157,20 @@ docker compose up --detach --build --wait
 ```
 
 This replaces the running version. Accounts and documents are kept, because Docker stores them outside
-the folder. From now on, use only the new folder. Archives in the old `backups/` are not needed there,
-but keep them.
+the folder. From now on, use the new folder. Keep the old one for its `backups/` and in case you want
+to go back.
 
-Changes to the database are applied when the new version starts. There is no way back from them
-except restoring the backup with the version that made it.
+Changes to the database are applied when the new version starts. The only way back is to restore the
+backup with the version that made it. Get that version first: with Git, for example with
+`git checkout v1.0.0`; otherwise go to the old folder. Then build it again and restore the backup, which
+deletes everything that was added since:
+
+```bash
+docker compose build
+scripts/restore.sh --replace backups/pdf-review-workspace-20261222T221213Z.tar
+```
+
+With Git, run `git checkout main` before you update again.
 
 PostgreSQL and the base images get security updates independently of this project. To include them,
 run these two commands before `docker compose up`:
@@ -185,16 +204,14 @@ delete old archives.
 
 ## Restore
 
-On a new computer, get the project and build it, but do not create accounts yet. On the old one,
-skip this step.
+On a new computer, [get the project](#start-it-on-one-computer), but do not start it and do not create
+accounts yet. Only build it. On the old computer, skip this step.
 
 ```bash
-git clone https://github.com/mislam09/pdf-review-workspace.git
-cd pdf-review-workspace
 docker compose build
 ```
 
-Then:
+Then give the script the path of your archive:
 
 ```bash
 scripts/restore.sh backups/pdf-review-workspace-20261222T221213Z.tar
