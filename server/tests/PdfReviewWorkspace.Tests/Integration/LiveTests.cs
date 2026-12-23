@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.WebSockets;
 using PdfReviewWorkspace.Api.Documents;
 using PdfReviewWorkspace.Api.Live;
 using PdfReviewWorkspace.Tests.Support;
@@ -121,6 +122,48 @@ public sealed class LiveTests(PostgresServer postgres, KestrelTestApp app) : ICl
 
         await Eventually.TrueAsync(() => !live.IsConnected);
         Assert.True(unrelated.IsConnected);
+    }
+
+    [Fact]
+    public async Task CopiedCookieCannotConnectAfterSignOut()
+    {
+        using var client = await app.CreateClient().RegisterAsync();
+        using var thief = app.CreateClient().WithStolenCookiesOf(client);
+        await using (var live = await LiveClient.ConnectAsync(app, thief))
+        {
+            Assert.True(live.IsConnected);
+        }
+
+        await client.SendAsync(HttpMethod.Post, "/api/auth/logout");
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => LiveClient.ConnectAsync(app, thief));
+        Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);
+    }
+
+    [Fact]
+    public async Task ConnectionThatIsStillBeingSetUpDoesNotOutliveSignOut()
+    {
+        using var client = await app.CreateClient().RegisterAsync();
+        using var thief = app.CreateClient().WithStolenCookiesOf(client);
+        using var socket = new ClientWebSocket();
+        socket.Options.Cookies = thief.Cookies;
+        await socket.ConnectAsync(new UriBuilder(app.BaseAddress) { Scheme = "ws", Path = "/hubs/review" }.Uri, TestContext.Current.CancellationToken);
+
+        // The cookie was accepted, but the server only counts the connection once it has said which protocol it speaks.
+        await client.SendAsync(HttpMethod.Post, "/api/auth/logout");
+        await socket.SendAsync("{\"protocol\":\"json\",\"version\":1}\u001e"u8.ToArray(), WebSocketMessageType.Text, true, TestContext.Current.CancellationToken);
+
+        await Eventually.TrueAsync(async () =>
+        {
+            try
+            {
+                return (await socket.ReceiveAsync(new byte[256], TestContext.Current.CancellationToken)).MessageType == WebSocketMessageType.Close;
+            }
+            catch (WebSocketException)
+            {
+                return true;
+            }
+        });
     }
 
     [Fact]

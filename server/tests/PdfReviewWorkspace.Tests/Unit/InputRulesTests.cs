@@ -32,6 +32,8 @@ public sealed class InputRulesTests
     [InlineData("../../etc/passwd", "passwd")]
     [InlineData(@"C:\Users\me\Entwurf ß.pdf", "Entwurf ß.pdf")]
     [InlineData("line\r\nbreak.pdf", "linebreak.pdf")]
+    [InlineData("\u202Efdp.tfard\u2066.pdf", "fdp.tfard.pdf")]
+    [InlineData("\u202A\u2069", null)]
     [InlineData("folder/", null)]
     [InlineData("..", null)]
     [InlineData("  ", null)]
@@ -41,6 +43,9 @@ public sealed class InputRulesTests
 
     [Theory]
     [InlineData("  Draft 2  ", "Draft 2")]
+    [InlineData("\u2067 Draft\u202E 3\u202C", "Draft 3")]
+    [InlineData("עברית\u200F (2)", "עברית\u200F (2)")]
+    [InlineData("\u202E", null)]
     [InlineData("", null)]
     [InlineData("a\tb", null)]
     public void TitleIsTrimmedAndSingleLine(string sent, string? stored) => Assert.Equal(stored, DocumentNames.NormalizeTitle(sent));

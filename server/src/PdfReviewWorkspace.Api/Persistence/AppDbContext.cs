@@ -18,6 +18,8 @@ namespace PdfReviewWorkspace.Api.Persistence;
 /// </summary>
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUserContext<AppUser, Guid>(options)
 {
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
     public DbSet<Document> Documents => Set<Document>();
 
     public DbSet<DocumentMember> DocumentMembers => Set<DocumentMember>();
@@ -81,6 +83,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             user.Ignore(u => u.PhoneNumber);
             user.Ignore(u => u.PhoneNumberConfirmed);
             user.Ignore(u => u.TwoFactorEnabled);
+        });
+        builder.Entity<UserSession>(session =>
+        {
+            session.ToTable("user_sessions");
+            session.Property(s => s.Id).ValueGeneratedNever();
+            session.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<IdentityUserClaim<Guid>>().ToTable("user_claims");
         builder.Entity<IdentityUserLogin<Guid>>().ToTable("user_logins");

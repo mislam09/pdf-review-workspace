@@ -40,16 +40,11 @@ public static class AuthSetup
                 cookie.Cookie.SameSite = SameSiteMode.Strict;
                 cookie.Cookie.SecurePolicy = hosting.CookieSecurePolicy;
                 cookie.SlidingExpiration = true;
-                cookie.Events = new CookieAuthenticationEvents
-                {
-                    OnValidatePrincipal = SecurityStampValidator.ValidatePrincipalAsync,
-                    // The default is a redirect to a login page, which an API client cannot use.
-                    OnRedirectToLogin = context => ApiProblem.NotAuthenticated.WriteAsync(context.HttpContext),
-                    OnRedirectToAccessDenied = context => ApiProblem.NotPermitted.WriteAsync(context.HttpContext),
-                };
+                cookie.EventsType = typeof(SessionCookieEvents);
             });
         services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
             .Configure<IOptions<AccountOptions>>((cookie, accounts) => cookie.ExpireTimeSpan = accounts.Value.SessionLifetime);
+        services.Configure<SecurityStampValidatorOptions>(validator => validator.OnRefreshingPrincipal = SessionCookieEvents.KeepSessionAsync);
 
         // Endpoints are closed unless they explicitly allow anonymous access.
         services.AddAuthorizationBuilder()
@@ -61,6 +56,8 @@ public static class AuthSetup
             .PersistKeysToFileSystem(PrivateDirectory.Create(storage.KeysPath));
 
         services.AddScoped<AccountService>();
+        services.AddScoped<UserSessions>();
+        services.AddScoped<SessionCookieEvents>();
         return services;
     }
 }

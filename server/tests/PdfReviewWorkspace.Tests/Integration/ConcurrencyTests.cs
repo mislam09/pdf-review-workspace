@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Http.Json;
 using PdfReviewWorkspace.Api.Documents;
+using PdfReviewWorkspace.Api.Infrastructure;
 using PdfReviewWorkspace.Api.Review;
 using PdfReviewWorkspace.Tests.Support;
 using static PdfReviewWorkspace.Tests.Support.TestOperation;
@@ -207,6 +209,30 @@ public sealed class ConcurrencyTests(PostgresServer postgres, TestApp app) : ICl
                 .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
                 .ShouldBeProblemAsync(404, "document_unavailable");
         }
+    }
+
+    [Fact]
+    public async Task ClientThatStopsWaitingIsNotLoggedAsAnError()
+    {
+        await using var slow = await TestApp.StartAsync(postgres);
+        using var client = await slow.CreateClient().RegisterAsync();
+        var document = await client.PublishAsync();
+        await slow.SlowDownInsertsAsync("changes");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/documents/{document.Id}/operations")
+        {
+            Content = JsonContent.Create(new { operations = new[] { Note() } }, options: ApiJson.Options),
+        };
+        request.Headers.Add(AntiforgeryHeader.Name, await client.GetCsrfTokenAsync());
+        using var tab = new CancellationTokenSource();
+
+        var sending = client.SendRawAsync(request, tab.Token);
+        await Eventually.TrueAsync(async () => await slow.QuerySqlAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep'") > 0);
+        await tab.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sending);
+
+        await Eventually.TrueAsync(() => slow.Log.Lines.Any(line => line.Contains("StatusCode: 499", StringComparison.Ordinal)));
+        Assert.DoesNotContain(slow.Log.Lines, line => line.StartsWith("Error", StringComparison.Ordinal));
+        Assert.Empty((await client.GetSnapshotAsync(document.Id)).Annotations);
     }
 
     [Fact]

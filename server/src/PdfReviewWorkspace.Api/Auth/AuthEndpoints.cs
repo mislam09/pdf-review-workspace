@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using PdfReviewWorkspace.Api.Infrastructure;
-using PdfReviewWorkspace.Api.Live;
 
 namespace PdfReviewWorkspace.Api.Auth;
 
@@ -42,14 +41,9 @@ public static class AuthEndpoints
             : Results.Ok(SessionResponse.For(user, limits.Value));
     }
 
-    private static async Task<IResult> LogoutAsync(ClaimsPrincipal principal, SignInManager<AppUser> signIn, LiveNotifier live)
+    private static async Task<IResult> LogoutAsync(SignInManager<AppUser> signIn)
     {
         await signIn.SignOutAsync();
-        if (principal.FindUserId() is { } userId)
-        {
-            live.Disconnect(userId);
-        }
-
         return Results.NoContent();
     }
 

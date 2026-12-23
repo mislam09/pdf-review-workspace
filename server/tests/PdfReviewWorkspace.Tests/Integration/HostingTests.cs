@@ -174,6 +174,19 @@ public sealed class HostingTests(PostgresServer postgres)
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
     }
 
+    [Fact]
+    public async Task DatabaseOutageDoesNotLookLikeASignOut()
+    {
+        var link = new DatabaseLink(await postgres.CreateDatabaseAsync());
+        await using var app = await TestApp.StartAsync(postgres, ("ConnectionStrings:Default", link.ConnectionString));
+        using var client = await app.CreateClient().RegisterAsync();
+
+        await link.DisposeAsync();
+
+        await client.GetAsync("/api/auth/session").ShouldBeProblemAsync(503, "temporarily_unavailable");
+        await client.GetAsync("/api/documents").ShouldBeProblemAsync(503, "temporarily_unavailable");
+    }
+
     [Theory]
     [InlineData("Limits:MaxPages", "0")]
     [InlineData("Storage:RootPath", "")]

@@ -378,13 +378,13 @@ public sealed class PublishingTests(PostgresServer postgres, TestApp app) : ICla
     [InlineData("report.pdf", "report.pdf")]
     [InlineData("REPORT.PDF", "REPORT.PDF")]
     [InlineData("page.html", "page.html.pdf")]
-    [InlineData("\u202Efdp.exe", "\u202Efdp.exe.pdf")]
+    [InlineData("\u202Efdp.exe", "fdp.exe.pdf")]
     [InlineData("a\"; filename=\"b.exe", "a\"; filename=\"b.exe.pdf")]
     public async Task DownloadIsAlwaysNamedAsAPdf(string originalName, string downloadName)
     {
         using var client = await app.CreateClient().RegisterAsync();
         var document = await ApiClient.ReadAsync<DocumentDto>(await client.UploadAsync(RepositoryFiles.ReadPdf("signature-field.pdf"), originalName: originalName));
-        Assert.Equal(originalName, document.OriginalName);
+        Assert.StartsWith(document.OriginalName, downloadName, StringComparison.Ordinal);
 
         var disposition = (await client.GetAsync($"/api/documents/{document.Id}/file")).Content.Headers.ContentDisposition!;
 

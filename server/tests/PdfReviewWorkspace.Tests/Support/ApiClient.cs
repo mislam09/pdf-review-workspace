@@ -40,6 +40,13 @@ public sealed class ApiClient : IDisposable
     /// <summary>The account this client signed in with.</summary>
     public UserDto User { get; private set; } = null!;
 
+    /// <summary>Someone else who got hold of this browser's cookies. What happens to the cookies here later does not reach the copy.</summary>
+    public ApiClient WithStolenCookiesOf(ApiClient victim)
+    {
+        Cookies.Add(victim.Cookies.GetAllCookies());
+        return this;
+    }
+
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     public void Dispose() => http.Dispose();
