@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, StandardFonts, degrees } from 'pdf-lib';
-import { describe, expect, it } from 'vitest';
+import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { describe, expect, it, vi } from 'vitest';
 import type { AnnotationColor, PdfPoint, Quad } from '../../src/domain/model';
 import { exportAnnotatedPdf } from '../../src/export/annotatedPdf';
 import type { ExportMark } from '../../src/export/types';
@@ -11,10 +12,12 @@ import {
   NOTE_RADIUS,
   TAG_HEIGHT,
 } from '../../src/pdf/markLayout';
-import { sha256Hex } from '../../src/pdf/engine';
+import { openPdf, sha256Hex } from '../../src/pdf/engine';
 import { displayedAt, fixture, knownPages, manifest, type KnownPage, type KnownText } from '../pdf/fixtures';
 import { makeMark, noteAt } from './marks';
 import { boundsOfColor, readWithPdfium, type RenderedPage } from './pdfium';
+
+vi.mock('../../src/pdf/pdfjsAssets', () => import('../pdf/nodePdfjsAssets'));
 
 const SCALE = 2;
 /** Largest accepted distance between a mark's intended and rendered edges, in device pixels. */
@@ -378,6 +381,39 @@ describe('pages whose content is damaged or never finished', () => {
     const pin = boundsOfColor(withBoth, rgb(MARK_COLORS.pink.fill));
     expect(Math.abs((pin.left + pin.right) / 2 - note.x * SCALE)).toBeLessThanOrEqual(TOLERANCE);
     expect(Math.abs((pin.top + pin.bottom) / 2 - (withBoth.height - note.y * SCALE))).toBeLessThanOrEqual(TOLERANCE);
+  });
+
+  it('shows the marks wherever the content is cut off', async () => {
+    // Contains every kind of token. Each page ends one byte later than the one before.
+    const content = [
+      'q 0.5 0 0 0.5 9 9 cm % (comment',
+      '/Span << /ActualText (a (b)) /N [1 <41>] >> BDC BT /F1 40 Tf 1 0 0 1 9 -9 Tm [(cut) -2] TJ ET EMC',
+      'q 9 0 0 9 60 60 cm BI /W 1 /H 1 /IM true ID \u0080 EI Q 5 5 90 90 re W n',
+    ].join('\n');
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    for (let length = 0; length <= content.length; length++) {
+      const { node } = pdf.addPage([100, 60]);
+      node.setFontDictionary(PDFName.of('F1'), font.ref);
+      node.set(PDFName.Contents, pdf.context.register(pdf.context.stream(content.slice(0, length))));
+    }
+    const marks = Array.from({ length: content.length + 1 }, (_, pageIndex) => noteAt(`${pageIndex}`, 80, 20, { color: 'pink', pageIndex }));
+    const exported = await exportAnnotatedPdf(await pdf.save(), marks);
+
+    const pins = (await readWithPdfium(exported, 1)).map((page) => boundsOfColor(page, rgb(MARK_COLORS.pink.fill)));
+    const isInPlace = ({ left, top, right, bottom }: Edges) =>
+      Math.abs((left + right) / 2 - 80) <= TOLERANCE && Math.abs((top + bottom) / 2 - 40) <= TOLERANCE;
+    expect(pins.flatMap((pin, length) => (isInPlace(pin) ? [] : [content.slice(0, length)]))).toEqual([]);
+
+    // PDF.js gives up at places that PDFium forgives, and draws nothing that comes after them.
+    const viewer = await openPdf(exported);
+    const missing: string[] = [];
+    for (let length = 0; length <= content.length; length++) {
+      const { fnArray } = await (await viewer.getPage(length)).getOperatorList();
+      if (!fnArray.includes(OPS.paintFormXObjectBegin)) missing.push(content.slice(0, length));
+    }
+    await viewer.destroy();
+    expect(missing).toEqual([]);
   });
 
   it('does not touch content that other pages share', async () => {

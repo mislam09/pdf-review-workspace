@@ -11,7 +11,7 @@ import { Inflate } from 'fflate';
  */
 
 export interface ContentScan {
-  /** What has to follow so that nothing in the content is left open. */
+  /** The operators that have to follow so that nothing in the content is left open. */
   readonly closing: string;
   /**
    * Positions of a Q without a partner and of brackets that close nothing. Readers skip a
@@ -20,8 +20,9 @@ export interface ContentScan {
    */
   readonly surplus: readonly number[];
   /**
-   * Where the content ends to all intents: before an inline image that is cut off, or else at
-   * its last byte. Some readers would take what follows for the missing part of the image.
+   * Where the content ends to all intents: before a string, an array, a dictionary or an inline
+   * image that is never finished, or else at its last byte. Readers take what follows for the
+   * missing part, and without that part it draws nothing.
    */
   readonly end: number;
 }
@@ -40,16 +41,22 @@ const PATH_STARTS = new Set(['m', 're']);
 const PATH_ENDS = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*', 'n']);
 const LONGEST_OPERATOR = 3;
 
-/** Skips a string. `depth` is the number of closing brackets it lacks at the end of the content. */
-function skipString(content: Uint8Array, start: number): { end: number; depth: number } {
+/** Skips a string in brackets. Null if it has no end. */
+function skipString(content: Uint8Array, start: number): number | null {
   let depth = 0;
   for (let index = start; index < content.length; index++) {
     const byte = content[index];
     if (byte === code('\\')) index++;
     else if (byte === code('(')) depth++;
-    else if (byte === code(')') && --depth === 0) return { end: index + 1, depth };
+    else if (byte === code(')') && --depth === 0) return index + 1;
   }
-  return { end: content.length, depth };
+  return null;
+}
+
+/** Skips a string of hexadecimal digits. Null if it has no end. */
+function skipHexString(content: Uint8Array, start: number): number | null {
+  const last = content.indexOf(code('>'), start);
+  return last === -1 ? null : last + 1;
 }
 
 /** Bytes that must look like text after an EI for it to be the operator and not image data. */
@@ -59,29 +66,31 @@ const INLINE_IMAGE_LOOKAHEAD = 10;
 function skipInlineImage(content: Uint8Array, start: number, description: string): number | null {
   // Images encoded as text have an end marker of their own, and may contain EI at the end of a line.
   const encoding = /\/F(?:ilter)?\s*\[?\s*\/(A85|ASCII85Decode|AHx|ASCIIHexDecode)\b/.exec(description)?.[1];
-  const first = encoding ? content.indexOf(code(encoding.startsWith('A85') || encoding.startsWith('ASCII85') ? '~' : '>'), start) : start;
-  if (first === -1) return null;
-  for (let index = first + 1; index < content.length - 1; index++) {
+  const marker = encoding ? content.indexOf(code(encoding.includes('85') ? '~' : '>'), start) : -1;
+  let lastPossible: number | null = null;
+  for (let index = Math.max(start, marker); index < content.length - 1; index++) {
     if (content[index] !== code('E') || content[index + 1] !== code('I')) continue;
     const following = content.subarray(index + 2, index + 2 + INLINE_IMAGE_LOOKAHEAD);
-    const endsToken = following.length === 0 || isWhitespace(following[0] as number);
-    if (endsToken && following.every((byte) => isWhitespace(byte) || (byte > 32 && byte < 127))) return index + 2;
+    if (following.length > 0 && !isWhitespace(following[0] as number)) continue;
+    lastPossible = index + 2;
+    if (following.every((byte) => isWhitespace(byte) || (byte > 32 && byte < 127))) return lastPossible;
   }
-  return null;
+  // PDF.js settles for this one as well. The content after the image must not be taken for a part of it.
+  return lastPossible;
 }
 
 const textOf = (content: Uint8Array, start: number, end: number) =>
   String.fromCharCode(...content.subarray(start, Math.min(end, start + 1000)));
 
 export function scanContent(content: Uint8Array): ContentScan {
-  /** What closes the objects and operators that are open, the innermost last. */
-  const openObjects: string[] = [];
+  /** Arrays and dictionaries that are open, the innermost last. */
+  const openObjects: { readonly closedBy: string; readonly start: number }[] = [];
+  /** What closes the operators that are open, the innermost last. */
   const openOperators: string[] = [];
   const surplus: number[] = [];
-  let unfinished = '';
   let hasPath = false;
-  let imageStart = 0;
-  let contentEnd = content.length;
+  let imageStart: number | null = null;
+  let unfinishedString: number | null = null;
   let index = 0;
 
   const readOperator = (operator: string, start: number) => {
@@ -94,31 +103,23 @@ export function scanContent(content: Uint8Array): ContentScan {
     } else if (PATH_STARTS.has(operator)) hasPath = true;
     else if (PATH_ENDS.has(operator)) hasPath = false;
     else if (operator === 'BI') imageStart = start;
-    else if (operator === 'ID') {
-      const end = skipInlineImage(content, index, textOf(content, imageStart, start));
-      if (end === null) contentEnd = imageStart;
-      index = end ?? content.length;
-    }
   };
 
   while (index < content.length) {
+    const start = index;
     const byte = content[index] as number;
     const isDoubled = content[index + 1] === byte;
-    if (byte === code('(')) {
-      const { end, depth } = skipString(content, index);
-      unfinished = ')'.repeat(depth);
-      index = end;
+    if (byte === code('(') || (byte === code('<') && !isDoubled)) {
+      const end = byte === code('(') ? skipString(content, index) : skipHexString(content, index);
+      if (end === null) unfinishedString = start;
+      index = end ?? content.length;
     } else if (byte === code('%')) {
       while (index < content.length && content[index] !== LINE_FEED && content[index] !== 13) index++;
-    } else if (byte === code('<') && !isDoubled) {
-      const end = content.indexOf(code('>'), index);
-      if (end === -1) unfinished = '>';
-      index = end === -1 ? content.length : end + 1;
     } else if (byte === code('[') || byte === code('<')) {
-      openObjects.push(byte === code('[') ? ']' : '>>');
+      openObjects.push({ closedBy: byte === code('[') ? ']' : '>>', start });
       index += byte === code('[') ? 1 : 2;
     } else if (byte === code(']') || (byte === code('>') && isDoubled)) {
-      if (openObjects.at(-1) === (byte === code(']') ? ']' : '>>')) openObjects.pop();
+      if (openObjects.at(-1)?.closedBy === (byte === code(']') ? ']' : '>>')) openObjects.pop();
       index += byte === code(']') ? 1 : 2;
     } else if (byte === code(')') || byte === code('>')) {
       surplus.push(index++);
@@ -126,16 +127,30 @@ export function scanContent(content: Uint8Array): ContentScan {
       index++;
     } else {
       // A name such as /q is read together with its slash and so never mistaken for an operator.
-      const start = index++;
+      index++;
       while (index < content.length && !isWhitespace(content[index] as number) && !DELIMITERS.has(content[index] as number)) {
         index++;
       }
-      if (isLetter(byte) && index - start <= LONGEST_OPERATOR) readOperator(textOf(content, start, index), start);
+      // Inside an array or a dictionary readers skip operators instead of obeying them.
+      if (!isLetter(byte) || openObjects.length > 0) continue;
+      const word = textOf(content, start, index);
+      if (imageStart !== null && word.startsWith('ID')) {
+        // The data may begin right after these two letters.
+        const end = skipInlineImage(content, start + 2, textOf(content, imageStart, start));
+        if (end !== null) imageStart = null;
+        index = end ?? content.length;
+      } else if (word.length <= LONGEST_OPERATOR) {
+        // PDF.js reads no further at an operator in the description of an image.
+        if (imageStart !== null) index = content.length;
+        else readOperator(word, start);
+      }
     }
   }
-  // The line break ends a comment, and a backslash at the very end of a string.
-  const parts = [unfinished, ...openObjects.reverse(), hasPath ? 'n' : '', ...openOperators.reverse()];
-  return { closing: `\n${parts.filter((part) => part !== '').join(' ')}\n`, surplus, end: contentEnd };
+  const unfinished = [unfinishedString, openObjects[0]?.start, imageStart].filter((start) => start != null);
+  // The space ends a minus sign without digits, for which PDF.js reads on in the next line, and
+  // the line break ends a comment.
+  const closing = ` \n${[...(hasPath ? ['n'] : []), ...openOperators.reverse()].join(' ')}\n`;
+  return { closing, surplus, end: Math.min(content.length, ...unfinished) };
 }
 
 const READABLE_FILTERS = new Set(['FlateDecode', 'LZWDecode', 'ASCII85Decode', 'ASCIIHexDecode', 'RunLengthDecode']);

@@ -20,22 +20,29 @@ describe('scanContent', () => {
     ['a compatibility section', 'BX q Q', 'EX'],
     ['a path that is never painted', '10 10 m 90 90 l', 'n'],
     ['a clipping path that never takes effect', '10 10 80 80 re W', 'n'],
-    ['a string', 'q BT (never (closed) Tj', ') ET Q'],
-    ['a hexadecimal string', 'BT <4142', '> ET'],
-    ['an array with a string in it', 'BT [(a) 20 (b', ') ] ET'],
-    ['a dictionary', 'q /Span << /ActualText (a) /Nested << /A [1', '] >> >> Q'],
   ])('closes %s', (_, content, closing) => {
     expect(scan(content)).toEqual({ closing, surplus: [], isCut: false });
   });
 
-  it('leaves out an inline image that is cut off', () => {
-    const content = 'q 9 0 0 9 0 0 cm BI /W 4 /H 4 /BPC 8 /CS /G ID \u0000\u0080';
-    expect(scanContent(bytes(content))).toEqual({ closing: '\nQ\n', surplus: [], end: content.indexOf('BI') });
+  it.each([
+    ['a string', 'q BT ', '(never (closed) Tj', 'ET Q'],
+    ['a string that ends with an escape', 'q ', '(text\\', 'Q'],
+    ['a hexadecimal string', 'BT ', '<4142', 'ET'],
+    ['an array with a string in it', 'BT ', '[(a) 20 (b', 'ET'],
+    ['a dictionary whose last key has no value', 'q /Span ', '<< /ActualText (a) /Nested << /A', 'Q'],
+    // Readers take everything after such a bracket for a part of the array.
+    ['an array in the middle, with operators after it', 'q ', '[(a) TJ Q q q BT [(b)] TJ', 'Q'],
+    ['the description of an inline image', 'q ', 'BI /W 4 /IM true /H', 'Q'],
+    ['the description of an inline image, with operators after it', 'q ', 'BI /W 4 Q q q', 'Q'],
+    ['the data of an inline image', 'q ', 'BI /W 4 /H 4 /BPC 8 /CS /G ID \u0000\u0080', 'Q'],
+  ])('leaves out %s that is never finished', (_, content, unfinished, closing) => {
+    const { end, ...rest } = scanContent(bytes(content + unfinished));
+    expect(end).toBe(content.length);
+    expect(rest).toEqual({ closing: ` \n${closing}\n`, surplus: [] });
   });
 
-  it('starts a new line, which ends a comment and an escape at the end of the content', () => {
-    expect(scanContent(bytes('q % comment')).closing).toBe('\nQ\n');
-    expect(scanContent(bytes('(text\\')).closing).toBe('\n)\n');
+  it('starts with a space and a new line, which end a lone minus sign and a comment', () => {
+    expect(scanContent(bytes('q % comment')).closing).toBe(' \nQ\n');
   });
 
   it.each([
@@ -56,6 +63,8 @@ describe('scanContent', () => {
     ['inline images', 'BI /W 2 /H 2 /BPC 8 /CS /G ID q q EI\u0080 q Q q\nEI\n1 w'],
     ['inline images whose data ends right before EI', 'BI /W 1 /H 1 ID \u0000\u0001EI\nBI /W 1 /H 1 ID \u0000qEI 1 w'],
     ['inline images encoded as text', 'BI /W 9 /H 9 /F [/A85 /LZW] ID q(q(EI\nmore text q ~>\nEI\n1 w'],
+    ['inline images whose text begins right after ID', 'BI /W 9 /IM true /F /A85 IDs8[q(W-) Q ~>\nEI\n1 w'],
+    ['inline images that something other than text follows', 'BI /W 1 /H 1 ID \u0080q EI /\u00e4 gs'],
   ])('ignores letters inside %s', (_, content) => {
     expect(scan(content)).toEqual(BALANCED);
   });
