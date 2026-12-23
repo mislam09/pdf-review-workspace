@@ -28,11 +28,12 @@ export function ReplyItem({ reply, mark, showsActions }: ReplyItemProps) {
   const remove = async () => {
     setIsConfirming(false);
     setProblem(null);
+    // This entry disappears, possibly before the command returns, and the focus would go with it.
+    const thread = item.current?.closest('article');
     try {
       await commands.deleteReply(documentId, reply.id, reply.revision);
       announce('Reply deleted.');
-      // This entry is about to disappear, and the focus would go with it.
-      item.current?.closest('article')?.querySelector<HTMLElement>('[data-opens="reply"]')?.focus();
+      thread?.querySelector<HTMLElement>('[data-opens="reply"]')?.focus();
     } catch (error) {
       setProblem(errorMessage(error));
     }

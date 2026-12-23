@@ -300,8 +300,9 @@ describe('changes that need attention', () => {
     expect(await screen.findByText(/no longer have access/)).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Show changes' })).toBeNull();
 
+    const tryAgain = await screen.findByRole('button', { name: 'Try again' });
     opening.error = null;
-    (await screen.findByRole('button', { name: 'Try again' })).click();
+    tryAgain.click();
     await shown;
     expect(await screen.findByRole('button', { name: 'Show changes' })).toBeDefined();
   });

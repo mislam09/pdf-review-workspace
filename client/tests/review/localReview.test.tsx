@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { describeOpeningProblem } from '../../src/review/openingProblem';
 import { StorageError } from '../../src/storage/errors';
 import type { PublishRecord } from '../../src/storage/records';
+import { ReviewCommands } from '../../src/storage/reviewCommands';
 import { note } from '../sync/support/fixtures';
 import { installBrowserFeatures } from './support/browserFeatures';
 import { documentText, opening } from './support/engineStandIn';
@@ -243,7 +244,22 @@ describe('comments', () => {
     expect(await thread.findByText('A better answer')).toBeDefined();
     await user.click(await thread.findByRole('button', { name: 'Delete reply' }));
     await waitFor(() => expect(thread.queryByText('A better answer')).toBeNull());
-    expect(document.activeElement).toBe(thread.getByRole('button', { name: 'Reply' }));
+    await waitFor(() => expect(document.activeElement).toBe(thread.getByRole('button', { name: 'Reply' })));
+  });
+
+  it('moves the focus to Reply even if a deleted reply disappears before the command returns', async () => {
+    const markId = await local.commands.createMark(local.documentId, note('A question'));
+    await local.commands.createReply(local.documentId, markId, 'An answer');
+    const deleteReply = ReviewCommands.prototype.deleteReply;
+    vi.spyOn(ReviewCommands.prototype, 'deleteReply').mockImplementation(async function (this: ReviewCommands, ...parameters) {
+      await deleteReply.apply(this, parameters);
+      await waitFor(() => expect(screen.queryByText('An answer')).toBeNull());
+    });
+    const { user } = await showWorkspace(local);
+    await user.click(await screen.findByText('A question'));
+    const thread = await threadWith('A question');
+    await user.click(await thread.findByRole('button', { name: 'Delete reply' }));
+    await waitFor(() => expect(document.activeElement).toBe(thread.getByRole('button', { name: 'Reply' })));
   });
 
   it('changes the color of a mark', async () => {
