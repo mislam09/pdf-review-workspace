@@ -40,6 +40,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* The heading with the page number stays in place and covers this much. */
+  scroll-padding-top: 30px;
 }
 
 .discarded {

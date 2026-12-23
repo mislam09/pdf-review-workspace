@@ -164,6 +164,16 @@ test('E14 a phone shows the actions of a long comment, and opening a menu does n
   for (const name of ['Edit comment', 'Reply', 'Resolve']) {
     await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
+  // The page number above the comments stays in place while they scroll. It must not cover what has the focus.
+  await page.getByRole('button', { name: 'Delete mark' }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Change color' })).toBeFocused();
+  const coveredBy = await page.getByRole('button', { name: 'Change color' }).evaluate((control) => {
+    const { left, top } = control.getBoundingClientRect();
+    const above = document.elementFromPoint(left + 4, top + 4);
+    return control.contains(above) ? null : above?.textContent;
+  });
+  expect(coveredBy).toBeNull();
   await context.close();
 });
 

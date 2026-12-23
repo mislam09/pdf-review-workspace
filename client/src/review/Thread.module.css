@@ -5,8 +5,6 @@
   border-left: 3px solid transparent;
   background: var(--surface);
   cursor: default;
-  /* The heading with the page number stays in place and would cover the first line. */
-  scroll-margin-top: 30px;
   /* Threads out of sight cost no layout, which keeps very long lists quick. */
   content-visibility: auto;
   contain-intrinsic-size: auto 96px;
@@ -25,11 +23,6 @@
 /* Above and not below: a neighbour that starts at a fraction of a pixel would cover the line. */
 .thread + .thread {
   border-top: 1px solid var(--line);
-}
-
-/* The page number that stays in place would also cover a control that is scrolled to. */
-.thread :is(button, textarea) {
-  scroll-margin-top: 36px;
 }
 
 /* An open menu or dialog has to be able to leave the thread's box. */
