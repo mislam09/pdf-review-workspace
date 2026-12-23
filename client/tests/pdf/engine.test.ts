@@ -23,6 +23,7 @@ describe('inspectPdf', () => {
     ['active-content.pdf', 1, 'Active content'],
     ['signature-field.pdf', 1, 'Signature field'],
     ['unfinished-content.pdf', 5, 'Unfinished page content'],
+    ['right-to-left.pdf', 1, 'Right-to-left text'],
     ['dense-lines.pdf', 1, 'Dense lines'],
   ])('accepts %s', async (name, pageCount, title) => {
     expect(await inspectPdf(fixture(name))).toEqual({ ok: true, pageCount, title });
@@ -43,7 +44,7 @@ describe('inspectPdf', () => {
   });
 
   it('covers every fixture', () => {
-    expect(Object.keys(manifest)).toHaveLength(15);
+    expect(Object.keys(manifest)).toHaveLength(16);
   });
 
   it('accepts a file of exactly the size limit and refuses one byte more', async () => {
@@ -110,6 +111,14 @@ describe('openPdf', () => {
     const { items } = await pdf.getTextContent(1);
     expect(items.map((item) => ('str' in item ? item.str : ''))).toContain('Unique marker bravo');
     expect(await sha256Hex(bytes)).toBe(manifest['text-mixed-sizes.pdf']?.sha256);
+    await pdf.destroy();
+  });
+
+  it('returns right-to-left text in reading order, whichever way the file lists it', async () => {
+    const pdf = await openPdf(fixture('right-to-left.pdf'));
+    const { items } = await pdf.getTextContent(0);
+    const text = items.map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : '')).join('');
+    expect(text.trim()).toBe('המסמך נבדק בשנת 2026 עם PDF viewer חדש\nשורה שנייה בעמוד');
     await pdf.destroy();
   });
 

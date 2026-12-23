@@ -143,6 +143,26 @@ test('E02 a highlight that is begun at the very edge of a line contains that lin
   for (const quote of await quotes()) expect(quote.startsWith(first.text.trim()), quote).toBe(true);
 });
 
+test('E02 right-to-left text is marked, quoted and found in the order in which it is read', async ({ page }) => {
+  await page.goto('/');
+  const viewer = await openPdf(page, 'right-to-left.pdf');
+  const fixture = fixturePage(fixtures['right-to-left.pdf'], 0);
+  const line = fixture.items.filter(({ y }) => y === textItem(fixture, 0).y).toSorted((a, b) => a.x - b.x);
+  // From one end of the line to the other, over every word of it.
+  const id = await viewer.highlight(fixture, line[0]!, line.at(-1)!);
+  const { marks } = await clientReview(page, viewer.documentId);
+  expect(marks.map(({ quote }) => quote)).toEqual(['המסמך נבדק בשנת 2026 עם PDF viewer חדש']);
+  const box = await viewer.tintBox(id);
+  const [left] = toDisplayed(fixture, onText(line[0]!, 0));
+  const [right] = toDisplayed(fixture, onText(line.at(-1)!, 1));
+  expect(Math.abs(box.left - left)).toBeLessThan(TOLERANCE / 400);
+  expect(Math.abs(box.right - right)).toBeLessThan(TOLERANCE / 400);
+
+  // This phrase starts at the end of the first line and ends in the second.
+  await viewer.search('viewer חדש שורה שנייה');
+  await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
+});
+
 test('E02 threads can be edited, resolved, filtered and deleted', async ({ page }) => {
   await page.goto('/');
   const viewer = await openPdf(page, 'text-mixed-sizes.pdf');

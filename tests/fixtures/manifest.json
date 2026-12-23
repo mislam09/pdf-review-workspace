@@ -796,6 +796,118 @@
       }
     ]
   },
+  "right-to-left.pdf": {
+    "sizeBytes": 2293,
+    "sha256": "7924ea116caa5ba910ee6ca7eb6a50a6203c1512eb036515184dbf13d77695eb",
+    "pageCount": 1,
+    "pages": [
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          400,
+          300
+        ],
+        "cropBox": [
+          0,
+          0,
+          400,
+          300
+        ],
+        "items": [
+          {
+            "text": "המסמך",
+            "x": 298,
+            "y": 220,
+            "size": 14,
+            "rotate": 0,
+            "width": 42
+          },
+          {
+            "text": "נבדק",
+            "x": 256,
+            "y": 220,
+            "size": 14,
+            "rotate": 0,
+            "width": 33.6
+          },
+          {
+            "text": "בשנת",
+            "x": 214,
+            "y": 220,
+            "size": 14,
+            "rotate": 0,
+            "width": 33.6
+          },
+          {
+            "text": "2026",
+            "x": 172,
+            "y": 220,
+            "size": 14,
+            "rotate": 0,
+            "width": 33.6
+          },
+          {
+            "text": "עם",
+            "x": 146.8,
+            "y": 220,
+            "size": 14,
+            "rotate": 0,
+            "width": 16.8
+          },
+          {
+            "text": "PDF",
+            "x": 54.4,
+            "y": 220,
+            "size": 14,
+            "rotate": 0,
+            "width": 25.2
+          },
+          {
+            "text": "viewer",
+            "x": 88,
+            "y": 220,
+            "size": 14,
+            "rotate": 0,
+            "width": 50.4
+          },
+          {
+            "text": "חדש",
+            "x": 20.8,
+            "y": 220,
+            "size": 14,
+            "rotate": 0,
+            "width": 25.2
+          },
+          {
+            "text": "שורה",
+            "x": 306.4,
+            "y": 190,
+            "size": 14,
+            "rotate": 0,
+            "width": 33.6
+          },
+          {
+            "text": "שנייה",
+            "x": 256,
+            "y": 190,
+            "size": 14,
+            "rotate": 0,
+            "width": 42
+          },
+          {
+            "text": "בעמוד",
+            "x": 205.6,
+            "y": 190,
+            "size": 14,
+            "rotate": 0,
+            "width": 42
+          }
+        ]
+      }
+    ]
+  },
   "dense-lines.pdf": {
     "sizeBytes": 10072,
     "sha256": "b0cc7759ed7e4541f83930a0ca92d23cc3119e75a2cc19bb588b92f817971d69",

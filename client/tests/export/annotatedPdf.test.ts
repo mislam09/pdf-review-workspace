@@ -28,6 +28,7 @@ const EXPORTABLE = [
   'active-content.pdf',
   'signature-field.pdf',
   'unfinished-content.pdf',
+  'right-to-left.pdf',
   'dense-lines.pdf',
 ];
 
