@@ -20,7 +20,8 @@ public sealed partial class AccountService(
 
     public async Task<AppUser> RegisterAsync(RegisterRequest request)
     {
-        var errors = CredentialRules.Validate(request.Username, request.DisplayName, request.Password);
+        var displayName = PlainText.WithoutDirectionControls(request.DisplayName).Trim();
+        var errors = CredentialRules.Validate(request.Username, displayName, request.Password);
         if (errors.Count > 0)
         {
             throw new ApiException(ApiProblem.Validation(errors));
@@ -30,7 +31,7 @@ public sealed partial class AccountService(
         {
             Id = Guid.CreateVersion7(),
             UserName = request.Username,
-            DisplayName = request.DisplayName.Trim(),
+            DisplayName = displayName,
             CreatedAt = clock.GetUtcNowInMilliseconds(),
         };
         if (!await TryCreateAsync(user, request.Password))

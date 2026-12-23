@@ -18,7 +18,7 @@ public sealed class AccountTests(PostgresServer postgres, TestApp app) : IClassF
         Assert.Equal(25 * 1024 * 1024, before.Limits.MaxFileBytes);
 
         var username = $"New.User-{Guid.NewGuid():N}"[..20];
-        var registered = await client.PostAsync<SessionResponse>("/api/auth/register", new { username, displayName = "  Ana  ", password = ApiClient.Password });
+        var registered = await client.PostAsync<SessionResponse>("/api/auth/register", new { username, displayName = "\u202E  Ana  \u2066", password = ApiClient.Password });
 
         Assert.Equal((username, "Ana"), (registered.User!.Username, registered.User.DisplayName));
         Assert.Equal(registered, await client.GetAsync<SessionResponse>("/api/auth/session"));
