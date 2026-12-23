@@ -113,7 +113,7 @@ Every test title starts with the ID of the requirement it demonstrates:
 | E11 | Ended sessions, restarts, missing live messages and interrupted uploads are recoverable |
 | E12 | Unusable files, full storage and canceled uploads leave existing data intact |
 | E13 | Removing, deleting and signing out are distinct and warn about unsent changes |
-| E14 | Layout from phone to desktop, and marking areas and notes with the keyboard alone |
+| E14 | Layout from phone to desktop, and a mark made, discussed and removed with the keyboard alone |
 | E15 | The local edition works from a subdirectory, offline and without any API request |
 
 To run a single test, name the workspace, so that npm passes the option on to Playwright:
