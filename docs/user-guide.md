@@ -79,12 +79,13 @@ In a narrow window, for example on a phone, the tools are at the bottom, also wi
 ### With the keyboard
 
 - Tab moves between the controls. The arrow keys change the tool and the color.
-- With **Highlight area** or **Add note** chosen, press Enter to get to the page. The arrow keys
-  move the marker, together with Shift in small steps.
-- Press Enter to place a note, or to set the first corner of an area. Move to the opposite corner
-  and press Enter again.
+- With **Highlight area** or **Add note** chosen, press Enter until a crosshair appears in the middle
+  of the page. The arrow keys move it, together with Shift in small steps.
+- Press Enter once more to place a note, or to set the first corner of an area. For an area, move to
+  the opposite corner and press Enter again.
 - Escape cancels, and leaves the tool when there is nothing to cancel.
-- On the page, Page Up and Page Down turn the pages. Press Enter to use the tool on the new page.
+- On the page, Page Up and Page Down turn the pages. The tool stays chosen. Press Enter as before to
+  use it on the new page.
 - Ctrl+F (Cmd+F on a Mac) goes to the search field.
 
 Highlighting text needs a pointer. With the keyboard you can mark the same place as an area.
@@ -95,9 +96,9 @@ screen reader.
 
 ## Work without a connection
 
-After the first visit, the application opens without a connection. The *Documents* page says so:
-"The application is ready to work offline." You can then open new PDFs, mark, comment, search and
-export as usual.
+On the first visit, the browser stores the application on your device. Wait until the *Documents*
+page says: "The application is ready to work offline." From then on, the application opens without a
+connection, and you can open new PDFs, mark, comment, search and export as usual.
 
 These things need a connection to the server:
 

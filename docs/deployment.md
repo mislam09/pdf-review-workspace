@@ -130,18 +130,31 @@ set by the image and `compose.yaml`. Leave them as they are, or backups will mis
 
 ## Update
 
-Make a backup first. Then:
+Make a backup first. If you got the project with Git, run this in its folder:
 
 ```bash
 git pull
 docker compose up --detach --build --wait
 ```
 
+If you downloaded it as an archive, unpack the source code of the
+[latest release](https://github.com/mislam09/pdf-review-workspace/releases/latest) into a new folder.
+Copy `.env` and `compose.override.yaml` from the old folder if you created them; the name of the
+first one starts with a dot, so file managers may hide it. Then run this in the new folder:
+
+```bash
+docker compose up --detach --build --wait
+```
+
+This replaces the running version. Accounts and documents are kept, because Docker stores them outside
+the folder. From now on, use only the new folder. Archives in the old `backups/` are not needed there,
+but keep them.
+
 Changes to the database are applied when the new version starts. There is no way back from them
 except restoring the backup with the version that made it.
 
 PostgreSQL and the base images get security updates independently of this project. To include them,
-run these two commands before the last one above:
+run these two commands before `docker compose up`:
 
 ```bash
 docker compose pull --ignore-buildable

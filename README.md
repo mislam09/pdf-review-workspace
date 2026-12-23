@@ -46,8 +46,8 @@ The local edition is a set of static files that any web server can deliver.
 
 - **Review a PDF.** Highlight text, mark areas of pictures and scans, add notes, reply, and
   resolve what is done. Search the text of the whole document.
-- **Work offline.** After the first visit, the application opens without a connection. Documents
-  and marks are saved in your browser as you go.
+- **Work offline.** Once the *Documents* page says that the application is ready to work offline, it
+  opens without a connection. Documents and marks are saved in your browser as you go.
 - **Share privately.** A document is uploaded only when you decide to share it. You invite people
   one by one, to comment or only to read. Changes made offline are combined later. If two versions
   of a comment collide, you see both and choose.
