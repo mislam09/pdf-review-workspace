@@ -45,7 +45,7 @@
   color: var(--ink-2);
 }
 
-.menu button:hover:enabled,
+.menu button:hover,
 .menu button:focus-visible {
   background: var(--surface-3);
   box-shadow: none;
@@ -53,13 +53,8 @@
   outline-offset: -2px;
 }
 
-.menu button:hover:enabled:not(:focus-visible) {
+.menu button:hover:not(:focus-visible) {
   outline: none;
-}
-
-.menu button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
 }
 
 .menu .check {
@@ -75,6 +70,13 @@
 .menu .danger,
 .menu .danger svg {
   color: var(--danger);
+}
+
+/* The reason below the label keeps its full contrast. */
+.menu [aria-disabled='true'],
+.menu [aria-disabled='true'] svg {
+  color: var(--ink-3);
+  cursor: not-allowed;
 }
 
 @media (pointer: coarse) {

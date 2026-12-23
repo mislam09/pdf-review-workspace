@@ -13,6 +13,7 @@ export interface MenuItem {
   /** Set on every item of a menu that chooses one of several values. */
   checked?: boolean;
   danger?: boolean;
+  /** It cannot be used now; the description says why. */
   disabled?: boolean;
   onSelect: () => void;
 }
@@ -23,7 +24,7 @@ interface MenuProps {
   trigger: (props: {
     'aria-haspopup': 'menu';
     'aria-expanded': boolean;
-    'aria-controls': string;
+    'aria-controls': string | undefined;
     onClick: () => void;
   }) => ReactNode;
   align?: 'start' | 'end';
@@ -41,8 +42,9 @@ export function Menu({ items, trigger, align = 'end', onOpen }: MenuProps) {
 
   useEffect(() => {
     if (!open) return;
-    const items = enabledItems(root.current);
-    (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0])?.focus();
+    const items = itemsOf(root.current);
+    const usable = items.filter((item) => item.getAttribute('aria-disabled') !== 'true');
+    (usable.find((item) => item.getAttribute('aria-checked') === 'true') ?? usable[0] ?? items[0])?.focus();
     reportOpen();
     const closeOnOutsidePress = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
@@ -57,7 +59,7 @@ export function Menu({ items, trigger, align = 'end', onOpen }: MenuProps) {
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    const list = enabledItems(root.current);
+    const list = itemsOf(root.current);
     const index = list.indexOf(document.activeElement as HTMLElement);
     const focusAt = (next: number) => {
       event.preventDefault();
@@ -79,7 +81,7 @@ export function Menu({ items, trigger, align = 'end', onOpen }: MenuProps) {
       {trigger({
         'aria-haspopup': 'menu',
         'aria-expanded': open,
-        'aria-controls': id,
+        'aria-controls': open ? id : undefined,
         onClick: () => setOpen((value) => !value),
       })}
       {open && (
@@ -91,9 +93,11 @@ export function Menu({ items, trigger, align = 'end', onOpen }: MenuProps) {
               role={checked === undefined ? 'menuitem' : 'menuitemradio'}
               aria-checked={checked}
               tabIndex={-1}
-              disabled={disabled}
+              // It can still be reached, because otherwise nobody who uses the keyboard learns the reason.
+              aria-disabled={disabled || undefined}
               className={danger ? styles.danger : undefined}
               onClick={() => {
+                if (disabled) return;
                 closeAndRestoreFocus();
                 onSelect();
               }}
@@ -113,6 +117,6 @@ export function Menu({ items, trigger, align = 'end', onOpen }: MenuProps) {
   );
 }
 
-function enabledItems(root: HTMLElement | null): HTMLElement[] {
-  return root ? [...root.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')] : [];
+function itemsOf(root: HTMLElement | null): HTMLElement[] {
+  return root ? [...root.querySelectorAll<HTMLElement>('[role^="menuitem"]')] : [];
 }
