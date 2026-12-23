@@ -146,7 +146,7 @@ function noteIcon(page, x, y) {
 const first = new PageWriter(1);
 first.title('Review a PDF, keep the original');
 first.lead(
-  'Mark up a document, discuss it, and take away a reviewed copy. This guide is a PDF like any other, so you can try everything on it.',
+  'Mark up a document, discuss it, and export a copy with the marks. This guide is a PDF like any other, so you can try everything on it.',
 );
 first.heading('What the app does');
 first.paragraph(
@@ -198,7 +198,7 @@ function drawMarks(page, x, y) {
   const captions = [
     ['Original', 'never changed'],
     ['Marks', 'stored separately'],
-    ['Reviewed copy', 'made when you export'],
+    ['Annotated PDF', 'made when you export'],
   ];
   drawSheet(page, columns[0], sheetY);
   drawSheet(page, columns[1], sheetY, { lines: false });
@@ -241,21 +241,21 @@ third.paragraph(
 third.heading('What you can take away');
 third.entry('Original', 'The file you opened, unchanged.');
 third.entry(
-  'Reviewed PDF',
+  'Annotated PDF',
   'A copy with the marks drawn onto its pages and numbered. Its text can still be selected. The marks become part of the page, so other programs cannot edit them as comments.',
 );
 third.entry(
   'Review bundle',
-  'A ZIP file with the reviewed PDF and comments.txt. The text file lists every comment and reply under the number that its mark has on the page.',
+  'A ZIP file with the annotated PDF and comments.txt. The text file lists every comment and reply under the number that its mark has on the page.',
 );
 third.exercise('Export the review bundle of this guide. Then open both files and compare the numbers of the marks you made.');
 third.heading('Good to know');
 third.entry('Supported files', 'PDFs of up to 25 MiB and 250 pages that are not encrypted or protected with a password.');
 third.entry('Scanned pages', 'The app does not recognize text in images. Use areas and notes on scans.');
-third.entry('Signed files', 'A digital signature is not valid for the reviewed copy. The original keeps its signature.');
+third.entry('Signed files', 'A digital signature is not valid in the annotated PDF. The original keeps its signature.');
 third.entry(
   'Sharing',
-  'Inviting other people needs the self-hosted edition and an account on its server. Sharing uploads the document and its marks to that server.',
+  'Inviting other people needs the full application on a server and an account there. Sharing uploads the document and its marks to that server.',
 );
 
 for (const [index, { y }] of [first, second, third].entries()) {

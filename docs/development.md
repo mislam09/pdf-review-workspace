@@ -2,9 +2,13 @@
 
 ## What you need
 
-- Node.js 22.13 or later (`.nvmrc` names the version CI uses)
-- .NET SDK 10.0.4xx (`server/global.json`)
-- Docker with Compose v2, for PostgreSQL in the server tests and for the end-to-end tests
+- Node.js 22, version 22.22.2 or later, which the test tools require. `.nvmrc` selects version 22 for
+  CI and for version managers.
+- .NET SDK 10.0.405 or a later 10.0.4xx release (`server/global.json`), for the server
+- Docker with Docker Compose, for PostgreSQL in the server tests and for the end-to-end tests
+
+The commands on this page were run on macOS with Node.js 22.23 and Docker Engine 29.5. CI is set up
+for Ubuntu. Windows was not tried.
 
 Install the client dependencies once, from the repository root:
 
@@ -23,8 +27,9 @@ Local documents need no server, so for work on the viewer this is enough:
 npm run dev
 ```
 
-Open <http://localhost:5173>. For accounts and sharing, start a database and the server in two
-more terminals:
+Open <http://localhost:5173>. Until the server runs, the terminal shows proxy errors for `/api`.
+They are harmless. For accounts and sharing, start a database and the server in two more terminals,
+both in the repository root:
 
 ```bash
 docker run --rm --name pdf-review-dev-db --publish 127.0.0.1:5439:5432 --env POSTGRES_DB=pdf_review --env POSTGRES_USER=pdf_review --env POSTGRES_PASSWORD=development-only-password postgres:17-alpine
@@ -34,10 +39,19 @@ docker run --rm --name pdf-review-dev-db --publish 127.0.0.1:5439:5432 --env POS
 dotnet run --project server/src/PdfReviewWorkspace.Api
 ```
 
-The server creates its tables on the first start. The development page forwards `/api` and
-`/hubs` to <http://localhost:5080>; set `API_ORIGIN` to use another address. The password above
-only protects an empty database on your own computer. A real installation generates a random
-one, see [deployment.md](deployment.md).
+The first `dotnet run` builds the server without showing any progress, which can take a minute. The
+server creates its tables when it starts. The development page forwards `/api` and `/hubs` to
+<http://localhost:5080>; set `API_ORIGIN` to use another address. The password above only protects a
+database with test data on your own computer. A real installation generates a random one, see
+[deployment.md](deployment.md).
+
+The database is deleted when its container stops, because of `--rm`. Uploaded files and session keys
+stay in `server/src/PdfReviewWorkspace.Api/data`, which Git ignores. You can delete that directory
+together with the database.
+
+Browsers do not separate cookies by port. Signing in on port 5173 therefore ends a session on port
+8090 in the same browser, and the other way round. Use two browser profiles to avoid this, and also
+to try sharing with two accounts.
 
 There is no service worker during development. To try offline use, run the production build
 with `docker compose up --detach --build --wait` and open <http://localhost:8090>.
@@ -56,13 +70,25 @@ with `docker compose up --detach --build --wait` and open <http://localhost:8090
 | `npm run e2e` | End-to-end tests, see below |
 | `node scripts/build-notices.mjs --check` | Third-party notices match the installed packages |
 
-CI runs all of them for every push to `main` and every pull request.
+CI is set up to run all of them for every push to `main` and every pull request.
+
+A single test file, the first from the repository root and the second from `server`:
+
+```bash
+npm test -- tests/review/sharedReview.test.tsx
+```
+
+```bash
+dotnet test --configuration Release --filter-class "*LiveTests"
+```
+
+`dotnet test` has to run in `server`, because `global.json` selects the test runner there.
 
 ### End-to-end tests
 
-The tests use the production image, a real PostgreSQL database and Chromium. They have their own
-Compose project, `pdf-review-workspace-e2e`, on port 8190, and remove it when they finish. An installed copy on
-port 8090 is not touched.
+The tests use the production image, a real PostgreSQL database and Chromium. No other browser is
+tested. The tests have their own Compose project, `pdf-review-workspace-e2e`, on port 8190, and
+remove its containers and volumes when they finish. An installed copy on port 8090 is not touched.
 
 ```bash
 npx playwright install chromium
@@ -87,17 +113,33 @@ Every test title starts with the ID of the requirement it demonstrates:
 | E11 | Ended sessions, restarts, missing live messages and interrupted uploads are recoverable |
 | E12 | Unusable files, full storage and canceled uploads leave existing data intact |
 | E13 | Removing, deleting and signing out are distinct and warn about unsent changes |
-| E14 | Layout from phone to desktop, and use with the keyboard alone |
+| E14 | Layout from phone to desktop, and a mark made, discussed and removed with the keyboard alone |
 | E15 | The local edition works from a subdirectory, offline and without any API request |
 
+To run a single test, name the workspace, so that npm passes the option on to Playwright:
+
+```bash
+npm run e2e -w tests/e2e -- --grep E07
+```
+
 Useful variables: `E2E_SKIP_BUILD=1` reuses the existing image, `E2E_KEEP_STACK=1` leaves the
-containers running, `E2E_APP_PORT` and `E2E_PROJECT` change the port and the project's name. A single test runs with, for example,
-`npm run e2e -- --grep E07`.
+containers running, `E2E_APP_PORT` and `E2E_PROJECT` change the port and the project's name.
 
 Faults are not simulated inside the application. `tests/e2e/support/fault-proxy.ts` is a small
 proxy that the tests put between browser and server; it can drop a response after the server has
 finished its work. It is not part of the product. The exports are opened with PDFium, the
 renderer used by Chrome, rather than with the libraries that produced them.
+
+### Less frequent commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run screenshots` | Takes the pictures in `docs/images` again, with the same containers as the end-to-end tests |
+| `npm run test:backup` | Tests backup and restore, see [deployment.md](deployment.md#restore) |
+| `npm run benchmark` | Measures synchronization, see [benchmark.md](benchmark.md) |
+
+The pictures show the address of the server. The ones in the repository were taken with
+`E2E_APP_PORT=8090`, the port of an installed copy, which must not be running then.
 
 ## Test files
 
