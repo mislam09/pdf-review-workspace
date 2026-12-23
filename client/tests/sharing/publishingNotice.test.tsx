@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { documentHref } from '../../src/app/routes';
 import { ReviewCommands } from '../../src/storage/reviewCommands';
 import { Publisher } from '../../src/sync/publish';
@@ -47,6 +47,16 @@ describe('uploading', () => {
     await screen.findByRole('button', { name: 'Share' });
     expect((await browser.local.getDocument(documentId))?.publish).toBeNull();
     expect(server.documents.size).toBe(0);
+  });
+
+  it('is never called unfinished on the way to its end', async () => {
+    const seen = new Set<string>();
+    const observer = new MutationObserver(() => seen.add(document.body.textContent));
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    onTestFinished(() => observer.disconnect());
+    await startUpload();
+    await screen.findByText(/^The upload is complete/);
+    expect([...seen].filter((text) => text.includes('Upload not finished'))).toEqual([]);
   });
 
   it('gives the reason when it stops, and continues to the same document', async () => {

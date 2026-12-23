@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { CloudCheck, CloudOff, HardDrive, LogIn, RefreshCw, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { SyncStateName, SyncStatus } from '../sync/status';
 import { Button } from '../ui/Button';
@@ -24,19 +25,35 @@ interface SyncStatusPanelProps {
   readonly onShowAttention: (() => void) | null;
 }
 
+/**
+ * What a screen reader says about the status: only what needs somebody, and that it is over.
+ * Every change that is made or received passes through "Synchronizing" and "Up to date".
+ */
+function useSpokenStatus({ state, label }: SyncStatus): string {
+  const needsSomebody = state === 'offline' || state === 'attention' || state === 'signin';
+  const [spoken, setSpoken] = useState('');
+  const isNews = needsSomebody || (state === 'current' && spoken !== '');
+  if (isNews && spoken !== label) setSpoken(label);
+  return spoken;
+}
+
 /** The synchronization status of the toolbar, with the reason and the way out one press away. */
 export function SyncStatusPanel({ status, onRetry, onSignIn, onShowAttention }: SyncStatusPanelProps) {
   const Icon = ICONS[status.state];
+  const spoken = useSpokenStatus(status);
   const canSignIn = status.state === 'signin' ? onSignIn : null;
   const hasActions = canSignIn ?? onShowAttention ?? onRetry;
   return (
     <Popover
       trigger={(props) => (
-        <span role="status" data-testid="sync-status" data-state={status.state} className={styles.status}>
+        <span data-testid="sync-status" data-state={status.state} className={styles.status}>
           <button type="button" className={styles.trigger} title={status.detail} {...props}>
             <Icon size={16} aria-hidden="true" />
             <span className={styles.label}>{status.label}</span>
           </button>
+          <span role="status" className="visually-hidden">
+            {spoken}
+          </span>
         </span>
       )}
     >
