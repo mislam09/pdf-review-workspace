@@ -100,6 +100,8 @@ export function useTextGestures({
     // On macOS a click with Control held opens the menu, and no release follows.
     document.addEventListener('contextmenu', () => stopFollowing(), { signal });
     document.addEventListener('selectionchange', handleSelectionChange, { signal });
+    // A press that rests for a moment on selected text would drag that text and end the selecting.
+    document.addEventListener('dragstart', (event) => isPressed.current && event.preventDefault(), { signal });
     window.addEventListener('blur', () => stopFollowing(), { signal });
     window.addEventListener('keydown', (event) => cancelOnEscape(event), { signal, capture: true });
     return () => {
@@ -117,7 +119,10 @@ export function useTextGestures({
     if (event.button !== 0 || event.pointerType === 'touch' || !textLayer) return;
     isPressed.current = true;
     document.documentElement.classList.add(styles.selecting ?? '');
-    if (shiftKey || isOnText(event, textLayer)) return;
+    if (shiftKey) return;
+    // On text that is selected already, the browser would otherwise not start a new selection.
+    document.getSelection()?.removeAllRanges();
+    if (isOnText(event, textLayer)) return;
     const anchor = nearestTextPosition(textLayer, x, y);
     press.current = { x, y, anchor };
     if (anchor) document.getSelection()?.collapse(anchor.node, anchor.offset);
