@@ -10,7 +10,7 @@ export const PASSWORD = 'correct horse battery staple';
 export class Person {
   readonly api: DirectApi;
   readonly viewer: Viewer;
-  /** Console errors and uncaught exceptions of all pages since the start. */
+  /** Console errors, uncaught exceptions and policy violations of all pages since the start. */
   readonly problems: string[] = [];
 
   private constructor(
@@ -32,6 +32,12 @@ export class Person {
 
   static async open(browser: Browser, displayName: string, options: { url?: string; username?: string } = {}): Promise<Person> {
     const context = await browser.newContext({ baseURL: options.url ?? APP_URL, acceptDownloads: true });
+    await context.addInitScript(() => {
+      // The browser itself says nothing about an attempt whose failure the code expects.
+      addEventListener('securitypolicyviolation', ({ violatedDirective, blockedURI }) => {
+        console.error(`Content-Security-Policy: ${violatedDirective} blocked ${blockedURI}`);
+      });
+    });
     const page = await context.newPage();
     const username = options.username ?? `${displayName.toLowerCase()}-${randomBytes(4).toString('hex')}`;
     const person = new Person(context, page, displayName, username);

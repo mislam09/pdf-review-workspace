@@ -1,5 +1,5 @@
 import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr';
-import { z } from 'zod';
+import { z } from '../api/zod';
 import { backoffDelay, systemClock, type Clock } from './timing';
 
 export interface LiveListener {
