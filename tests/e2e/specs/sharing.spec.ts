@@ -160,6 +160,8 @@ test('E10 roles are enforced by the server, not only by the interface', async ({
   expect(outsider.isSubscribed).toBe(false);
   const [owner, reviewer] = [await listen(alex, documentId), await listen(sam, documentId)];
   expect([owner.isSubscribed, reviewer.isSubscribed]).toEqual([true, true]);
+  await alex.viewer.addNote(firstPage(), [450, 200], 'Written before the removal');
+  await expect.poll(() => Math.min(owner.changes.length, reviewer.changes.length)).toBeGreaterThan(0);
   const anonymous = await browser.newContext({ baseURL: APP_URL });
   expect((await anonymous.request.get(`/api/documents/${documentId}/file`)).status()).toBe(401);
   expect((await anonymous.request.post('/hubs/review/negotiate?negotiateVersion=1')).status()).toBe(401);
@@ -175,11 +177,13 @@ test('E10 roles are enforced by the server, not only by the interface', async ({
   }
   expect((await sam.api.operation(documentId, 'annotation.create', randomUUID(), 0, note(100, 100, 'x'))).status).toBe(404);
   // A connection from before the removal hears nothing about later changes.
-  const heard = reviewer.changes.length;
+  const [ownerHeard, reviewerHeard] = [owner.changes.length, reviewer.changes.length];
   await alex.page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).first().click();
   await alex.viewer.addNote(firstPage(), [450, 300], 'Written after the removal');
-  await expect.poll(() => owner.changes.length).toBeGreaterThan(0);
-  expect(reviewer.changes).toHaveLength(heard);
+  await expect.poll(() => owner.changes.length).toBeGreaterThan(ownerHeard);
+  // The answer to this comes after everything the server has sent to the connection before.
+  expect(await reviewer.hub.invoke('Subscribe', documentId)).toBe(false);
+  expect(reviewer.changes).toHaveLength(reviewerHeard);
   expect(outsider.changes).toEqual([]);
   for (const { hub } of [outsider, owner, reviewer]) await hub.stop();
   // The copy that was downloaded before stays readable, as the privacy notes say.

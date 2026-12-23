@@ -29,8 +29,6 @@ interface StoredReply {
 export interface StoredReview {
   marks: StoredMark[];
   replies: StoredReply[];
-  /** The last change that is part of this state. */
-  sequence: number;
 }
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
@@ -75,12 +73,22 @@ export async function clientReview(page: Page, documentId: string): Promise<Stor
   const ofDocument = (row: { documentId: string }) => row.documentId === documentId;
   const marks = await readTable<StoredMark & { documentId: string }>(page, 'annotations');
   const replies = await readTable<StoredReply & { documentId: string }>(page, 'replies');
-  const document = (await readTable<{ id: string; cursor: number }>(page, 'documents')).find(({ id }) => id === documentId);
   return {
     marks: marks.filter(ofDocument).map(pickMark).sort(byId),
     replies: replies.filter(ofDocument).map(pickReply).sort(byId),
-    sequence: document?.cursor ?? 0,
   };
+}
+
+/** The last change of the server that the browser has taken over. */
+export async function clientCursor(page: Page, documentId: string): Promise<number | undefined> {
+  const documents = await readTable<{ id: string; cursor: number }>(page, 'documents');
+  return documents.find(({ id }) => id === documentId)?.cursor;
+}
+
+/** The last change that the server has accepted. */
+export async function serverSequence(documentId: string): Promise<number> {
+  const [row] = await sql(`select latest_sequence from documents where id = '${documentId}'`);
+  return Number(row?.[0]);
 }
 
 export async function outbox(page: Page): Promise<{ opId: string; type: string; state: string; profileId: string }[]> {
@@ -100,11 +108,9 @@ export async function serverReview(documentId: string): Promise<StoredReview> {
       'id', id, 'annotationId', annotation_id, 'body', body, 'revision', revision, 'authorId', author_id,
       'createdAt', created_at, 'updatedAt', updated_at)), '[]')
     from replies where document_id = '${documentId}' and not deleted`);
-  const [document] = await sql(`select latest_sequence from documents where id = '${documentId}'`);
   return {
     marks: (JSON.parse(marks?.[0] ?? '[]') as StoredMark[]).map(pickMark).sort(byId),
     replies: (JSON.parse(replies?.[0] ?? '[]') as StoredReply[]).map(pickReply).sort(byId),
-    sequence: Number(document?.[0] ?? 0),
   };
 }
 

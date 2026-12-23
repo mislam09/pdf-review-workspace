@@ -2,7 +2,7 @@ import { expect, type Browser } from '@playwright/test';
 import { fixturePage } from './geometry';
 import { fixtures, type FixturePage } from './pdf';
 import { Person } from './people';
-import { clientReview, serverReview } from './storage';
+import { clientCursor, clientReview, serverReview, serverSequence } from './storage';
 import { openPdf } from './viewer';
 
 export const SHARED_FILE = 'text-mixed-sizes.pdf';
@@ -25,12 +25,13 @@ export async function shareDocument(
   return { alex, sam, documentId };
 }
 
-/** Everybody shows "Up to date" and holds exactly the rows that PostgreSQL holds. */
+/** Everybody shows "Up to date", has taken over the last change and holds exactly the rows that PostgreSQL holds. */
 export async function expectConverged(documentId: string, people: readonly Person[]): Promise<void> {
   await expect(async () => {
-    const server = await serverReview(documentId);
+    const [server, sequence] = [await serverReview(documentId), await serverSequence(documentId)];
     for (const person of people) {
       expect(await clientReview(person.page, documentId), `${person.displayName}'s copy`).toEqual(server);
+      expect(await clientCursor(person.page, documentId), `last change that ${person.displayName} has`).toBe(sequence);
     }
   }).toPass({ timeout: 45_000 });
   for (const person of people) await person.viewer.expectState('current');

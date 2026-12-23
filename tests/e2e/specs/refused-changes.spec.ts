@@ -86,10 +86,11 @@ test('E12 an upload over the quota of the account is refused and leaves the loca
   await alex.register();
   await openPdf(alex.page, SHARED_FILE);
   const first = await alex.publish();
-  // Together with this one, the account owns as many documents as the server allows.
+  // Together with this one, the account owns as many documents as the server allows. These have no files.
   await sql(`insert into documents select (jsonb_populate_record(d, jsonb_build_object(
     'id', gen_random_uuid(), 'publish_key', gen_random_uuid()))).* from documents d, generate_series(1, 19) where d.id = '${first}'`);
-  const owned = () => countRows('documents', `owner_id = (select owner_id from documents where id = '${first}')`);
+  const ofAlex = `owner_id = (select owner_id from documents where id = '${first}')`;
+  const owned = () => countRows('documents', ofAlex);
   expect(await owned()).toBe(20);
 
   await alex.page.getByRole('link', { name: 'Library' }).click();
@@ -103,4 +104,6 @@ test('E12 an upload over the quota of the account is refused and leaves the loca
   await alex.viewer.expectState('local');
   await alex.viewer.comment(mark, 'Still editable');
   expect(await owned()).toBe(20);
+  // A document without its file would make a backup of this server fail.
+  await sql(`delete from documents where ${ofAlex} and id <> '${first}'`);
 });
