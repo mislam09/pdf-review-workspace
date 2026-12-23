@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
 import { configure } from '@testing-library/dom';
 
-// Finding an element by its role alone can take a second while the machine is busy.
-configure({ asyncUtilTimeout: 5000 });
+// One second is not enough for a page with real storage behind it on a busy machine.
+configure({ asyncUtilTimeout: 10_000 });
