@@ -1,4 +1,5 @@
-import { PDFDocument } from 'pdf-lib';
+import { deflateSync } from 'node:zlib';
+import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 import { LIMITS } from '../../src/domain/model';
 import { inspectPdf, openPdf, sha256Hex } from '../../src/pdf/engine';
@@ -33,6 +34,7 @@ describe('inspectPdf', () => {
     ['corrupt.pdf', 'pdf_invalid'],
     ['not-a-pdf.pdf', 'pdf_invalid'],
     ['empty.pdf', 'pdf_invalid'],
+    ['stale-revision.pdf', 'pdf_unsupported'],
   ])('refuses %s as %s', async (name, code) => {
     const result = await inspectPdf(fixture(name));
     expect(result).toMatchObject({ ok: false, code });
@@ -40,7 +42,7 @@ describe('inspectPdf', () => {
   });
 
   it('covers every fixture', () => {
-    expect(Object.keys(manifest)).toHaveLength(13);
+    expect(Object.keys(manifest)).toHaveLength(14);
   });
 
   it('accepts a file of exactly the size limit and refuses one byte more', async () => {
@@ -61,6 +63,32 @@ describe('inspectPdf', () => {
     expect(broken).not.toBe(text);
     const bytes = Uint8Array.from(broken, (character) => character.charCodeAt(0));
     expect(await inspectPdf(bytes)).toMatchObject({ code: 'pdf_unsupported' });
+  });
+
+  it.each([
+    ['an unknown encoding', { Filter: 'Unknown' }],
+    ['one encoding after another that is unknown', { Filter: ['ASCIIHexDecode', 'Unknown'] }],
+    ['a predictor', { Filter: 'FlateDecode', DecodeParms: { Predictor: 12, Columns: 4 } }],
+  ])('refuses page content with %s, which the exporter could not check', async (_, entries) => {
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    const { node } = pdf.addPage();
+    const content = PDFRawStream.of(pdf.context.obj({ ...entries, Length: 0 }), new Uint8Array());
+    node.set(PDFName.Contents, pdf.context.register(content));
+    expect(await inspectPdf(await pdf.save())).toMatchObject({ code: 'pdf_unsupported' });
+  });
+
+  it('refuses content that is cut off inside another encoding, and accepts it when complete', async () => {
+    const compressed = deflateSync('0 g 10 10 50 50 re f '.repeat(3));
+    const result = async (data: Uint8Array) => {
+      const pdf = await PDFDocument.create();
+      const content = new TextEncoder().encode(`${Buffer.from(data).toString('hex')}>`);
+      const entries = { Filter: ['ASCIIHexDecode', 'FlateDecode'], Length: content.length };
+      pdf.addPage().node.set(PDFName.Contents, pdf.context.register(PDFRawStream.of(pdf.context.obj(entries), content)));
+      return inspectPdf(await pdf.save());
+    };
+    expect(await result(compressed)).toMatchObject({ ok: true });
+    expect(await result(compressed.subarray(0, 12))).toMatchObject({ code: 'pdf_unsupported' });
   });
 
   it('leaves the bytes usable and stops when aborted', async () => {

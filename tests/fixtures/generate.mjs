@@ -284,6 +284,22 @@ async function unfinishedContent() {
   record('unfinished-content.pdf', await pdf.save({ useObjectStreams: false }), { pageCount: pages.length, pages });
 }
 
+/**
+ * A valid file followed by a second version of its page, as an interrupted save leaves it. The
+ * file's own index still names the first version, but a program that reads the file from start
+ * to end takes the last one.
+ */
+async function staleRevision() {
+  const pdf = await newDocument('Stale revision');
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const page = pdf.addPage([612, 792]);
+  page.drawText('This is the version of the page that counts.', { x: 60, y: 700, size: 13, font });
+  const bytes = Buffer.from(await pdf.save({ useObjectStreams: false }));
+  const { objectNumber } = page.ref;
+  const leftover = `${objectNumber} 0 obj\n<< /Type /Page /Parent ${pdf.catalog.get(PDFName.of('Pages'))} /MediaBox [0 0 300 300] >>\nendobj\n`;
+  record('stale-revision.pdf', Buffer.concat([bytes, Buffer.from(leftover, 'latin1')]), { pageCount: 1 });
+}
+
 await textMixedSizes();
 await rotatedCropped();
 await imageOnly();
@@ -292,6 +308,7 @@ await pageCountDocument(251);
 await activeContent();
 await signatureField();
 await unfinishedContent();
+await staleRevision();
 await encrypted();
 await broken();
 writeFileSync(join(here, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

@@ -131,7 +131,10 @@ export async function inspectPdf(
   if (!hasPdfHeader(bytes)) return problem('pdf_invalid');
 
   // Loaded on demand: pdf-lib is large and nothing else at start-up needs it.
-  const { openForExport, EncryptedOriginalError } = await import('../export/original');
+  const [{ openForExport, EncryptedOriginalError }, { hasReadableContents, matchesViewer }] = await Promise.all([
+    import('../export/original'),
+    import('../export/pageStructure'),
+  ]);
 
   const task = startLoading(bytes);
   try {
@@ -155,14 +158,16 @@ export async function inspectPdf(
     if (pdf.numPages > LIMITS.maxPages) return problem('pdf_too_many_pages');
 
     try {
-      for (let number = 1; number <= pdf.numPages; number++) {
+      const exportPages = (await openForExport(bytes)).getPages();
+      if (exportPages.length !== pdf.numPages) return problem('pdf_unsupported');
+      for (const [pageIndex, exportPage] of exportPages.entries()) {
         signal?.throwIfAborted();
-        const page = await pdf.getPage(number);
+        const page = await pdf.getPage(pageIndex + 1);
         const { width, height } = page.getViewport({ scale: 1 });
         if (!(width > 0 && height > 0)) return problem('pdf_unsupported');
-        if (number === 1) await renderTrial(pdf, page);
+        if (!matchesViewer(exportPage, page) || !hasReadableContents(exportPage)) return problem('pdf_unsupported');
+        if (pageIndex === 0) await renderTrial(pdf, page);
       }
-      if ((await openForExport(bytes)).getPageCount() !== pdf.numPages) return problem('pdf_unsupported');
     } catch (error) {
       signal?.throwIfAborted();
       if (error instanceof EncryptedOriginalError) return problem('pdf_encrypted');

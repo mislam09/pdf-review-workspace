@@ -796,6 +796,11 @@
       }
     ]
   },
+  "stale-revision.pdf": {
+    "sizeBytes": 1513,
+    "sha256": "a77156bcd89321f145f1bf00b68a4855217c18325a56e8f215c2f92cf7ad7b59",
+    "pageCount": 1
+  },
   "encrypted-user-password.pdf": {
     "sizeBytes": 1652,
     "sha256": "bad9be659d96b511f10596dd66ee591ec6401d304697483e697a52b84c1a1e13",
