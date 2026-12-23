@@ -1,5 +1,6 @@
 // Tests backup.sh and restore.sh with a real server and database in a Compose project of its own,
 // which is removed at the end. Run with: npm run test:backup
+// BACKUP_TEST_KEEP_STACK=1 leaves the containers there, so that their logs can be read.
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -38,8 +39,10 @@ before(async () => {
 });
 
 after(async () => {
-  await compose('down', '--volumes');
-  await run('docker', ['image', 'rm', 'pdf-review-workspace:backup-test']);
+  if (process.env.BACKUP_TEST_KEEP_STACK !== '1') {
+    await compose('down', '--volumes');
+    await run('docker', ['image', 'rm', 'pdf-review-workspace:backup-test']);
+  }
   await rm(directory, { recursive: true });
 });
 
