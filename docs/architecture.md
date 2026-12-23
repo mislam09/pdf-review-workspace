@@ -23,7 +23,7 @@ Two ideas shape everything else:
 
 1. **The PDF never changes.** Marks, comments and replies are separate records that refer to a
    position on a page. Synchronizing a review therefore means exchanging small records. The file
-   itself is transferred once per device.
+   itself is only transferred when a device stores the document.
 2. **The browser works on its own.** Every edit is first written to the browser's database, and
    the interface shows that database. The network only moves edits between that database and the
    server.
@@ -42,7 +42,7 @@ flowchart LR
   subgraph Server["ASP.NET Core server"]
     API[REST API] --> Rules[Review rules]
     Hub[SignalR hub]
-    Inspector[PDF inspection<br/>child process]
+    API --> Inspector[PDF inspection<br/>child process]
   end
   Sync <-->|operations, changes| API
   Hub -.->|something changed| Sync
@@ -61,9 +61,10 @@ flowchart LR
 | Interface | `client/src/app`, `library`, `review`, `sharing`, `ui` | Pages, dialogs and shared controls |
 | Server | `server/src/PdfReviewWorkspace.Api` | One folder per topic: `Auth`, `Documents`, `Review`, `Sharing`, `Live` |
 
-The same client code is built twice. The full edition is served by the server on the same
-origin as the API. The local edition is a set of static files without accounts or sharing; the
-build flag `__LOCAL_EDITION__` removes that code from the bundle.
+The same client code can be built in two editions. The full edition (`npm run build`) is served by
+the server on the same origin as the API. The local edition (`npm run build:local`) is a set of
+static files without accounts or sharing. The build flag `__LOCAL_EDITION__` leaves that code out of
+the bundle.
 
 ## Data model
 
@@ -71,6 +72,8 @@ build flag `__LOCAL_EDITION__` removes that code from the bundle.
 erDiagram
   users ||--o{ document_members : "has access through"
   users ||--o{ documents : owns
+  users ||--o{ annotations : wrote
+  users ||--o{ replies : wrote
   documents ||--|{ document_members : has
   documents ||--o{ invitations : has
   documents ||--o{ annotations : has
@@ -85,11 +88,17 @@ erDiagram
     string sha256
     float[] page_boxes "visible area of every page"
     bigint latest_sequence
-    timestamp published_at "null while uploading"
+    timestamp published_at "null until publishing is complete"
+  }
+  document_members {
+    uuid document_id PK
+    uuid user_id PK
+    string role "owner, reviewer, viewer"
   }
   annotations {
     uuid document_id PK
     uuid id PK
+    uuid author_id FK
     int page_index
     string kind "highlight, area, note"
     jsonb geometry
@@ -103,6 +112,7 @@ erDiagram
     uuid document_id PK
     uuid id PK
     uuid annotation_id FK
+    uuid author_id FK
     string body
     int revision
     bool deleted
@@ -123,16 +133,22 @@ erDiagram
   }
   invitations {
     uuid id PK
-    string role
+    string role "reviewer, viewer"
     bytea token_hash
     timestamp expires_at
+    timestamp accepted_at
+    timestamp revoked_at
   }
 ```
 
-`annotations` and `replies` hold the current state. `changes` is an append-only history with one
-row per accepted change, numbered per document without gaps. `operation_receipts` remembers how
-every operation was answered. PostgreSQL enforces the essentials itself: unique keys, valid
-roles, one owner per document, and that a deleted record carries no text.
+The diagram leaves out some columns, such as times and names, and the tables that ASP.NET Core
+Identity adds for accounts.
+
+`annotations` and `replies` hold the current state. `changes` is the history with one row per
+accepted change, numbered per document without gaps. Rows are only added. The one exception is a
+deletion, which blanks the deleted text in the older rows. `operation_receipts` remembers how every
+operation was answered. PostgreSQL enforces the essentials itself: unique keys, valid roles, one
+owner per document, and that a deleted record carries no text.
 
 ## Positions on a page
 
@@ -154,17 +170,19 @@ left. `client/src/pdf/geometry.ts` is the only file that converts between screen
 always moves whole corners through the transformation of the PDF.js viewport and never assumes
 which corner has the smallest x.
 
-The server reads each page's visible area during the upload and rejects marks more than one
-point outside it. The end-to-end tests compare marks with the known position of text in
+The server reads each page's visible area during the upload and rejects marks that reach more than
+one point outside it. The end-to-end tests compare marks with the known position of text in
 generated files, using a conversion that was written separately from the application's; marks
 have to match within 2 points on pages with every rotation and an offset crop box.
 
 ## Local storage and the outbox
 
 IndexedDB holds six tables: `documents`, `files`, `annotations`, `replies`, `outbox` and `meta`.
-Every key starts with a **profile**: `local` for documents used without an account, or
-`user:<id>` for the documents of an account. Two people who use one browser one after the other
-never see each other's rows.
+Every row of a document names a **profile**: `local` for documents that were never shared, or
+`user:<id>` for the shared documents of an account. The application shows the rows of `local` and of
+the account in use, never those of another account. Local documents belong to the browser and are
+visible to everybody who uses it. This decides what is displayed and is not a protection against
+somebody who can open the browser's developer tools. `meta` remembers the account that was used last.
 
 For a shared document, two things are stored separately:
 
@@ -182,12 +200,14 @@ An outbox operation goes through these states:
 stateDiagram-v2
   [*] --> queued: edit saved
   queued --> queued: another edit is merged into it
+  queued --> [*]: deleted before it was sent
   queued --> sent: about to be transmitted
   sent --> sent: no answer, sent again unchanged
   sent --> acked: accepted
+  sent --> [*]: its change arrived before the answer
   sent --> conflict: somebody else was faster
   sent --> rejected: not allowed or not valid
-  acked --> [*]: its change arrived with the feed
+  acked --> [*]: its change arrived
   conflict --> [*]: the author decided
   rejected --> [*]: the author decided
 ```
@@ -205,28 +225,33 @@ sequenceDiagram
   participant DB as PostgreSQL
   participant B as Sam's browser
   A->>A: store edit in outbox, show it
-  A->>S: POST /operations (opId, expected revision, payload)
+  A->>S: POST operations (opId, expected revision, payload)
   S->>DB: lock document row
   S->>DB: receipt for opId? role? revision?
   S->>DB: update mark, append change 42, store receipt
   S->>DB: commit
-  S-->>B: "document changed, sequence 42"
+  S-->>B: DocumentChanged (document, sequence 42)
   S->>A: accepted, sequence 42
-  A->>S: GET /changes?after=41
+  A->>S: GET changes?after=41
   S->>A: change 42
   A->>A: apply change, advance cursor, drop operation
-  B->>S: GET /changes?after=41
+  B->>S: GET changes?after=41
   S->>B: change 42
+  B->>B: apply change, advance cursor
 ```
+
+The paths in the diagram are below `/api/documents/{id}/`. `DocumentChanged` goes to every connected
+browser that has subscribed to the document, Alex's included. The diagram leaves that one out.
 
 These rules hold at all times:
 
 1. **One transaction per batch.** The server locks the document row, then writes the changed
-   record, its history entry and the receipt together. Sequences have no gaps, and a role cannot
+   records, their history entries and the receipts together. Sequences have no gaps, and a role cannot
    change halfway through.
-2. **One effect per operation.** Each operation has an ID chosen by the client. A repeated ID
-   with the same content gets the original answer again; a repeated ID with different content is
-   refused. A lost response is therefore handled by simply sending the operation again.
+2. **One effect per operation.** Each operation has an ID chosen by the client. If the same person
+   repeats an ID with the same content, the server gives the original answer again; for a conflict it
+   adds the version that is current now. A repeated ID with different content or from another person
+   is refused. A lost response is therefore handled by simply sending the operation again.
 3. **The cursor only moves over changes that were applied.** An accepted operation with sequence
    42 does not move the cursor to 42, because change 41 may be somebody else's and still
    missing. The operation stays in the outbox as `acked` until the feed delivers its change.
@@ -236,17 +261,21 @@ These rules hold at all times:
    its new revision is known. Operations on different marks travel together in batches of up
    to 100.
 
-Live messages say only that something changed. They carry no content and may be lost, so a
-client that receives one does what it also does every 30 seconds while the page is visible, after
-regaining a connection and after every edit: send the outbox, then ask for changes after its
-cursor. If the cursor does not fit the server's history, for example after the server was
-restored from a backup, the client loads a complete snapshot and keeps its outbox.
+Live messages say only that something changed. They carry no content and may be lost. A client that
+receives one does what it also does after every edit, after regaining a connection and when somebody
+returns to the page: send the outbox, then ask for changes after its cursor. While the page is
+visible, it repeats this every 30 seconds for the open document and for the list of documents. Other
+documents follow when the list shows that they have changed or when they have unsent edits. If the
+cursor does not fit the server's history, for example after the server was restored from a backup,
+the client loads a complete snapshot, keeps its outbox, and sends accepted edits again that the
+restored server no longer knows.
 
-Failed attempts are repeated with growing, randomized pauses of up to a minute. Only one browser
-tab synchronizes a document at a time, coordinated with the Web Locks API.
+Failed attempts are repeated with growing, randomized pauses of up to a minute, or longer if the
+server asks for it. Only one browser tab synchronizes a document at a time, coordinated with the Web
+Locks API.
 
-The toolbar never guesses. "Up to date" requires an empty outbox and a successful exchange since
-the connection was last lost (`client/src/sync/status.ts`).
+"Up to date" requires an empty outbox and a successful exchange since the connection was last lost
+(`client/src/sync/status.ts`).
 
 ## Conflicts and deletion
 
@@ -256,13 +285,14 @@ conflict that contains the current version. The client keeps the author's text a
 versions. Choosing "Use my version" creates a new operation based on the version that was
 shown, so a third edit in the meantime leads to a new conflict instead of a silent overwrite.
 
-Different marks never conflict. Resolving a thread and editing its comment count as edits of the
-same record.
+Edits of different marks never conflict. Resolving a thread and editing its comment count as edits of
+the same record, so an owner who resolves a mark can cause a conflict for its author.
 
 A deleted mark stays in the database as an empty **tombstone**. Any later operation on it is
-answered with "this was deleted", whatever revision it names, so an old edit from a device that
-was offline cannot bring the mark back. Restoring creates a new mark with a new ID, and only when
-the author asks for it. Deleting also removes the text from the change history.
+answered with "this was deleted", whatever revision it names, so an old edit from a device that was
+offline cannot bring the mark back. The replies are deleted with it. Restoring creates a new mark
+with a new ID, and only when the author asks for it. Deleting also removes the text from the change
+history.
 
 ## Publishing a local document
 
@@ -282,10 +312,11 @@ The stage is stored in the browser before each step, so closing the tab at any p
 harmless. The upload can be continued or canceled later. Editing is paused meanwhile so that
 the marks on the server are exactly those the person saw.
 
-On the server, an upload is written to a temporary file while its SHA-256 is calculated, checked,
-flushed to disk and renamed into place before the database transaction is committed. A document
-row thus never exists without its file. A file without a row can remain after a crash; an hourly
-job removes such files once they are six hours old.
+On the server, an upload is written to a temporary file while its SHA-256 is calculated. The file is
+flushed to disk, compared with the checksum that the browser sent, and inspected. Then the rows are
+inserted, the file is moved into place, and only after that is the transaction committed. A document
+row thus never exists without its file. A file without a row can remain after a crash. A job that
+runs at start-up and every hour removes such files once they are six hours old.
 
 ## Accounts, roles and trust
 
@@ -294,24 +325,26 @@ job removes such files once they are six hours old.
 | Read the PDF, marks and replies | ✓ | ✓ | ✓ |
 | Add marks and replies | ✓ | ✓ | |
 | Edit own marks and replies | ✓ | ✓ | |
-| Resolve or delete own marks and replies | ✓ | ✓ | |
-| Resolve or delete anybody's | ✓ | | |
+| Resolve own marks, delete own marks and replies | ✓ | ✓ | |
+| Resolve anybody's marks, delete anybody's marks and replies | ✓ | | |
+| See who has access | ✓ | ✓ | ✓ |
 | Rename, invite, remove people, delete the document | ✓ | | |
 
-Nobody can change the words of another person, not even the owner. The client hides actions that
-are not allowed, but the server decides (`DocumentAccess.cs` and `ReviewRules.cs`). To somebody
-without access, a document looks exactly like one that does not exist.
+Nobody can change the words of another person, not even the owner. The client hides actions that are
+not allowed, but the server decides (`Documents/DocumentAccess.cs` and `Review/ReviewRules.cs`). To
+somebody without access, a document looks exactly like one that does not exist.
 
 - **Passwords** are hashed with PBKDF2 (HMAC-SHA-512, 210,000 iterations) by ASP.NET Core
-  Identity. Repeated failures lock an account for five minutes.
+  Identity. Ten wrong passwords in a row lock an account for five minutes.
 - **The session** is an encrypted cookie that scripts cannot read (`HttpOnly`,
   `SameSite=Strict`). State-changing requests also need an antiforgery token in a header.
-- **Invitations** are single-use links that expire after seven days. The database stores only a
-  hash of the token. The token is in the part of the address after `#`, which browsers do not
-  send to servers, so it does not appear in access logs.
+- **Invitations** are single-use links that expire after seven days. The token consists of 32 random
+  bytes, and the database stores only its SHA-256. The token is in the part of the address after
+  `#`, which browsers do not send to servers, so it does not appear in access logs.
 - **Uploaded PDFs are untrusted.** The server reads them in a separate process with limits on
-  time and memory. The browser displays them with PDF.js; scripts, links to other files and
-  form actions inside a PDF do nothing.
+  time and memory. The browser displays them with PDF.js as pictures with selectable text. Scripts,
+  links and form fields inside a PDF do nothing. The server also sends a Content Security Policy that
+  keeps the page from loading anything from other addresses. The local edition has no such header.
 - **Comments are plain text** and are never interpreted as HTML.
 - **Offline copies are not encrypted.** Anybody who can use the browser profile can read them.
   The server can read everything it stores; there is no end-to-end encryption.
@@ -331,6 +364,9 @@ Both exports are produced in the browser and work offline.
 - **Review bundle.** A ZIP with the annotated PDF and `comments.txt`, a UTF-8 list of all threads
   whose numbers match the numbers in the PDF.
 
+Numbers count the marks by page and then by age (`client/src/export/numbering.ts`). They are
+calculated from the marks that exist and never stored, so they change when marks are added or deleted.
+
 Marks become part of the page. They are not PDF annotation objects that other programs could
 edit. A digital signature in the original is no longer valid in the exported copy, and the
 export dialog says so.
@@ -347,11 +383,11 @@ Errors follow RFC 9457 (`application/problem+json`) with a stable `code`.
 | `POST auth/register`, `auth/login`, `auth/logout` | Accounts |
 | `GET documents` | Documents the account is a member of |
 | `POST documents` | Upload a PDF |
-| `GET`, `PATCH`, `DELETE documents/{id}` | Details, rename, delete for everyone |
+| `GET`, `PATCH`, `DELETE documents/{id}` | Details, rename, delete for everyone. With `?onlyIfUnpublished=true`, `DELETE` cancels an upload |
 | `POST documents/{id}/publish/complete` | Finish publishing |
 | `GET documents/{id}/file` | The original PDF |
 | `GET documents/{id}/snapshot` | All marks and replies with their sequence |
-| `GET documents/{id}/changes?after=&limit=` | Changes after a sequence |
+| `GET documents/{id}/changes?after=&limit=` | Changes after a sequence, 1 to 500 at a time, 200 by default |
 | `POST documents/{id}/operations` | 1 to 100 operations |
 | `GET`, `DELETE documents/{id}/members[/{userId}]` | Members |
 | `GET`, `POST`, `DELETE documents/{id}/invitations[/{invitationId}]` | Invitations |
@@ -366,14 +402,15 @@ server tests reproduce them, so a field that is renamed on one side only breaks 
 
 ## Files, migrations and operations
 
-- PDFs are stored as `<document id>.pdf` in the data volume, readable only by the server's user.
-  No path ever contains a name that a client sent.
+- PDFs are stored as `documents/<document id>.pdf` in the data volume, readable only by the server's
+  user. No path ever contains a name that a client sent.
 - The keys that encrypt session cookies are in the same volume, so restarts do not sign people
   out.
 - EF Core migrations run at start-up. The IndexedDB schema has version numbers of its own; a
   released version is never edited, only followed by a new one.
 - The service worker caches application files only. API answers and PDFs are never put into its
-  cache. A new version is offered to the user and takes over after they agree.
+  cache. A new version is offered to the user and takes over after they agree. The development server
+  has no service worker.
 
 [deployment.md](deployment.md) covers installation, HTTPS and backups.
 

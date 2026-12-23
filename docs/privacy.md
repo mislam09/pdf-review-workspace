@@ -14,35 +14,44 @@ somebody else runs a server for you, they are responsible for that server and it
 
 ## Shared documents
 
-When you share a document, the server receives the original PDF, its title and file name, all
-marks, comments and replies, the display names of the people involved and the times of changes.
+When you share a document, the server receives the original PDF, its title and file name, and all
+marks, comments and replies. It also stores who may open the document, who wrote what, and when.
 
-- Everybody you invite can read all of this and keep a copy.
+- Everybody you invite can read all of this and keep a copy. They also see the display name and the
+  username of everybody else with access.
 - The person who runs the server can technically read everything stored on it. There is no
   end-to-end encryption.
 - Removing a person ends their access to the server at once. It cannot remove a copy that is
-  already on their device or that they exported.
+  already on their device or that they exported. The marks and comments they made stay in the
+  document until somebody deletes them.
 - "Delete for everyone" removes the document, its marks, history and file from the server.
   Backups made by the person who runs the server can still contain them.
 - Deleting a comment also removes its text from the server's change history.
 
 ## Your account
 
-The server stores your username, display name and a hash of your password. It does not ask for an
-email address. A forgotten password cannot be reset in version 1.
+The server stores your username, your display name, a hash of your password, the time you created
+the account, and how often a wrong password was entered in a row. It does not ask for an email
+address. A forgotten password cannot be reset, and you cannot delete your account in the
+application. Ask the person who runs the server.
 
-The server writes technical logs with the request method, path (which can contain document IDs),
-status code and duration. Comments, file names, passwords, cookies and invitation links are not
-logged.
+The application sets two cookies: one keeps you signed in, the other protects your requests from
+being forged by other websites. Neither is used to follow you.
+
+The server writes technical logs with the time, request method, path, status code and duration. It
+also records events, such as a new account, a shared or deleted document, an accepted invitation or
+an account locked after wrong passwords. Accounts and documents appear there as IDs. Comments,
+titles, file names, names, passwords, cookies and invitation links are not logged.
 
 ## On your device
 
 - Offline copies are not encrypted by the application. Anybody who can use your browser profile
   can read them. On a shared computer, sign out when you are done: signing out removes the shared
-  documents of your account from the browser. Documents that you never shared stay.
-- Browsers can delete website data when storage runs low, and some do so after weeks without
-  use. The application asks the browser to keep the data, but the browser decides. Clearing
-  website data deletes everything as well. Export reviews that matter.
+  documents of your account from the browser. Documents that you never shared stay until you remove
+  them.
+- Browsers can delete website data, for example when storage runs low. The application asks the
+  browser to keep the data, but the browser decides. Clearing website data deletes everything as
+  well. Export reviews that matter.
 - A private or incognito window forgets everything when it is closed.
 
 ## What the application does not do
