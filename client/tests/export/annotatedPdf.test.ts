@@ -28,6 +28,7 @@ const EXPORTABLE = [
   'active-content.pdf',
   'signature-field.pdf',
   'unfinished-content.pdf',
+  'dense-lines.pdf',
 ];
 
 const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number];

@@ -285,6 +285,22 @@ async function unfinishedContent() {
 }
 
 /**
+ * One page with more lines than one highlight can have, and more text than its quote can. The
+ * manifest lists its first, 150th and last line.
+ */
+async function denseLines() {
+  const pdf = await newDocument('Dense lines');
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const page = pdf.addPage([612, 792]);
+  const items = Array.from({ length: 210 }, (_, n) =>
+    drawKnownText(page, font, `Row ${n + 1} of a very long list`, 60, 760 - n * 3.5, 3));
+  record('dense-lines.pdf', await pdf.save({ useObjectStreams: false }), {
+    pageCount: 1,
+    pages: [{ rotate: 0, mediaBox: [0, 0, 612, 792], cropBox: [0, 0, 612, 792], items: [items[0], items[149], items.at(-1)] }],
+  });
+}
+
+/**
  * A valid file followed by a second version of its page, as an interrupted save leaves it. The
  * file's own index still names the first version, but a program that reads the file from start
  * to end takes the last one.
@@ -308,6 +324,7 @@ await pageCountDocument(251);
 await activeContent();
 await signatureField();
 await unfinishedContent();
+await denseLines();
 await staleRevision();
 await encrypted();
 await broken();

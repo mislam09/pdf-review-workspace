@@ -796,6 +796,54 @@
       }
     ]
   },
+  "dense-lines.pdf": {
+    "sizeBytes": 10072,
+    "sha256": "b0cc7759ed7e4541f83930a0ca92d23cc3119e75a2cc19bb588b92f817971d69",
+    "pageCount": 1,
+    "pages": [
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "cropBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "items": [
+          {
+            "text": "Row 1 of a very long list",
+            "x": 60,
+            "y": 760,
+            "size": 3,
+            "rotate": 0,
+            "width": 31.84499999999999
+          },
+          {
+            "text": "Row 150 of a very long list",
+            "x": 60,
+            "y": 238.5,
+            "size": 3,
+            "rotate": 0,
+            "width": 35.18099999999999
+          },
+          {
+            "text": "Row 210 of a very long list",
+            "x": 60,
+            "y": 28.5,
+            "size": 3,
+            "rotate": 0,
+            "width": 35.18099999999999
+          }
+        ]
+      }
+    ]
+  },
   "stale-revision.pdf": {
     "sizeBytes": 1513,
     "sha256": "a77156bcd89321f145f1bf00b68a4855217c18325a56e8f215c2f92cf7ad7b59",

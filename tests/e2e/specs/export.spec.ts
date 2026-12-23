@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
 import { expect, test } from '@playwright/test';
 import { expectNoTintAround, expectYellowOver, onRenderedPage, onScreen } from '../support/alignment';
-import { fixturePage, textItem, toDisplayed } from '../support/geometry';
+import { fixturePage, onText, textItem, toDisplayed, type TextItem } from '../support/geometry';
 import { fixturePath, fixtures, readWithPdfium, sha256 } from '../support/pdf';
+import { clientReview } from '../support/storage';
 import { openPdf } from '../support/viewer';
 
 const COMMENT = 'Größe prüfen – 図を確認してください。\nПроверьте подпись. راجع هذا السطر. 👩‍🔬 é ≠ é';
@@ -98,6 +99,33 @@ test('E04 marks stay in place on pages whose content is damaged or never finishe
     expectYellowOver(colorAt, fixture.items);
     expectNoTintAround(colorAt, textItem(fixture, 0), textItem(fixture, 2));
   }
+});
+
+test('E04 a passage that is too long for one highlight is refused, and a shortened quote says so', async ({ page }) => {
+  await page.goto('/');
+  const viewer = await openPdf(page, 'dense-lines.pdf');
+  const fixture = fixturePage(fixtures['dense-lines.pdf'], 0);
+  const [first, middle, last] = [0, 1, 2].map((index) => textItem(fixture, index)) as [TextItem, TextItem, TextItem];
+  await page.getByRole('button', { name: 'Fit page' }).click();
+  await viewer.ready();
+
+  // All 210 lines are more than the 200 that a highlight can have. Marking only some would mislead.
+  await viewer.chooseTool('Highlight text');
+  const from = await viewer.locate(fixture, onText(first, 0.004));
+  const to = await viewer.locate(fixture, onText(last, 0.996));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByText(/This selection is too small or too complex to mark|too many lines/)).toBeVisible();
+  expect((await clientReview(page, viewer.documentId)).marks).toEqual([]);
+
+  await viewer.highlight(fixture, first, middle);
+  const bundle = unzipSync((await viewer.exportAs('Review bundle (ZIP)')).bytes);
+  // The lines are three pixels high at this size, so the pointer may hit the one below.
+  expect(new TextDecoder().decode(bundle['comments.txt'])).toMatch(
+    /\nMarked text \(only the first 2000 characters\):\n {4}Row [12] of a very long list Row [23] .*…\n/,
+  );
 });
 
 test('E04 exporting a file that declares a signature says what happens to it', async ({ page }) => {
