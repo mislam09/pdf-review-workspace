@@ -125,7 +125,7 @@ describe('drawing the page', () => {
     });
     update({ zoom: 2 });
     await waitFor(() => expect(page().dataset.renderState).toBe('error'));
-    expect(onError).toHaveBeenCalledWith(new TypeError('The document is closed'));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(new TypeError('The document is closed')));
 
     await pdf.destroy();
     update({ pageIndex: 1 });
