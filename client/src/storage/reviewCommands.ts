@@ -280,7 +280,10 @@ function validMark(input: NewMark): NewMark {
   switch (input.kind) {
     case 'highlight': {
       const { quads } = input.geometry;
-      if (quads.length === 0 || quads.length > LIMITS.maxQuadsPerHighlight) throw invalidGeometry();
+      if (quads.length === 0) throw invalidGeometry();
+      if (quads.length > LIMITS.maxQuadsPerHighlight) {
+        throw new CommandError('invalid', 'This selection has too many lines for one highlight. Mark a smaller part.');
+      }
       quads.forEach(requireQuad);
       return { kind: input.kind, geometry: { quads }, ...details };
     }

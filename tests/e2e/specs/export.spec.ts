@@ -117,7 +117,7 @@ test('E04 a passage that is too long for one highlight is refused, and a shorten
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.mouse.up();
-  await expect(page.getByText(/This selection is too small or too complex to mark|too many lines/)).toBeVisible();
+  await expect(page.getByText('This selection has too many lines for one highlight.')).toBeVisible();
   expect((await clientReview(page, viewer.documentId)).marks).toEqual([]);
 
   await viewer.highlight(fixture, first, middle);
