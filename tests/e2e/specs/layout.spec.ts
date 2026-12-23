@@ -249,7 +249,12 @@ test('E14 an area and a note can be made by touch', async ({ browser }) => {
   await send('touchEnd');
   await expect.poll(saved).toHaveLength(1);
 
-  await page.getByRole('radio', { name: 'Add note' }).tap();
+  // Chromium on Linux ignores a tap within about 0.3 seconds of a swipe. A person taps again.
+  const note = page.getByRole('radio', { name: 'Add note' });
+  await expect(async () => {
+    await note.tap();
+    await expect(note).toBeChecked({ timeout: 500 });
+  }).toPass();
   const spot = await viewer.locate(firstPage(), [300, 300]);
   await page.touchscreen.tap(spot.x, spot.y);
   await page.getByLabel('Comment', { exact: true }).fill('Placed with a finger');
