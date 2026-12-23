@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
 import { expect, test } from '@playwright/test';
-import { expectNoTintAround, expectYellowOver, onRenderedPage } from '../support/alignment';
+import { expectNoTintAround, expectYellowOver, onRenderedPage, onScreen } from '../support/alignment';
 import { fixturePage, textItem, toDisplayed } from '../support/geometry';
 import { fixturePath, fixtures, readWithPdfium, sha256 } from '../support/pdf';
 import { openPdf } from '../support/viewer';
@@ -77,6 +77,27 @@ test('E04 the export keeps the original pages and puts numbered marks where they
   await expect(viewer.thread(note)).toHaveAttribute('data-number', '3');
 
   expect(sha256((await viewer.downloadOriginal()).bytes)).toBe(document?.sha256);
+});
+
+test('E04 marks stay in place on pages whose content is damaged or never finished', async ({ page }) => {
+  await page.goto('/');
+  const viewer = await openPdf(page, 'unfinished-content.pdf');
+  const document = fixtures['unfinished-content.pdf'];
+  const pages = [0, 1, 2, 3, 4].map((pageIndex) => fixturePage(document, pageIndex));
+  for (const [pageIndex, fixture] of pages.entries()) {
+    await viewer.goToPage(pageIndex + 1);
+    await viewer.highlight(fixture, textItem(fixture, 0), textItem(fixture, 2));
+    expectYellowOver(await onScreen(viewer, fixture), fixture.items);
+  }
+  const { bytes } = await viewer.exportAs('Annotated PDF');
+  const before = await readWithPdfium(readFileSync(fixturePath('unfinished-content.pdf')));
+  const after = await readWithPdfium(bytes);
+  expect(after.map(({ text }) => text)).toEqual(before.map(({ text }) => text));
+  for (const [pageIndex, fixture] of pages.entries()) {
+    const colorAt = onRenderedPage(fixture, after[pageIndex]!);
+    expectYellowOver(colorAt, fixture.items);
+    expectNoTintAround(colorAt, textItem(fixture, 0), textItem(fixture, 2));
+  }
 });
 
 test('E04 exporting a file that declares a signature says what happens to it', async ({ page }) => {

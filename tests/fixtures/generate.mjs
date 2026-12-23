@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
-import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFRawStream, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
 import { PDFDocument as EncryptablePDFDocument } from '@cantoo/pdf-lib';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -236,6 +236,54 @@ async function broken() {
   record('empty.pdf', Buffer.alloc(0), { invalid: true });
 }
 
+/**
+ * Pages whose content leaves something open or is damaged, as cut-off files and careless
+ * producers leave it. Readers show such pages without complaint, but would misplace or hide
+ * whatever is appended. Each page has three known lines.
+ */
+async function unfinishedContent() {
+  const pdf = await newDocument('Unfinished page content');
+  const { context } = pdf;
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const layer = context.register(context.obj({ Type: 'OCG', Name: PDFString.of('Hidden layer') }));
+  pdf.catalog.set(PDFName.of('OCProperties'), context.obj({ OCGs: [layer], D: { OFF: [layer] } }));
+  const pages = [];
+
+  /** `scale` and `offset` describe the coordinate system that is in effect for the text. */
+  const addPage = (write, { scale = 1, offset = 0, damage = (data) => data } = {}) => {
+    const page = pdf.addPage([400, 500]);
+    page.node.set(PDFName.Resources, context.obj({ Font: { F1: font.ref }, Properties: { L1: layer } }));
+    const number = pages.length + 1;
+    const items = ['First', 'Second', 'Third'].map((name, n) => {
+      const text = `${name} line of page ${number}`;
+      const [x, y, size] = [60, 420 - n * 26, 14];
+      return {
+        text, x: x * scale + offset, y: y * scale + offset, size: size * scale, rotate: 0,
+        width: Math.round(font.widthOfTextAtSize(text, size) * scale * 1000) / 1000,
+        source: `BT /F1 ${size} Tf ${x} ${y} Td (${text}) Tj ET\n`,
+      };
+    });
+    const content = deflateSync(Buffer.from(write(items.map(({ source }) => source)), 'latin1'), { level: 9 });
+    const data = damage(content);
+    page.node.set(PDFName.Contents, context.register(PDFRawStream.of(context.obj({ Filter: 'FlateDecode', Length: data.length }), data)));
+    pages.push({
+      rotate: 0, mediaBox: [0, 0, 400, 500], cropBox: [0, 0, 400, 500],
+      items: items.map(({ source: _, ...item }) => item),
+    });
+  };
+
+  const halved = { scale: 0.5, offset: 30 };
+  const HALVE = '0.5 0 0 0.5 30 30 cm\n';
+  // Readers ignore the second Q. It must not undo the scaling once the content is enclosed.
+  addPage(([first, ...rest]) => `${HALVE}${first}q Q Q\n${rest.join('')}`, halved);
+  addPage((lines) => `${lines.join('')}/OC /L1 BDC q\n`);
+  const filler = Array.from({ length: 400 }, (_, n) => `0.${(n * 7919) % 1009} g`).join('\n');
+  addPage((lines) => `q ${HALVE}q ${lines.join('')}${filler}`, { ...halved, damage: (data) => data.subarray(0, data.length * 0.6) });
+  addPage((lines) => `${lines.join('')}BT /F1 14 Tf 60 200 Td [(cut off`);
+  addPage((lines) => `${lines.join('')}q 40 0 0 40 60 100 cm BI /W 40 /H 40 /BPC 8 /CS /G ID \x00\x7f`);
+  record('unfinished-content.pdf', await pdf.save({ useObjectStreams: false }), { pageCount: pages.length, pages });
+}
+
 await textMixedSizes();
 await rotatedCropped();
 await imageOnly();
@@ -243,6 +291,7 @@ await pageCountDocument(250);
 await pageCountDocument(251);
 await activeContent();
 await signatureField();
+await unfinishedContent();
 await encrypted();
 await broken();
 writeFileSync(join(here, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

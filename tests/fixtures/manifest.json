@@ -584,6 +584,218 @@
     "sha256": "c9c8f25ab8d81a14367a73b45516c979dad064a9083fcfc2c0aa8497b40db5af",
     "pageCount": 1
   },
+  "unfinished-content.pdf": {
+    "sizeBytes": 3563,
+    "sha256": "23c353cb91fb8fa5d39595fc80937c86ab8365e6c3f4d1025637ab1f6d82fda4",
+    "pageCount": 5,
+    "pages": [
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          400,
+          500
+        ],
+        "cropBox": [
+          0,
+          0,
+          400,
+          500
+        ],
+        "items": [
+          {
+            "text": "First line of page 1",
+            "x": 60,
+            "y": 240,
+            "size": 7,
+            "rotate": 0,
+            "width": 57.582
+          },
+          {
+            "text": "Second line of page 1",
+            "x": 60,
+            "y": 227,
+            "size": 7,
+            "rotate": 0,
+            "width": 67.711
+          },
+          {
+            "text": "Third line of page 1",
+            "x": 60,
+            "y": 214,
+            "size": 7,
+            "rotate": 0,
+            "width": 59.92
+          }
+        ]
+      },
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          400,
+          500
+        ],
+        "cropBox": [
+          0,
+          0,
+          400,
+          500
+        ],
+        "items": [
+          {
+            "text": "First line of page 2",
+            "x": 60,
+            "y": 420,
+            "size": 14,
+            "rotate": 0,
+            "width": 115.164
+          },
+          {
+            "text": "Second line of page 2",
+            "x": 60,
+            "y": 394,
+            "size": 14,
+            "rotate": 0,
+            "width": 135.422
+          },
+          {
+            "text": "Third line of page 2",
+            "x": 60,
+            "y": 368,
+            "size": 14,
+            "rotate": 0,
+            "width": 119.84
+          }
+        ]
+      },
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          400,
+          500
+        ],
+        "cropBox": [
+          0,
+          0,
+          400,
+          500
+        ],
+        "items": [
+          {
+            "text": "First line of page 3",
+            "x": 60,
+            "y": 240,
+            "size": 7,
+            "rotate": 0,
+            "width": 57.582
+          },
+          {
+            "text": "Second line of page 3",
+            "x": 60,
+            "y": 227,
+            "size": 7,
+            "rotate": 0,
+            "width": 67.711
+          },
+          {
+            "text": "Third line of page 3",
+            "x": 60,
+            "y": 214,
+            "size": 7,
+            "rotate": 0,
+            "width": 59.92
+          }
+        ]
+      },
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          400,
+          500
+        ],
+        "cropBox": [
+          0,
+          0,
+          400,
+          500
+        ],
+        "items": [
+          {
+            "text": "First line of page 4",
+            "x": 60,
+            "y": 420,
+            "size": 14,
+            "rotate": 0,
+            "width": 115.164
+          },
+          {
+            "text": "Second line of page 4",
+            "x": 60,
+            "y": 394,
+            "size": 14,
+            "rotate": 0,
+            "width": 135.422
+          },
+          {
+            "text": "Third line of page 4",
+            "x": 60,
+            "y": 368,
+            "size": 14,
+            "rotate": 0,
+            "width": 119.84
+          }
+        ]
+      },
+      {
+        "rotate": 0,
+        "mediaBox": [
+          0,
+          0,
+          400,
+          500
+        ],
+        "cropBox": [
+          0,
+          0,
+          400,
+          500
+        ],
+        "items": [
+          {
+            "text": "First line of page 5",
+            "x": 60,
+            "y": 420,
+            "size": 14,
+            "rotate": 0,
+            "width": 115.164
+          },
+          {
+            "text": "Second line of page 5",
+            "x": 60,
+            "y": 394,
+            "size": 14,
+            "rotate": 0,
+            "width": 135.422
+          },
+          {
+            "text": "Third line of page 5",
+            "x": 60,
+            "y": 368,
+            "size": 14,
+            "rotate": 0,
+            "width": 119.84
+          }
+        ]
+      }
+    ]
+  },
   "encrypted-user-password.pdf": {
     "sizeBytes": 1652,
     "sha256": "bad9be659d96b511f10596dd66ee591ec6401d304697483e697a52b84c1a1e13",

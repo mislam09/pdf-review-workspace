@@ -21,6 +21,7 @@ describe('inspectPdf', () => {
     ['pages-250.pdf', 250, '250 pages'],
     ['active-content.pdf', 1, 'Active content'],
     ['signature-field.pdf', 1, 'Signature field'],
+    ['unfinished-content.pdf', 5, 'Unfinished page content'],
   ])('accepts %s', async (name, pageCount, title) => {
     expect(await inspectPdf(fixture(name))).toEqual({ ok: true, pageCount, title });
   });
@@ -39,7 +40,7 @@ describe('inspectPdf', () => {
   });
 
   it('covers every fixture', () => {
-    expect(Object.keys(manifest)).toHaveLength(12);
+    expect(Object.keys(manifest)).toHaveLength(13);
   });
 
   it('accepts a file of exactly the size limit and refuses one byte more', async () => {

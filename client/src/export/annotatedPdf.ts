@@ -1,83 +1,21 @@
 import {
-  PDFArray,
   PDFDict,
   PDFHeader,
   PDFName,
-  PDFNumber,
   PDFPageLeaf,
   PDFPageTree,
-  PDFRawStream,
-  PDFStream,
-  beginMarkedContent,
-  decodePDFRawStream,
-  drawObject,
-  endMarkedContent,
-  popGraphicsState,
-  pushGraphicsState,
   type PDFContext,
   type PDFDocument,
   type PDFObject,
   type PDFPage,
 } from 'pdf-lib';
-import { normalizeRotation, visiblePageBox, type PageBox } from '../pdf/geometry';
 import { AREA_FILL_OPACITY, HIGHLIGHT_OPACITY } from '../pdf/markLayout';
-import { findStateImbalance, type StateImbalance } from './graphicsState';
 import { GRAPHICS_STATES, drawMarks, type NumberedMark } from './markAppearance';
 import { compareMarks, numberMarks } from './numbering';
 import { openForExport } from './original';
+import { settleContent } from './pageContent';
+import { readContents, readRotation, readVisibleBox } from './pageStructure';
 import type { ExportMark } from './types';
-
-/** Page size PDF readers fall back to when a page does not declare a usable one. */
-const LETTER: PageBox = [0, 0, 612, 792];
-
-function readBox(page: PDFPage, name: 'MediaBox' | 'CropBox'): PageBox | null {
-  const { node } = page;
-  const array = node.context.lookup(node.getInheritableAttribute(PDFName.of(name)));
-  if (!(array instanceof PDFArray) || array.size() !== 4) return null;
-  const values = array.asArray().map((item) => node.context.lookup(item));
-  if (!values.every((value) => value instanceof PDFNumber)) return null;
-  const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = values.map((value) => value.asNumber());
-  const box: PageBox = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
-  return box[2] > box[0] && box[3] > box[1] ? box : null;
-}
-
-function readRotation(page: PDFPage): number {
-  const value = page.node.context.lookup(page.node.getInheritableAttribute(PDFName.of('Rotate')));
-  return value instanceof PDFNumber ? normalizeRotation(value.asNumber()) : 0;
-}
-
-function readContents(page: PDFPage): PDFObject[] {
-  const entry = page.node.get(PDFName.of('Contents'));
-  const contents = page.node.context.lookup(entry);
-  if (contents instanceof PDFArray) return contents.asArray();
-  return entry && contents instanceof PDFStream ? [entry] : [];
-}
-
-/** Joins the page's content streams as a reader would, with white space in between. */
-function decodeContents(context: PDFContext, contents: readonly PDFObject[]): Uint8Array {
-  const parts = contents
-    .map((item) => context.lookup(item))
-    .filter((stream) => stream instanceof PDFRawStream)
-    .map((stream) => decodePDFRawStream(stream).decode());
-  const joined = new Uint8Array(parts.reduce((size, part) => size + part.length + 1, 0)).fill(0x20);
-  let offset = 0;
-  for (const part of parts) {
-    joined.set(part, offset);
-    offset += part.length + 1;
-  }
-  return joined;
-}
-
-function measureImbalance(context: PDFContext, contents: readonly PDFObject[]): StateImbalance {
-  try {
-    return findStateImbalance(decodeContents(context, contents));
-  } catch (error) {
-    // Damaged content that readers skip over cannot be measured. Assuming it is balanced
-    // is right for nearly all files, and refusing the export would help nobody.
-    console.warn('Page content could not be decoded; assuming balanced graphics state', error);
-    return { missingSaves: 0, missingRestores: 0 };
-  }
-}
 
 /** Copies a dictionary so that additions stay on this page even if other pages share it. */
 function copyOf(context: PDFContext, source: PDFObject | undefined): PDFDict {
@@ -88,7 +26,7 @@ function copyOf(context: PDFContext, source: PDFObject | undefined): PDFDict {
 function addMarksToPage(pdf: PDFDocument, page: PDFPage, marks: readonly NumberedMark[]): void {
   const { context } = pdf;
   const { node } = page;
-  const box = visiblePageBox(readBox(page, 'MediaBox') ?? LETTER, readBox(page, 'CropBox'));
+  const box = readVisibleBox(page);
 
   // A form object brings its own resources, so the page's need only one new entry.
   const appearance = context.register(
@@ -111,17 +49,11 @@ function addMarksToPage(pdf: PDFDocument, page: PDFPage, marks: readonly Numbere
   resources.set(PDFName.XObject, xObjects);
   node.set(PDFName.Resources, resources);
 
-  const contents = readContents(page);
-  const { missingSaves, missingRestores } = measureImbalance(context, contents);
-  const before = context.contentStream(Array.from({ length: missingSaves + 1 }, pushGraphicsState));
-  const after = context.contentStream([
-    ...Array.from({ length: missingRestores + 1 }, popGraphicsState),
-    // An artifact is skipped by screen readers, which find the comments in the report instead.
-    beginMarkedContent('Artifact'),
-    drawObject(name),
-    endMarkedContent(),
-  ]);
-  node.set(PDFName.Contents, context.obj([context.register(before), ...contents, context.register(after)]));
+  const { streams, closing } = settleContent(context, readContents(page));
+  const before = context.register(context.flateStream('q\n'));
+  // An artifact is skipped by screen readers, which find the comments in the report instead.
+  const after = context.register(context.flateStream(`${closing}Q\n/Artifact BMC\n${name.toString()} Do\nEMC\n`));
+  node.set(PDFName.Contents, context.obj([before, ...streams, after]));
 }
 
 /**
