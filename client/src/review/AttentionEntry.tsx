@@ -17,6 +17,8 @@ interface AttentionEntryProps {
   readonly markNumber: number | null;
   readonly document: AttentionDocument;
   readonly viewer: Pick<Viewer, 'userId'>;
+  /** The page being read, which needs no button that leads to it. */
+  readonly currentPage: number;
   readonly onGoToPage: (pageIndex: number) => void;
   /** Called after a decision, with the new mark if there is one. */
   readonly onSettled: (newMarkId: string | null) => void;
@@ -29,6 +31,7 @@ export function AttentionEntry({
   markNumber,
   document,
   viewer,
+  currentPage,
   onGoToPage,
   onSettled,
 }: AttentionEntryProps) {
@@ -75,7 +78,7 @@ export function AttentionEntry({
     <li className={styles.entry} data-op-id={op.opId} aria-labelledby={`${id}-heading`}>
       <div className={styles.entryHeading}>
         <h4 id={`${id}-heading`}>{heading}</h4>
-        {pageIndex !== null && (
+        {pageIndex !== null && pageIndex !== currentPage && (
           <Button size="small" variant="quiet" onClick={() => onGoToPage(pageIndex)}>
             Go to page {pageIndex + 1}
           </Button>
@@ -109,7 +112,7 @@ export function AttentionEntry({
       <ul className={styles.choices} aria-label="Choices">
         {choices.map(({ option, label, consequence }) => (
           <li key={option}>
-            <Button disabled={isSettling} aria-describedby={`${id}-${option}`} onClick={() => void settle(option)}>
+            <Button busy={isSettling} aria-describedby={`${id}-${option}`} onClick={() => void settle(option)}>
               {label}
             </Button>
             <p id={`${id}-${option}`}>{consequence}</p>

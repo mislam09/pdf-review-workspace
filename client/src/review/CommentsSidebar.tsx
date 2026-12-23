@@ -87,6 +87,7 @@ export function CommentsSidebar(props: CommentsSidebarProps) {
             review={review}
             isRequested={props.isAttentionRequested}
             onShown={props.onAttentionShown}
+            currentPage={pageIndex}
             onGoToPage={onGoToPage}
             onSelectMark={props.onSelectMark}
             onEmpty={focusHeading}

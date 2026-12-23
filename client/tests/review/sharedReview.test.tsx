@@ -5,7 +5,7 @@ import { Device } from '../sync/support/device';
 import { FakeServer, type ServerUser } from '../sync/support/fakeServer';
 import { installBrowserFeatures } from './support/browserFeatures';
 import { documentText, opening } from './support/engineStandIn';
-import { showWorkspace, threads, threadWith } from './support/workspace';
+import { pageNumber, showWorkspace, threads, threadWith } from './support/workspace';
 
 vi.mock('../../src/pdf/engine', () => import('./support/engineStandIn'));
 vi.mock('../../src/pdf/PdfPageView', () => import('./support/pageViewStandIn'));
@@ -246,6 +246,18 @@ describe('changes that need attention', () => {
     await waitFor(async () => expect(await bobs.attention()).toEqual([]));
     await sync(bobs);
     expect(server.document(documentId).annotations.get(id)?.body).toBe('Written here');
+  });
+
+  it('leads to the page of a change only from another page', async () => {
+    documentText.pages = ['First page', 'Second page'];
+    const { user } = await conflict();
+    const goToPage = () => screen.queryByRole('button', { name: 'Go to page 1' });
+    expect(goToPage()).toBeNull();
+    await user.click(button('Next page'));
+    await waitFor(() => expect(goToPage()).not.toBeNull());
+    await user.click(goToPage()!);
+    await waitFor(() => expect(pageNumber()).toBe(1));
+    expect(goToPage()).toBeNull();
   });
 
   it('restores my text as a new mark after the original was deleted', async () => {
