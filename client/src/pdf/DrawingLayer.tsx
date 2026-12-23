@@ -1,5 +1,5 @@
 import type { PageViewport } from 'pdfjs-dist';
-import { useEffect, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { AnnotationColor, AnnotationShape, PdfPoint } from '../domain/model';
 import { clampToPage, cssPointToPdf, cssRectToQuad, pdfPointToCss, rectFromCorners, type CssPoint } from './geometry';
 import { MARK_COLORS } from './markLayout';
@@ -58,6 +58,13 @@ export function DrawingLayer({
 }) {
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const isDragging = gesture?.input === 'pointer';
+  const crosshairAt = gesture?.input === 'keyboard' ? gesture.current : null;
+  const crosshairPath = useRef<SVGPathElement>(null);
+
+  // Nobody can place a mark at a spot they do not see. The view leaves room for the hint over the page.
+  useEffect(() => {
+    crosshairPath.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [crosshairAt, viewport]);
 
   useEffect(() => {
     if (!isDragging) return;
@@ -125,7 +132,9 @@ export function DrawingLayer({
       const next = cssPointToPdf(viewport, { x: x + arrow[0] * step, y: y + arrow[1] * step });
       setGesture({ input: 'keyboard', anchor: gesture?.anchor ?? null, current: gesture ? next : current });
     } else if (event.key === 'Enter' || event.key === ' ') {
-      if (!gesture) {
+      if (event.repeat) {
+        // A key that is held down led here from the tools and must not go on to place a mark.
+      } else if (!gesture) {
         setGesture({ input: 'keyboard', anchor: null, current });
       } else if (tool === 'note') {
         placeNote(current);
@@ -145,12 +154,13 @@ export function DrawingLayer({
   };
 
   const preview = tool === 'area' && gesture?.anchor ? rectBetween(gesture.anchor, gesture.current) : null;
-  const crosshair = gesture?.input === 'keyboard' ? pdfPointToCss(viewport, gesture.current) : null;
+  const crosshair = crosshairAt && pdfPointToCss(viewport, crosshairAt);
   return (
     <div
       className={styles.drawing}
       data-testid="drawing-layer"
       data-tool={tool}
+      data-crosshair={crosshair !== null}
       role="application"
       tabIndex={0}
       aria-label={`Page ${pageNumber}. ${INSTRUCTIONS[tool]}`}
@@ -176,6 +186,7 @@ export function DrawingLayer({
           )}
           {crosshair && (
             <path
+              ref={crosshairPath}
               data-testid="crosshair"
               className={styles.crosshair}
               d={`M${crosshair.x - 12} ${crosshair.y}h24M${crosshair.x} ${crosshair.y - 12}v24`}

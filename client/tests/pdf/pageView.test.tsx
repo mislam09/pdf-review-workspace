@@ -138,6 +138,9 @@ describe('mark overlay', () => {
 });
 
 describe('drawing layer', () => {
+  // jsdom has no layout, so there is nothing to scroll.
+  beforeEach(() => void Object.assign(Element.prototype, { scrollIntoView: vi.fn() }));
+
   async function setUp(tool: 'area' | 'note', isOverPin = false) {
     const handlers = { onDraw: vi.fn(), onClickPage: vi.fn() };
     const layerAt = async (zoom: number) => {
@@ -230,6 +233,16 @@ describe('drawing layer', () => {
     second.pointer('pointerUp', 200, 300);
     expect(second.onDraw).not.toHaveBeenCalled();
     expect(second.onClickPage).toHaveBeenCalledOnce();
+  });
+
+  it('does not place anything while a key is held down', async () => {
+    const { layer, onDraw } = await setUp('note');
+    layer.focus();
+    for (const repeat of [true, true, false, true, true]) fireEvent.keyDown(layer, { key: 'Enter', repeat });
+    expect(screen.getByTestId('crosshair')).toBeDefined();
+    expect(onDraw).not.toHaveBeenCalled();
+    fireEvent.keyDown(layer, { key: 'Enter' });
+    expect(onDraw).toHaveBeenCalledOnce();
   });
 
   it('can be used with the keyboard alone', async () => {

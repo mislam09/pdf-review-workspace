@@ -24,7 +24,7 @@ interface MarkToolsProps {
   readonly onToolChange: (tool: ReviewTool) => void;
   readonly onColorChange: (color: AnnotationColor) => void;
   readonly onHighlightSelection: () => void;
-  /** Moves the keyboard from the chosen tool to the page. */
+  /** Moves the keyboard from the chosen tool or color to the page. */
   readonly onEnterPage: () => void;
 }
 
@@ -37,18 +37,18 @@ export function MarkTools({
   onHighlightSelection,
   onEnterPage,
 }: MarkToolsProps) {
-  const colors = <ColorChoice color={color} onChange={onColorChange} />;
+  const enterPage = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    onEnterPage();
+  };
   return (
     <div className={styles.tools}>
       <RadioGroup
         label="Tool"
         value={tool}
         onChange={onToolChange}
-        onKeyDown={(event: KeyboardEvent) => {
-          if (event.key !== 'Enter') return;
-          event.preventDefault();
-          onEnterPage();
-        }}
+        onKeyDown={enterPage}
         options={TOOLS.map(({ value, label, text, icon: Icon }) => ({
           value,
           label,
@@ -70,10 +70,19 @@ export function MarkTools({
             </Button>
           )}
         >
-          {() => colors}
+          {(close) => (
+            <ColorChoice
+              color={color}
+              onChange={onColorChange}
+              onKeyDown={(event) => {
+                enterPage(event);
+                if (event.key === 'Enter') close();
+              }}
+            />
+          )}
         </Popover>
       ) : (
-        colors
+        <ColorChoice color={color} onChange={onColorChange} onKeyDown={enterPage} />
       )}
       <Button
         icon={TextSelect}
@@ -92,13 +101,22 @@ export function MarkTools({
   );
 }
 
-function ColorChoice({ color, onChange }: { color: AnnotationColor; onChange: (color: AnnotationColor) => void }) {
+function ColorChoice({
+  color,
+  onChange,
+  onKeyDown,
+}: {
+  color: AnnotationColor;
+  onChange: (color: AnnotationColor) => void;
+  onKeyDown: (event: KeyboardEvent) => void;
+}) {
   return (
     <RadioGroup
       label="Color"
       className={styles.colors}
       value={color}
       onChange={onChange}
+      onKeyDown={onKeyDown}
       options={ANNOTATION_COLORS.map((value) => ({
         value,
         label: MARK_COLORS[value].label,

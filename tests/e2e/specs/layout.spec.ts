@@ -138,6 +138,54 @@ test('E14 a mark can be made, discussed and removed with the keyboard alone', as
   await expect(viewer.paper).toBeVisible();
 });
 
+for (const [name, width, height, zoomIn] of [
+  ['a low window', 1366, 650, 0],
+  ['a small window', 800, 600, 0],
+  ['a large zoom', 1440, 900, 4],
+] as const) {
+  test(`E14 the crosshair is never hidden, in ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await openPdf(page, SHARED_FILE);
+    for (let steps = 0; steps < zoomIn; steps += 1) await page.getByRole('button', { name: 'Zoom in' }).click();
+    const hint = page.getByText('Keyboard: Enter until').locator('xpath=ancestor::div[1]');
+    /** This share of the crosshair can be seen, and the hint does not lie over it. */
+    const expectClear = async (ratio: number) => {
+      await expect(page.getByTestId('crosshair')).toBeInViewport({ ratio });
+      const [cross, box] = await Promise.all([page.getByTestId('crosshair').boundingBox(), hint.boundingBox()]);
+      if (!cross || !box) throw new Error('The crosshair and the hint are both expected');
+      const isApart = cross.y + cross.height <= box.y || cross.x + cross.width <= box.x || cross.x >= box.x + box.width;
+      expect(isApart, `crosshair at ${cross.y}, hint from ${box.y}`).toBe(true);
+    };
+
+    await page.getByRole('radio', { name: 'Select' }).focus();
+    for (let steps = 0; steps < 3; steps += 1) await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('radio', { name: 'Add note' })).toBeChecked();
+    // Whoever also chooses a color goes on to the page from there.
+    await page.keyboard.press('Tab');
+    if (width < 900) await page.keyboard.press('Enter');
+    if (width < 900) await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('radio', { name: 'Green' })).toBeChecked();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('drawing-layer')).toBeFocused();
+    await expect(page.getByRole('radio', { name: 'Green' })).toHaveCount(width < 900 ? 0 : 1);
+
+    await page.keyboard.press('Enter');
+    await expectClear(1);
+    const bottom = () => page.getByTestId('crosshair').evaluate((cross) => {
+      const [box, layer] = [cross.getBoundingClientRect(), cross.closest('[data-tool]')!.getBoundingClientRect()];
+      return layer.bottom - (box.top + box.height / 2);
+    });
+    for (let steps = 0; steps < 400 && (await bottom()) > 1; steps += 1) await page.keyboard.press('ArrowDown');
+    expect(await bottom()).toBeLessThanOrEqual(1);
+    // Half of it lies outside the page by now.
+    await expectClear(0.4);
+    await page.keyboard.press('Enter');
+    await expect(page.getByLabel('Comment', { exact: true })).toBeFocused();
+  });
+}
+
 /** The element with the focus, and whether something in the accent color shows that it has it. */
 function describeFocus(): { name: string; isShown: boolean } {
   const element = document.activeElement ?? document.body;

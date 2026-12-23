@@ -21,8 +21,25 @@
   box-shadow: none;
 }
 
+/* The hint of a tool lies over the lower edge of the view. While the keyboard moves the crosshair, there
+   is room to scroll it clear of the hint, also at the end of the page. The page itself stays in place. */
+.scroller:has([data-crosshair='true']) {
+  --hint-room: 160px;
+  scroll-padding: var(--s4) var(--s4) min(var(--hint-room), 50%);
+}
+
+.scroller:has([data-crosshair='true']) .sheet::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 1px;
+  height: var(--hint-room);
+}
+
 /* Automatic margins center the page and, unlike centering, leave all of a larger one reachable. */
 .sheet {
+  position: relative;
   flex: none;
   margin: auto;
   box-shadow: var(--shadow-page);
