@@ -31,7 +31,11 @@ public static class DatabaseSetup
         // The factory also registers AppDbContext itself, one instance per request.
         return services.AddDbContextFactory<AppDbContext>(options => options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("schema_migrations"))
-            // AppDbContext leaves out Identity's e-mail columns on purpose; EF would warn about it on every start.
-            .ConfigureWarnings(warnings => warnings.Ignore(CoreEventId.MappedPropertyIgnoredWarning)));
+            .ConfigureWarnings(warnings => warnings
+                // AppDbContext leaves out Identity's e-mail columns on purpose; EF would warn about it on every start.
+                .Ignore(CoreEventId.MappedPropertyIgnoredWarning)
+                // Also happens whenever someone closes a page during a change. A failure that matters reaches
+                // ProblemExceptionHandler, which logs it together with its cause.
+                .Log((RelationalEventId.TransactionError, LogLevel.Debug))));
     }
 }
