@@ -39,6 +39,14 @@ test('E15 the static edition reviews and exports from a repository path, also of
     'https://github.com/mislam09/pdf-review-workspace/blob/main/docs/deployment.md',
   );
 
+  // Link previews and the installation dialog must not promise what only the server edition can do.
+  const description = 'Read, annotate and review PDF documents on this device.';
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description);
+  expect(await page.evaluate(async () => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    return link && ((await (await fetch(link.href)).json()) as { description: string }).description;
+  })).toBe(description);
+
   const viewer = await openPdf(page, 'text-mixed-sizes.pdf');
   await expect(page.getByRole('button', { name: /share/i })).toHaveCount(0);
   const fixture = fixturePage(fixtures['text-mixed-sizes.pdf'], 0);

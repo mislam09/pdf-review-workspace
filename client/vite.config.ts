@@ -50,8 +50,19 @@ function licenseNotices(): Plugin {
   };
 }
 
+/** Search engines and link previews show this text, so it promises only what the edition can do. */
+function pageDescription(content: string): Plugin {
+  return {
+    name: 'page-description',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'description', content }, injectTo: 'head' }],
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const localEdition = mode === 'local-edition';
+  const description = localEdition
+    ? 'Read, annotate and review PDF documents on this device.'
+    : 'Read, annotate and review PDF documents on this device or with invited reviewers.';
   const base = process.env.BASE_PATH ?? (localEdition ? '/pdf-review-workspace/' : '/');
   const api = process.env.API_ORIGIN ?? 'http://localhost:5080';
   return {
@@ -76,13 +87,14 @@ export default defineConfig(({ mode }) => {
       react(),
       pdfjsAssets(),
       licenseNotices(),
+      pageDescription(description),
       VitePWA({
         registerType: 'prompt',
         injectRegister: false,
         manifest: {
           name: 'PDF Review Workspace',
           short_name: 'PDF Review',
-          description: 'Read, annotate and review PDF documents on this device or with invited reviewers.',
+          description,
           id: base,
           start_url: base,
           scope: base,
