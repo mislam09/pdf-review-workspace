@@ -2,6 +2,8 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  /* Below this the page and the comments would vanish between the bars, for example at a high zoom. */
+  min-height: 320px;
   background: var(--canvas);
 }
 
@@ -15,4 +17,10 @@
 
 .notices:empty {
   display: none;
+}
+
+@media (max-width: 599px) {
+  .workspace {
+    min-height: 480px;
+  }
 }

@@ -64,10 +64,21 @@ export function AccessDialog({ document, onClose }: { readonly document: Documen
       {/* Names and invitations are for the signed-in person only, so they leave the screen with the session. */}
       {access && !isExpired && (
         <>
-          {isOwner && <InviteForm documentId={document.id} link={shownLink} onCreated={showLink} />}
-          <MemberList documentId={document.id} members={access.members} canRemove={isOwner} onRemoved={reload} />
+          {isOwner && <InviteForm documentId={document.id} canChange={canAsk} link={shownLink} onCreated={showLink} />}
+          <MemberList
+            documentId={document.id}
+            members={access.members}
+            isOwner={isOwner}
+            canChange={canAsk}
+            onRemoved={reload}
+          />
           {isOwner && (
-            <InvitationList documentId={document.id} invitations={access.invitations} onChanged={reload} />
+            <InvitationList
+              documentId={document.id}
+              invitations={access.invitations}
+              canChange={canAsk}
+              onChanged={reload}
+            />
           )}
         </>
       )}

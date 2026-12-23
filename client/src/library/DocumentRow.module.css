@@ -76,7 +76,6 @@
 
 .facts {
   display: contents;
-  white-space: nowrap;
 }
 
 .facts small {
@@ -125,10 +124,10 @@
 }
 
 /* Wide enough for columns: every pair of facts becomes one. */
-@media (min-width: 761px) {
+@media (min-width: 47.5625em) {
   .row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 80px 136px 128px 32px;
+    grid-template-columns: minmax(0, 1fr) 5rem 8.5rem 8rem 32px;
     gap: 0 var(--s5);
     padding: 10px var(--s3) 10px var(--s4);
   }
@@ -141,6 +140,7 @@
     display: block;
     color: var(--ink);
     font-size: var(--text-m);
+    white-space: nowrap;
   }
 
   .facts > * {

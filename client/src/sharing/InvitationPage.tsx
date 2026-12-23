@@ -15,6 +15,7 @@ import type { AccountContext } from '../storage/profileStore';
 import { Button } from '../ui/Button';
 import { formatDateTime } from '../ui/format';
 import { Notice } from '../ui/Notice';
+import { useKeptFocus } from '../ui/useKeptFocus';
 import styles from './InvitationPage.module.css';
 
 /**
@@ -28,6 +29,7 @@ export function InvitationPage({ linkToken }: { readonly linkToken: string | nul
   if (linkToken !== null && linkToken !== token) setToken(linkToken);
   useEffect(() => hideInvitationToken(), [linkToken]);
   usePageTitle('Invitation');
+  useKeptFocus();
 
   return (
     <PageFrame>
@@ -171,7 +173,7 @@ function InvitationDetails({ token, account, library }: InvitationDetailsProps) 
         </>
       ) : (
         <div className={styles.actions}>
-          <Button variant="primary" onClick={() => void accept()} disabled={isAccepting}>
+          <Button variant="primary" onClick={() => void accept()} busy={isAccepting}>
             Accept invitation
           </Button>
         </div>

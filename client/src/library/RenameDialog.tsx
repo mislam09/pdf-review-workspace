@@ -1,6 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useServices } from '../app/services';
-import { useInitialFocus } from '../app/useInitialFocus';
 import { LIMITS } from '../domain/model';
 import type { ProfileStore } from '../storage/profileStore';
 import type { DocumentRecord } from '../storage/records';
@@ -20,7 +19,7 @@ export function RenameDialog({ store, document, onClose }: RenameDialogProps) {
   const [title, setTitle] = useState(document.title);
   const [problem, setProblem] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const fields = useInitialFocus<HTMLDivElement>();
+  const field = useRef<HTMLDivElement>(null);
   const isShared = document.mode === 'shared';
 
   async function save() {
@@ -33,6 +32,7 @@ export function RenameDialog({ store, document, onClose }: RenameDialogProps) {
     } catch (error) {
       setProblem(errorMessage(error));
       setIsSaving(false);
+      field.current?.querySelector('input')?.focus();
     }
   }
 
@@ -47,13 +47,13 @@ export function RenameDialog({ store, document, onClose }: RenameDialogProps) {
           <Button onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={isSaving}>
+          <Button type="submit" variant="primary" busy={isSaving}>
             Rename
           </Button>
         </>
       }
     >
-      <div ref={fields}>
+      <div ref={field}>
         <TextField
           label="Title"
           value={title}

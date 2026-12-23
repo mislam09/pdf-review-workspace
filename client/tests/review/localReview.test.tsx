@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { describeOpeningProblem } from '../../src/review/openingProblem';
 import { StorageError } from '../../src/storage/errors';
 import type { PublishRecord } from '../../src/storage/records';
@@ -118,6 +119,23 @@ describe('making marks', () => {
     textSelection.exists = true;
     await user.click(button('Highlight selection'));
     await waitFor(async () => expect(await storedMarks()).toMatchObject([{ kind: 'highlight' }]));
+  });
+
+  it('takes the news about a saved mark away after a while, but not from under the keyboard', async () => {
+    await showWorkspace(local);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    await user.click(tool('Highlight area'));
+    await user.click(await useToolOnPage());
+    await screen.findByText('Mark 1 saved on this device.');
+
+    act(() => button('Close message').focus());
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(document.activeElement).toBe(button('Close message'));
+    act(() => tool('Select').focus());
+    act(() => void vi.advanceTimersByTime(10_000));
+    expect(screen.queryByText('Mark 1 saved on this device.')).toBeNull();
   });
 
   it('returns to the Select tool with Escape', async () => {
@@ -374,6 +392,15 @@ describe('states of the document', () => {
     screen.getByRole('button', { name: 'Try again' }).click();
     await view;
     expect(pageNumber()).toBe(1);
+  });
+
+  it('says that the document is gone only if it stays gone', async () => {
+    await showWorkspace(local);
+    await act(() => local.store.removeLocalCopy(local.documentId));
+    await waitFor(() => expect(screen.queryByTestId('pdf-page')).toBeNull());
+    // At the end of an upload the document moves to a new place, and this would be read out for nothing.
+    expect(screen.queryByText('This document is not on this device')).toBeNull();
+    expect(await screen.findByText('This document is not on this device')).toBeDefined();
   });
 
   it('says what is wrong with a stored file, and never that it is there when it is not', () => {

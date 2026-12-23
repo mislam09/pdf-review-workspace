@@ -15,7 +15,8 @@
 }
 
 .text {
-  flex: 1 1 200px;
+  /* Below this width the actions move under the text instead of squeezing it. */
+  flex: 1 1 min(260px, calc(100% - 24px));
   min-width: 0;
   overflow-wrap: anywhere;
 }

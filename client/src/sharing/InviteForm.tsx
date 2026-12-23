@@ -24,11 +24,13 @@ export interface CreatedLink {
 
 interface InviteFormProps {
   readonly documentId: string;
+  /** Whether the server can be asked now. If not, the dialog says why. */
+  readonly canChange: boolean;
   readonly link: CreatedLink | null;
   readonly onCreated: (link: CreatedLink) => void;
 }
 
-export function InviteForm({ documentId, link, onCreated }: InviteFormProps) {
+export function InviteForm({ documentId, canChange, link, onCreated }: InviteFormProps) {
   const { online } = useServices();
   const roleId = useId();
   const [role, setRole] = useState<InvitedRole>('reviewer');
@@ -60,7 +62,7 @@ export function InviteForm({ documentId, link, onCreated }: InviteFormProps) {
             </option>
           ))}
         </select>
-        <Button onClick={() => void create()} disabled={isCreating}>
+        <Button onClick={() => void create()} busy={isCreating} disabled={!canChange}>
           Create invitation link
         </Button>
       </div>

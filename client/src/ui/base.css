@@ -80,6 +80,13 @@ a {
   border: 0;
 }
 
+@media (forced-colors: active) {
+  /* Unlike text, icons would keep the colors of the light theme. */
+  svg {
+    color: inherit !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Copy } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { TextField } from '../ui/Field';
@@ -11,11 +11,16 @@ interface CopyFieldProps {
   readonly hint: string;
 }
 
-/** A text to pass on. If the browser refuses access to the clipboard, the text is selected for copying by hand. */
+/**
+ * A text to pass on. It takes the focus, because it appears as the answer to an action.
+ * If the browser refuses access to the clipboard, the text is selected for copying by hand.
+ */
 export function CopyField({ label, value, copyLabel, hint }: CopyFieldProps) {
   const root = useRef<HTMLDivElement>(null);
   const hintId = useId();
   const [result, setResult] = useState('');
+
+  useEffect(() => root.current?.querySelector('input')?.focus(), []);
 
   async function copy() {
     try {

@@ -88,7 +88,7 @@ export function ExportDialog({ store, documentId, onClose }: ExportDialogProps) 
           <Button onClick={onClose} disabled={isExporting}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" icon={Download} disabled={!review || isExporting}>
+          <Button type="submit" variant="primary" icon={Download} busy={isExporting} disabled={!review}>
             {isExporting ? 'Exporting' : 'Export'}
           </Button>
         </>

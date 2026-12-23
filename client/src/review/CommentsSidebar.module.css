@@ -10,9 +10,11 @@
 .header {
   display: flex;
   flex: none;
+  /* Large text needs a second row. */
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2);
-  height: 44px;
+  gap: 0 var(--s2);
+  min-height: 44px;
   padding: 0 var(--s2) 0 var(--s4);
   border-bottom: 1px solid var(--line);
 }
@@ -38,6 +40,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* The heading with the page number stays in place and covers this much. */
+  scroll-padding-top: 30px;
 }
 
 .discarded {
@@ -56,7 +60,7 @@
 
 @media (max-width: 899px) {
   .header {
-    height: 48px;
+    min-height: 48px;
   }
 }
 
@@ -68,5 +72,11 @@
 
   .sidebar[data-composer-only] {
     overflow-y: auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .count {
+    color: inherit;
   }
 }

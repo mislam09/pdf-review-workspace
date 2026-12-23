@@ -24,6 +24,7 @@ interface AttentionListProps {
   /** The list was asked for from elsewhere. It then takes the focus, once. */
   readonly isRequested: boolean;
   readonly onShown: () => void;
+  readonly currentPage: number;
   readonly onGoToPage: (pageIndex: number) => void;
   readonly onSelectMark: (markId: string, pageIndex: number) => void;
   /** Called when the last entry was settled and this list, which has the focus, goes away. */
@@ -35,6 +36,7 @@ export function AttentionList({
   review,
   isRequested,
   onShown,
+  currentPage,
   onGoToPage,
   onSelectMark,
   onEmpty,
@@ -83,6 +85,7 @@ export function AttentionList({
               markNumber={numberOf(item.op.parentId ?? item.op.entityId)}
               document={document}
               viewer={viewer}
+              currentPage={currentPage}
               onGoToPage={onGoToPage}
               onSettled={(newMarkId) => {
                 passFocusOn(attention.length === 1 && unsendable === 0);
