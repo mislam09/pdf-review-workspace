@@ -160,10 +160,13 @@ This replaces the running version. Accounts and documents are kept, because Dock
 the folder. From now on, use the new folder. Keep the old one for its `backups/` and in case you want
 to go back.
 
-Changes to the database are applied when the new version starts. The only way back is to restore the
-backup with the version that made it. Get that version first: with Git, for example with
-`git checkout v1.0.0`; otherwise go to the old folder. Then build it again and restore the backup, which
-deletes everything that was added since:
+To go back, get the old version first: with Git, for example with `git checkout v1.0.0`; otherwise go to
+the old folder. What comes next depends on the database. Changes to it are applied when a new version
+starts, and the release notes say whether there are any.
+
+- **Database unchanged:** run `docker compose up --detach --build --wait` as before. All data stays.
+- **Database changed:** the old version cannot use the new database, so the backup is the only way back.
+  Everything that was added since is deleted. Use the name of your own archive:
 
 ```bash
 docker compose build
