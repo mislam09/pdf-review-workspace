@@ -115,6 +115,17 @@ describe('the owner of a shared document', () => {
     expect([link.selectionStart, link.selectionEnd]).toEqual([0, link.value.length]);
   });
 
+  it('leads the keyboard on to what an action has changed', async () => {
+    const dialog = await openShareDialog(await TestBrowser.create(server, ana), documentId);
+    await user.click(await within(dialog).findByRole('button', { name: 'Create invitation link' }));
+    expect(document.activeElement).toBe(await within(dialog).findByLabelText('Invitation link'));
+
+    const remove = within(dialog).getByRole('button', { name: 'Remove access for Ben' });
+    await user.click(remove);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement).toBe(remove);
+  });
+
   it('revokes an invitation, which also takes its link off the screen', async () => {
     const dialog = await openShareDialog(await TestBrowser.create(server, ana), documentId);
     await user.click(await within(dialog).findByRole('button', { name: 'Create invitation link' }));
@@ -162,6 +173,24 @@ describe('the owner of a shared document', () => {
     browser.network.offline = false;
     await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
     await within(dialog).findByText('Ben');
+  });
+
+  it('offers no change that needs the server while it cannot be reached', async () => {
+    const browser = await TestBrowser.create(server, ana);
+    const dialog = await openShareDialog(browser, documentId);
+    await user.click(await within(dialog).findByRole('button', { name: 'Create invitation link' }));
+    await within(dialog).findByRole('button', { name: 'Revoke' });
+    await user.click(within(dialog).getByRole('button', { name: 'Remove access for Ben' }));
+    const changes = ['Create invitation link', 'Revoke', 'Remove access for Ben', 'Remove access'].map((name) =>
+      within(dialog).getByRole<HTMLButtonElement>('button', { name }),
+    );
+    expect(changes.map((button) => button.disabled)).toEqual([false, false, false, false]);
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    onTestFinished(() => void vi.restoreAllMocks());
+    window.dispatchEvent(new Event('offline'));
+    await within(dialog).findByText(/^The server cannot be reached/);
+    expect(changes.map((button) => button.disabled)).toEqual([true, true, true, true]);
   });
 
   it('removes a person only after reading what that means', async () => {
