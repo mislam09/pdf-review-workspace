@@ -35,6 +35,14 @@ describe('importing', () => {
     expect(await local.getDocument(document.id)).toEqual(document);
   });
 
+  it('keeps characters that force a writing direction out of names and titles', async () => {
+    const { id, ...document } = await importPdf('content', '\u202e\u2066\u05d3\u05d5\u05d7\u200f report\u2069.pdf');
+    expect(document).toMatchObject({ title: '\u05d3\u05d5\u05d7\u200f report', originalName: '\u05d3\u05d5\u05d7\u200f report.pdf' });
+    await local.rename(id, '\u202dRenamed\u202c');
+    expect(await local.getDocument(id)).toMatchObject({ title: 'Renamed' });
+    await expect(local.rename(id, '\u202e ')).rejects.toMatchObject({ code: 'invalid' });
+  });
+
   it('keeps every import separate, whether the bytes or only the name are the same', async () => {
     const first = await importPdf('same', 'a.pdf');
     const second = await importPdf('same', 'a.pdf');
