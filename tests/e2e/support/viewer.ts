@@ -178,11 +178,11 @@ export class Viewer {
     await expect(thread.getByText(text, { exact: true })).toBeVisible();
   }
 
-  async deleteMark(id: string): Promise<void> {
+  /** `asks` is what the question says. There is one only where the work of other people or replies would be lost. */
+  async deleteMark(id: string, { asks }: { asks?: RegExp } = {}): Promise<void> {
     const thread = await this.openThread(id);
     await thread.getByRole('button', { name: 'Delete mark' }).click();
-    const confirmation = this.page.getByRole('dialog');
-    if (await confirmation.isVisible()) await confirmation.getByRole('button', { name: 'Delete' }).click();
+    if (asks) await this.page.getByRole('dialog', { description: asks }).getByRole('button', { name: 'Delete mark' }).click();
     await expect(this.thread(id)).toHaveCount(0);
   }
 

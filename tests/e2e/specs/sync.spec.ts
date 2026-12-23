@@ -34,6 +34,10 @@ test('E07 work done offline survives a reload and merges with what others did me
   await expect(sam.viewer.thread(offline)).toContainText('Written on the train');
   await sam.viewer.expectState('offline');
   expect((await outbox(sam.page)).map(({ state }) => state)).not.toContain('acked');
+  for (const id of [offline, shared]) await expect(sam.viewer.thread(id)).toContainText('Not synchronized');
+  await sam.viewer.status.getByRole('button').click();
+  await expect(sam.page.getByText(/[1-9] changes saved on this device will be sent later/)).toBeVisible();
+  await sam.page.keyboard.press('Escape');
 
   const online = await alex.viewer.addNote(firstPage(), [450, 300], 'Meanwhile at the desk');
   await alex.viewer.expectState('current');
@@ -44,6 +48,7 @@ test('E07 work done offline survives a reload and merges with what others did me
   const { marks } = await serverReview(documentId);
   expect(marks.map(({ body }) => body).sort()).toEqual(['Meanwhile at the desk', 'Second thought', 'Written on the train']);
   expect(await outbox(sam.page)).toEqual([]);
+  await expect(sam.page.getByText('Not synchronized')).toHaveCount(0);
 });
 
 test('E08 competing edits are both kept until the author decides', async ({ browser }) => {
@@ -80,6 +85,26 @@ test('E08 competing edits are both kept until the author decides', async ({ brow
   expect((await serverReview(documentId)).marks[0]?.body).toBe('Laptop wording 2');
 });
 
+test('E08 a mark that was changed meanwhile is not deleted without asking again', async ({ browser }) => {
+  const { alex, sam, documentId } = await shareDocument(browser);
+  const mark = await sam.viewer.addNote(firstPage(), [300, 420], 'Not needed any more');
+  await sam.viewer.expectState('current');
+  const laptop = await secondDevice(browser, sam, documentId);
+  await laptop.context.setOffline(true);
+  await laptop.viewer.expectState('offline');
+  await laptop.viewer.deleteMark(mark);
+  await sam.viewer.comment(mark, 'Needed after all');
+  await sam.viewer.expectState('current');
+
+  await laptop.context.setOffline(false);
+  await laptop.viewer.expectState('attention');
+  await expect(laptop.viewer.attention).toContainText('Needed after all');
+  expect((await serverReview(documentId)).marks.map(({ body }) => body)).toEqual(['Needed after all']);
+  await laptop.viewer.attention.getByRole('button', { name: 'Keep the server version' }).click();
+  await expect(laptop.viewer.thread(mark)).toContainText('Needed after all');
+  await expectConverged(documentId, [alex, sam, laptop]);
+});
+
 test('E08 an old edit never brings a deleted mark back', async ({ browser }) => {
   const { alex, sam, documentId } = await shareDocument(browser);
   const mark = await sam.viewer.addNote(firstPage(), [300, 420], 'To be deleted');
@@ -89,7 +114,7 @@ test('E08 an old edit never brings a deleted mark back', async ({ browser }) => 
   await sam.context.setOffline(true);
   await sam.viewer.expectState('offline');
   await sam.viewer.comment(mark, 'Edited too late');
-  await alex.viewer.deleteMark(mark);
+  await alex.viewer.deleteMark(mark, { asks: /also deletes the comment by Sam/ });
   await alex.viewer.expectState('current');
   await sam.context.setOffline(false);
   await sam.viewer.expectState('attention');
@@ -103,13 +128,23 @@ test('E08 an old edit never brings a deleted mark back', async ({ browser }) => 
   const { marks } = await serverReview(documentId);
   expect(marks.map(({ body }) => body)).toEqual(['Edited too late']);
   expect(marks[0]?.id).not.toBe(mark);
-  expect(await countRows('annotations', `id = '${mark}' and deleted`)).toBe(1);
+  // Nor does an edit that is sent without the application, with the revision before or after the deletion.
+  for (const revision of [1, 2]) {
+    const edit = await sam.api.operation(documentId, 'annotation.update', mark, revision, { color: 'blue', body: 'Back again' });
+    expect(edit.body.results?.[0]?.status).toBe('conflict');
+  }
+  expect(await countRows('annotations', `id = '${mark}' and deleted and body = ''`)).toBe(1);
+  expect((await serverReview(documentId)).marks).toEqual(marks);
 });
 
 test('E09 a mark whose confirmation was lost is stored exactly once', async ({ browser }) => {
   const proxy = await FaultProxy.start();
   try {
     const { alex, sam, documentId } = await shareDocument(browser, { samUrl: proxy.url });
+    const sent: unknown[] = [];
+    sam.page.on('request', (request) => {
+      if (operations({ method: request.method(), url: request.url() })) sent.push(request.postDataJSON());
+    });
     proxy.dropNextResponse(operations, { thenRefuse: true });
     const mark = await sam.viewer.addNote(firstPage(), [300, 420], 'Sent once, confirmed later');
     await expect.poll(() => proxy.exchanges.filter(({ dropped }) => dropped).length).toBe(1);
@@ -127,6 +162,10 @@ test('E09 a mark whose confirmation was lost is stored exactly once', async ({ b
     expect(await countRows('changes', `document_id = '${documentId}'`)).toBe(1);
     expect(await countRows('operation_receipts', `document_id = '${documentId}' and op_id = '${waiting?.opId}'`)).toBe(1);
     expect((await serverReview(documentId)).marks[0]).toMatchObject({ id: mark, revision: 1 });
+    // Every attempt carried the same operation, with its ID and its content.
+    expect(sent.length).toBeGreaterThanOrEqual(2);
+    expect(sent[0]).toMatchObject({ operations: [{ opId: waiting?.opId, entityId: mark }] });
+    for (const attempt of sent) expect(attempt).toEqual(sent[0]);
   } finally {
     await proxy.close();
   }

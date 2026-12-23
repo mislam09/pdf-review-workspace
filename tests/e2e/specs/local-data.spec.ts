@@ -76,11 +76,17 @@ test('E13 pending changes are announced before they could be lost, and accounts 
   await expect.poll(async () => (await serverReview(documentId)).marks.length, { timeout: 45_000 }).toBe(1);
   await expect.poll(async () => (await outbox(sam.page)).length).toBe(0);
 
+  // With everything on the server there is no question. A document open in another tab is closed as well.
+  const secondTab = await sam.context.newPage();
+  await secondTab.goto(`/#/doc/${documentId}`);
+  await expect(secondTab.getByText('Not sent yet')).toBeVisible();
   await sam.page.getByRole('button', { name: 'Sam' }).click();
   await sam.page.getByRole('menuitem', { name: 'Sign out' }).click();
-  const confirmation = sam.page.getByRole('dialog');
-  if (await confirmation.isVisible()) await confirmation.getByRole('button', { name: 'Sign out' }).click();
   await expect(sam.page.getByRole('button', { name: 'Sign in' }).first()).toBeVisible();
+  await expect(sam.page.getByRole('dialog')).toHaveCount(0);
+  await expect(secondTab.getByRole('button', { name: 'Sign in' }).first()).toBeVisible();
+  await expect(secondTab.getByTestId('pdf-page')).toHaveCount(0);
+  await expect(secondTab.getByText('Not sent yet')).toHaveCount(0);
   const profiles = (rows: { profileId: string }[]) => rows.map(({ profileId }) => profileId);
   for (const table of ['documents', 'files', 'annotations', 'replies', 'outbox']) {
     expect(new Set(profiles(await readTable(sam.page, table))).size, table).toBeLessThanOrEqual(1);
@@ -104,6 +110,31 @@ test('E13 pending changes are announced before they could be lost, and accounts 
   const cached = await cachedUrls(sam.page);
   expect(cached.length).toBeGreaterThan(20);
   expect(cached.filter((path) => /^\/(api|hubs|health)\//.test(path))).toEqual([]);
+});
+
+test('E13 a local document is deleted with its file and marks, but only after a yes', async ({ page }) => {
+  await page.goto('/');
+  const kept = await openPdf(page, 'image-only.pdf');
+  await kept.addNote(firstPage(), [300, 420], 'Belongs to the other document');
+  await page.getByRole('link', { name: 'Library' }).click();
+  const viewer = await openPdf(page, SHARED_FILE);
+  const mark = await viewer.addNote(firstPage(), [300, 420], 'Only on this device');
+  await viewer.reply(mark, 'With a reply');
+  await page.getByRole('link', { name: 'Library' }).click();
+  const rows = async () =>
+    Promise.all(['documents', 'files', 'annotations', 'replies'].map(async (table) => (await readTable(page, table)).length));
+  expect(await rows()).toEqual([2, 2, 2, 1]);
+
+  const question = page.getByRole('dialog');
+  await openActions(page, 'text-mixed-sizes');
+  await page.getByRole('menuitem', { name: 'Remove from this device' }).click();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  expect(await rows()).toEqual([2, 2, 2, 1]);
+  await openActions(page, 'text-mixed-sizes');
+  await page.getByRole('menuitem', { name: 'Remove from this device' }).click();
+  await question.getByRole('button', { name: 'Remove from this device' }).click();
+  await expect(page.getByRole('link', { name: 'text-mixed-sizes' })).toHaveCount(0);
+  expect(await rows()).toEqual([1, 1, 1, 0]);
 });
 
 test('E13 a signed-in person’s local documents are not uploaded without being asked', async ({ browser }) => {

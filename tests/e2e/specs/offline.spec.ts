@@ -6,6 +6,10 @@ import { waitForServiceWorker } from '../support/people';
 import { openPdf } from '../support/viewer';
 
 test('E03 after one online visit everything local works without a connection', async ({ page, context }) => {
+  const sent: string[] = [];
+  context.on('request', (request) => {
+    if (request.method() !== 'GET') sent.push(`${request.method()} ${request.url()}`);
+  });
   await page.goto('/');
   await waitForServiceWorker(page);
   await openPdf(page, 'text-mixed-sizes.pdf');
@@ -44,4 +48,5 @@ test('E03 after one online visit everything local works without a connection', a
   expect(sha256(original.bytes)).toBe(fixtures['rotated-cropped.pdf']?.sha256);
   await viewer.expectState('local');
   expect(answered).toEqual([]);
+  expect(sent).toEqual([]);
 });
