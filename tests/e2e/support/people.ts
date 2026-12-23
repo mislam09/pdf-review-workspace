@@ -65,6 +65,14 @@ export class Person {
     await this.fillAccountDialog('Sign in');
   }
 
+  /** Signs out in the account menu. Changes that were not sent yet would need another decision. */
+  async signOut(): Promise<void> {
+    await this.page.getByRole('button', { name: this.displayName, exact: true }).click();
+    await this.page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(this.page.getByRole('button', { name: this.displayName, exact: true })).toHaveCount(0);
+    await expect(this.page.getByRole('dialog')).toHaveCount(0);
+  }
+
   /** Publishes the open local document. The account must be signed in. */
   async publish(): Promise<string> {
     const localId = this.viewer.documentId;

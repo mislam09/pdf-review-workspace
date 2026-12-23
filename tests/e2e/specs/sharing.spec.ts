@@ -7,7 +7,7 @@ import { fixtures, sha256 } from '../support/pdf';
 import { Person } from '../support/people';
 import { expectConverged, firstPage, SHARED_FILE, shareDocument } from '../support/scenario';
 import { sql, storedFileHash } from '../support/stack';
-import { countRows, serverReview } from '../support/storage';
+import { countRows, readTable, serverReview } from '../support/storage';
 import { openPdf } from '../support/viewer';
 
 const note = (x: number, y: number, body: string) => ({
@@ -68,6 +68,26 @@ test('E05 publishing keeps existing marks, an invited reviewer gets in and nobod
   await expect(robin.page.getByText('Please confirm these three lines.')).toHaveCount(0);
   await expect(robin.page.getByTestId('pdf-page')).toHaveCount(0);
   for (const person of [alex, sam, robin]) expect(person.problems).toEqual([]);
+});
+
+test('E05 signing in at the address of a shared document opens it right there', async ({ browser }) => {
+  const { alex, sam, documentId } = await shareDocument(browser);
+  const mark = await alex.viewer.addNote(firstPage(), [300, 400], 'Read this before Friday');
+  await expect(sam.viewer.thread(mark)).toBeVisible();
+  await sam.page.getByRole('link', { name: 'Library' }).click();
+  await sam.signOut();
+  expect(await readTable(sam.page, 'documents')).toEqual([]);
+
+  await sam.page.goto(`/#/doc/${documentId}`);
+  await expect(sam.page.getByRole('heading', { name: 'This document is not on this device' })).toBeVisible();
+  await sam.signIn();
+  await sam.viewer.ready(1);
+  expect(sam.viewer.documentId).toBe(documentId);
+  await expect(sam.viewer.thread(mark)).toContainText('Read this before Friday');
+  await sam.viewer.reply(mark, 'Done');
+  await expectConverged(documentId, [alex, sam]);
+  expect((await serverReview(documentId)).replies.map(({ body }) => body)).toEqual(['Done']);
+  for (const person of [alex, sam]) expect(person.problems).toEqual([]);
 });
 
 test('E06 marks and replies made at the same time by two people all arrive exactly once', async ({ browser }) => {
