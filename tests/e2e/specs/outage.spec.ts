@@ -1,8 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { fixtures } from '../support/pdf';
+import type { Person } from '../support/people';
 import { expectConverged, firstPage, SHARED_FILE, shareDocument } from '../support/scenario';
-import { startApp, stopApp, storedFileHash } from '../support/stack';
-import { outbox, serverReview } from '../support/storage';
+import { backUp, restore, startApp, stopApp, storedFileHash } from '../support/stack';
+import { outbox, readTable, serverReview } from '../support/storage';
+
+/** Waiting for the next attempt would take up to half a minute. */
+async function retryNow(person: Person): Promise<void> {
+  if ((await person.viewer.status.getAttribute('data-state')) !== 'offline') return;
+  await person.viewer.status.getByRole('button').click();
+  await person.page.getByRole('button', { name: 'Retry now' }).click();
+  await person.page.keyboard.press('Escape');
+}
 
 test('E11 a server restart loses neither stored data, sessions nor drafts', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -23,13 +32,65 @@ test('E11 a server restart loses neither stored data, sessions nor drafts', asyn
 
   expect((await serverReview(documentId)).marks.find(({ id }) => id === before)).toEqual(stored.marks[0]);
   expect(await storedFileHash(documentId)).toBe(fixtures[SHARED_FILE]?.sha256);
-  await sam.viewer.status.click();
-  const retry = sam.page.getByRole('button', { name: 'Retry now' });
-  if (await retry.isVisible()) await retry.click();
+  await retryNow(sam);
   // Nobody signs in again: the keys that protect the session cookies outlive the container.
   await expectConverged(documentId, [alex, sam]);
   expect((await serverReview(documentId)).marks.map(({ body }) => body).sort()).toEqual([
     'Before the restart',
     'While the server was away, edited',
   ]);
+});
+
+test('E11 a browser that was ahead of a restored backup takes over its state and keeps unsent work', async ({ browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const { alex, sam, documentId } = await shareDocument(browser);
+  const kept = await alex.viewer.addNote(firstPage(), [450, 300], 'In the backup');
+  await alex.viewer.reply(kept, 'Reply in the backup');
+  await expectConverged(documentId, [alex, sam]);
+  const saved = await serverReview(documentId);
+  const archive = await backUp(testInfo.outputPath('backup'));
+
+  // Everybody goes on working, so both browsers know more than the backup does.
+  await alex.viewer.comment(kept, 'Changed after the backup');
+  const lost = await sam.viewer.addNote(firstPage(), [300, 420], 'Made after the backup');
+  await retryNow(alex);
+  await retryNow(sam);
+  await expectConverged(documentId, [alex, sam]);
+  await sam.context.setOffline(true);
+  await sam.viewer.expectState('offline');
+  await sam.viewer.comment(lost, 'Unsent wording for a mark the backup lacks');
+  await sam.viewer.reply(kept, 'Unsent reply');
+  const unsent = await sam.viewer.addNote(firstPage(), [200, 200], 'Unsent note');
+
+  await restore(archive);
+  expect(await serverReview(documentId)).toEqual(saved);
+
+  // A browser without unsent work simply shows what the server has now, without a reload.
+  await retryNow(alex);
+  await expectConverged(documentId, [alex]);
+  await expect(alex.viewer.thread(kept)).toContainText('In the backup');
+  await expect(alex.viewer.thread(lost)).toHaveCount(0);
+
+  // What was not sent yet arrives, or waits for a decision if the backup lacks what it belongs to.
+  await sam.context.setOffline(false);
+  await retryNow(sam);
+  await expect(sam.viewer.attention).toContainText('Unsent wording for a mark the backup lacks');
+  await expect(alex.viewer.thread(unsent)).toContainText('Unsent note');
+  await expect(alex.viewer.thread(kept)).toContainText('Unsent reply');
+  expect((await serverReview(documentId)).marks.map(({ id }) => id).sort()).toEqual([kept, unsent].sort());
+  await sam.viewer.attention.getByRole('button', { name: 'Restore as a new mark' }).click();
+  await expectConverged(documentId, [alex, sam]);
+
+  // New work travels as before, and nobody had to sign in again.
+  await alex.viewer.comment(kept, 'Changed after the restore');
+  await expect(sam.viewer.thread(kept)).toContainText('Changed after the restore');
+  await expectConverged(documentId, [alex, sam]);
+  const { marks, replies } = await serverReview(documentId);
+  expect(marks.map(({ body }) => body).sort()).toEqual([
+    'Changed after the restore',
+    'Unsent note',
+    'Unsent wording for a mark the backup lacks',
+  ]);
+  expect(replies.map(({ body }) => body).sort()).toEqual(['Reply in the backup', 'Unsent reply']);
+  expect(await readTable(sam.page, 'outbox')).toEqual([]);
 });
