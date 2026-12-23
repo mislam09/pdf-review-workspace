@@ -34,7 +34,9 @@ One page is shown at a time. In the toolbar you can go to another page, change t
 **Fit width** or **Fit page**. **Search in document** finds text on all pages. A scanned page is a
 picture and contains no text to search or select, but you can still mark areas and add notes.
 
-The tools in the toolbar are icons. Rest the pointer on one to see its name.
+In a wide window the tools in the toolbar have short names: **Text** and **Area** are the two highlight
+tools, and **Note** is **Add note**. In a smaller window they are icons. Rest the pointer on one to see
+its full name.
 
 ## Mark and comment
 
@@ -68,9 +70,8 @@ delete replies or the words of somebody else.
 Every mark is saved at once. Comments and replies are saved when you choose the button below the
 text field or press Ctrl+Enter (Cmd+Enter on a Mac).
 
-In a narrow window, for example on a phone, the tools are at the bottom with short names: **Text**
-and **Area** are the two highlight tools, and **Selection** is **Highlight selection**.
-**Comments** opens the list. On a touch screen, press and hold to select text, then choose
+In a narrow window, for example on a phone, the tools are at the bottom, also with short names.
+**Selection** is **Highlight selection**, and **Comments** opens the list. On a touch screen, press and hold to select text, then choose
 **Selection**.
 
 <img src="images/phone.png" alt="A page with marks in a narrow window, with the tools at the bottom" width="260">
@@ -83,7 +84,7 @@ and **Area** are the two highlight tools, and **Selection** is **Highlight selec
 - Press Enter to place a note, or to set the first corner of an area. Move to the opposite corner
   and press Enter again.
 - Escape cancels, and leaves the tool when there is nothing to cancel.
-- On the page, Page Up and Page Down turn the pages.
+- On the page, Page Up and Page Down turn the pages. Press Enter to use the tool on the new page.
 - Ctrl+F (Cmd+F on a Mac) goes to the search field.
 
 Highlighting text needs a pointer. With the keyboard you can mark the same place as an area.

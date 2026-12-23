@@ -40,8 +40,9 @@ export function Viewer({ zoom, pageRef, viewRef, onTurnPage, message, ref, ...pa
   const progress = useRef({ x: 0.5, y: 0 });
   const isTouch = useRef(false);
 
+  const drawingLayer = () => scroller.current?.querySelector<HTMLElement>('[role="application"]');
   useImperativeHandle(ref, () => ({
-    focus: () => (scroller.current?.querySelector<HTMLElement>('[role="application"]') ?? scroller.current)?.focus(),
+    focus: () => (drawingLayer() ?? scroller.current)?.focus(),
     revealSelectedMark: () => reveal(scroller.current?.querySelector('[data-mark-id][aria-pressed="true"]')),
   }));
 
@@ -81,6 +82,8 @@ export function Viewer({ zoom, pageRef, viewRef, onTurnPage, message, ref, ...pa
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const view = event.currentTarget;
+    // Leads back to a drawing tool after its page was turned. The hint for the tool begins with Enter.
+    if (event.key === 'Enter' && event.target === view) drawingLayer()?.focus();
     // The arrows keep scrolling a page that is wider than the view.
     const canScrollSideways = view.scrollWidth > view.clientWidth;
     const turnsForward = event.key === 'PageDown' || (event.key === 'ArrowRight' && !canScrollSideways);
