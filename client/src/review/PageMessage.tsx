@@ -1,12 +1,19 @@
 import type { ReviewTool } from '../pdf/PdfPageView';
 import { Button } from '../ui/Button';
 import { ToolHint } from './ToolHint';
-import type { ActionMessage } from './useActionMessage';
 import { ViewerMessage } from './ViewerMessage';
+
+/** Something to say about the last action on the page. */
+export type ActionMessage =
+  | { readonly kind: 'error'; readonly text: string }
+  | { readonly kind: 'hint'; readonly text: string }
+  | { readonly kind: 'saved'; readonly markId: string };
 
 interface PageMessageProps {
   readonly message: ActionMessage | null;
   readonly onClose: () => void;
+  /** The message has been on the page long enough. */
+  readonly onPassed: () => void;
   /** Number of the mark that was saved last, as long as it is the selected one. */
   readonly savedNumber: number | null;
   /** Opens the comment form for that mark; null where its thread is in view anyway. */
@@ -42,6 +49,7 @@ export function PageMessage(props: PageMessageProps) {
 function StatusMessage({
   message,
   onClose,
+  onPassed,
   savedNumber,
   onAddComment,
   onRestoreText,
@@ -68,7 +76,10 @@ function StatusMessage({
   if (savedNumber !== null) {
     return (
       <ViewerMessage
+        key={savedNumber}
         onClose={onClose}
+        // What offers something to do stays for as long as it takes.
+        onPassed={onAddComment ? undefined : onPassed}
         action={onAddComment && <Button size="small" onClick={onAddComment}>Add comment</Button>}
       >
         Mark {savedNumber} saved on this device.
