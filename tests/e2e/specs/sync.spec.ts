@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 import { FaultProxy } from '../support/fault-proxy';
 import { textItem } from '../support/geometry';
 import { Person, waitForServiceWorker } from '../support/people';
-import { expectConverged, firstPage, shareDocument } from '../support/scenario';
+import { expectConverged, firstPage, SHARED_FILE, shareDocument } from '../support/scenario';
 import { clientReview, countRows, outbox, serverReview } from '../support/storage';
+import { openPdf, Viewer } from '../support/viewer';
 
 const operations = (request: { method?: string; url?: string }) =>
   request.method === 'POST' && /\/operations$/.test(request.url ?? '');
@@ -78,6 +79,29 @@ test('E08 competing edits are both kept until the author decides', async ({ brow
   await laptop.viewer.attention.getByRole('button', { name: 'Use my version' }).click();
   await expectConverged(documentId, [alex, sam, laptop]);
   expect((await serverReview(documentId)).marks[0]?.body).toBe('Laptop wording 2');
+});
+
+test('E08 a text that another tab changed is shown before it can be replaced', async ({ page, context }) => {
+  await page.goto('/');
+  const viewer = await openPdf(page, SHARED_FILE);
+  const mark = await viewer.addNote(firstPage(), [300, 420], 'First wording');
+  const secondTab = await context.newPage();
+  await secondTab.goto(page.url());
+  const second = new Viewer(secondTab);
+  await second.ready(1);
+
+  const thread = await viewer.openThread(mark);
+  await thread.getByRole('button', { name: 'Edit comment' }).click();
+  const field = thread.getByLabel('Comment', { exact: true });
+  await field.fill('Wording of the first tab');
+  await second.comment(mark, 'Wording of the second tab');
+  await expect(thread.getByText('This text was changed in another place while you were writing.')).toBeVisible();
+  await expect(thread).toContainText('Wording of the second tab');
+  await expect(field).toHaveValue('Wording of the first tab');
+
+  await thread.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(second.thread(mark)).toContainText('Wording of the first tab');
+  await expect(second.thread(mark)).not.toContainText('Wording of the second tab');
 });
 
 test('E08 an old edit never brings a deleted mark back', async ({ browser }) => {
