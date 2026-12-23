@@ -64,7 +64,7 @@ results.
 
 <!-- results: written by npm run benchmark, do not edit -->
 
-Measured on 2026-12-22 with `npm run benchmark`, seed 20260101, commit `9ce08734e83b`.
+Measured on 2026-12-23 with `npm run benchmark`, seed 20260101, commit `2521ac8e10a6`.
 
 ### Documents
 
@@ -80,9 +80,9 @@ Size of the JSON bodies per edit in kB, median (smallest to largest):
 
 | Document | Operation sent | Outcome received | Own change fetched | Change fetched by the other person | All marks and replies | The same, gzip |
 | --- | --- | --- | --- | --- | --- | --- |
-| Small | 0.3 (0.2 to 0.9) | 0.2 (0.2 to 0.2) | 0.7 (0.5 to 1.2) | 0.7 (0.5 to 1.2) | 90.7 (76.6 to 101.9) | 14.6 (12.3 to 16.6) |
+| Small | 0.3 (0.2 to 0.9) | 0.2 (0.2 to 0.2) | 0.7 (0.5 to 1.2) | 0.7 (0.5 to 1.2) | 90.7 (76.6 to 101.9) | 14.7 (12.3 to 16.7) |
 | Medium | 0.3 (0.2 to 0.9) | 0.2 (0.2 to 0.2) | 0.7 (0.5 to 1.2) | 0.7 (0.5 to 1.2) | 242.8 (227.1 to 254.3) | 36.9 (34.4 to 39.0) |
-| Large | 0.3 (0.2 to 0.9) | 0.2 (0.2 to 0.2) | 0.7 (0.5 to 1.2) | 0.7 (0.5 to 1.2) | 476.0 (466.2 to 489.0) | 70.5 (69.0 to 72.6) |
+| Large | 0.3 (0.2 to 0.9) | 0.2 (0.2 to 0.2) | 0.7 (0.5 to 1.2) | 0.7 (0.5 to 1.2) | 476.0 (466.2 to 489.0) | 70.5 (68.9 to 72.7) |
 
 Kinds of edits: small 40 create, 28 edit comment, 13 resolve, 14 reply, 5 delete; medium 46 create, 18 edit comment, 17 resolve, 13 reply, 6 delete; large 36 create, 29 edit comment, 16 resolve, 15 reply, 4 delete.
 
@@ -90,17 +90,17 @@ Total for 100 edits that one other person receives, and in brackets how it compa
 
 | Document | Operations | Full state per edit | Full state per edit, gzip | Whole PDF per edit (manual baseline) |
 | --- | --- | --- | --- | --- |
-| Small | 206.6 kB | 18,069.7 kB (87×) | 2,936.4 kB (14×) | 64.5 MB |
-| Medium | 211.3 kB | 48,447.8 kB (229×) | 7,378.1 kB (35×) | 622.0 MB |
-| Large | 204.9 kB | 95,412.8 kB (466×) | 14,143.8 kB (69×) | 3,073.3 MB |
+| Small | 206.6 kB | 18,069.7 kB (87×) | 2,943.7 kB (14×) | 64.5 MB |
+| Medium | 211.3 kB | 48,447.8 kB (229×) | 7,380.7 kB (35×) | 622.0 MB |
+| Large | 204.9 kB | 95,412.8 kB (466×) | 14,141.3 kB (69×) | 3,073.3 MB |
 
-The same with HTTP headers. Here a request and its answer have 1.6 to 1.8 kB of them, and an edit takes three requests with the operations and two with the full state:
+The same with HTTP headers. Here a request and its answer have 1.7 to 1.9 kB of them, and an edit takes three requests with the operations and two with the full state:
 
 | Document | Operations | Full state per edit | Full state per edit, gzip |
 | --- | --- | --- | --- |
-| Small | 713.5 kB | 18,407.7 kB (26×) | 3,274.3 kB (4.6×) |
-| Medium | 718.2 kB | 48,785.8 kB (68×) | 7,716.0 kB (11×) |
-| Large | 711.8 kB | 95,750.7 kB (135×) | 14,481.7 kB (20×) |
+| Small | 739.0 kB | 18,424.7 kB (25×) | 3,298.6 kB (4.5×) |
+| Medium | 743.7 kB | 48,802.8 kB (66×) | 7,735.6 kB (10×) |
+| Large | 737.3 kB | 95,767.7 kB (130×) | 14,496.2 kB (20×) |
 
 ### 100 edits sent together
 
@@ -108,8 +108,8 @@ Total when the 100 edits go out in one request. The full state then has to be se
 
 | Document | Operations | Full state once | Full state once, gzip | Whole PDF once (manual baseline) |
 | --- | --- | --- | --- | --- |
-| Small | 196.9 kB | 265.7 kB (1.3×) | 42.5 kB (0.2×) | 0.6 MB |
-| Medium | 193.2 kB | 551.2 kB (2.9×) | 84.2 kB (0.4×) | 6.2 MB |
+| Small | 196.9 kB | 265.7 kB (1.3×) | 42.6 kB (0.2×) | 0.6 MB |
+| Medium | 193.2 kB | 551.2 kB (2.9×) | 84.3 kB (0.4×) | 6.2 MB |
 | Large | 198.9 kB | 1,041.9 kB (5.2×) | 155.6 kB (0.8×) | 30.7 MB |
 
 ### Times
@@ -118,21 +118,21 @@ Medium document, 20 repetitions each after 3 that are not counted, from sending 
 
 | Request | JSON body | Median | Range |
 | --- | --- | --- | --- |
-| Apply 100 operations | 35.3 kB sent | 40.2 ms | 32.3 to 48.4 ms |
-| Fetch 200 changes | 133.8 kB received | 3.0 ms | 2.3 to 5.6 ms |
-| Fetch the complete state | 853.3 kB received | 6.3 ms | 5.8 to 10.0 ms |
+| Apply 100 operations | 35.3 kB sent | 41.3 ms | 26.2 to 46.8 ms |
+| Fetch 200 changes | 133.8 kB received | 4.0 ms | 2.8 to 5.6 ms |
+| Fetch the complete state | 853.3 kB received | 6.3 ms | 5.6 to 8.1 ms |
 
 The answer to a fetch that finds nothing new has 52 bytes.
 
 ### Checks in the same run
 
-- Convergence: two people made 200 edits in a document with few marks, at the same time and over a connection that lost requests (1) and answers (14). Afterwards both devices and the server held the same 17 marks and 21 replies. 7 edits conflicted with somebody else's, or built on one that did, and were kept on the device for a decision.
-- One effect per operation: PostgreSQL held exactly one change, one receipt and one sequence number for each of the 185 accepted operations.
+- Convergence: two people made 200 edits in a document with few marks, at the same time and over a connection that lost requests (1) and answers (14). Afterwards both devices and the server held the same 19 marks and 22 replies. 6 edits conflicted with somebody else's, or built on one that did, and were kept on the device for a decision.
+- One effect per operation: PostgreSQL held exactly one change, one receipt and one sequence number for each of the 190 accepted operations.
 - Repeated delivery: the same batch of 100 operations was sent 5 times, three of them at once. It was applied once, and every answer named the same outcomes. A known operation ID with other content was refused.
 
 ### Environment
 
-- Computer: Apple M6, 12 cores, 32 GiB memory, Darwin 27.2.0 arm64, load average 3.2 at the start
+- Computer: Apple M6, 12 cores, 32 GiB memory, Darwin 27.2.0 arm64, load average 9.7 at the start
 - Docker 29.5.2 on Ubuntu 24.04.4 LTS, 4 CPUs, 4.8 GiB memory
 - ASP.NET Core 10.0.16, PostgreSQL 17.12, client modules in Node.js 22.23.5
 
