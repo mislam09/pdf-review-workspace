@@ -168,10 +168,10 @@ starts, and the release notes say whether there are any.
 - **Database changed:** the old version cannot use the new database, so the backup is the only way back.
   Everything that was added since is deleted. Use the name of your own archive:
 
-```bash
-docker compose build
-scripts/restore.sh --replace backups/pdf-review-workspace-20261222T221213Z.tar
-```
+  ```bash
+  docker compose build
+  scripts/restore.sh --replace backups/pdf-review-workspace-20261222T221213Z.tar
+  ```
 
 With Git, run `git checkout main` before you update again.
 
@@ -238,8 +238,8 @@ What to expect afterwards:
   that the server was restored and load its state. New marks and replies they had not sent yet are
   sent. Unsent changes to marks and replies from before the restore are listed under "Changes need
   attention", because the text they were based on may be a different one now.
-- The application has to be the version that made the backup or a newer one. The script refuses
-  a backup of a newer version.
+- The application has to be the version that made the backup or a newer one. An older one works only if
+  the database is the same in both. The script refuses a backup with a newer database.
 
 Only restore archives that you made yourself. The checksums show accidental damage, but not that
 somebody has changed the archive on purpose.
