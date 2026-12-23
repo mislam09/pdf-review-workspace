@@ -71,11 +71,9 @@ describe('synchronizing in the background', () => {
     tab.clock.advance(POLL_INTERVAL_MS);
     await vi.waitFor(async () => expect(await tab.texts(documentId)).toEqual(['from bob']));
 
+    expect(tab.clock.pendingDelays).toContain(POLL_INTERVAL_MS);
     tab.page.emit('hidden');
-    const pulls = browser.count(isPull);
-    tab.clock.advance(10 * POLL_INTERVAL_MS);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(browser.count(isPull)).toBe(pulls);
+    expect(tab.clock.pendingDelays).not.toContain(POLL_INTERVAL_MS);
 
     await remoteNote('while hidden');
     tab.page.emit('visible');
