@@ -93,6 +93,8 @@ a {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* A short duration would also delay what has no transition, such as the size of a page that is measured
+       right after a zoom step. */
+    transition: none !important;
   }
 }

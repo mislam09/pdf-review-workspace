@@ -138,6 +138,28 @@ test('E14 a mark can be made, discussed and removed with the keyboard alone', as
   await expect(viewer.paper).toBeVisible();
 });
 
+/** This share of the keyboard crosshair is in view, and shows through a hint that covers it. */
+async function expectInSight(page: Page, ratio: number): Promise<void> {
+  const crosshair = page.getByTestId('crosshair');
+  const hint = page.getByText('Keyboard: Enter until').locator('xpath=ancestor::div[1]');
+  await expect(crosshair).toBeInViewport({ ratio });
+  await expect.poll(async () => {
+    const [cross, box] = await Promise.all([crosshair.boundingBox(), hint.boundingBox()]);
+    if (!cross || !box) return 'missing';
+    const isApart = cross.y + cross.height <= box.y || cross.x + cross.width <= box.x || cross.x >= box.x + box.width;
+    const opacity = await hint.evaluate((element) => {
+      let least = 1;
+      for (let around: Element | null = element; around; around = around.parentElement) {
+        least = Math.min(least, Number(getComputedStyle(around).opacity));
+      }
+      return least;
+    });
+    // The hint fades only as long as it has to, and never vanishes, because messages can have buttons.
+    const isRight = isApart ? opacity === 1 : opacity > 0 && opacity < 0.5;
+    return isRight ? 'in sight' : `apart ${isApart}, opacity ${opacity}`;
+  }).toBe('in sight');
+}
+
 for (const { name, width, height, zoomIn = 0, fontSize = 16 } of [
   { name: 'a low window', width: 1366, height: 650 },
   { name: 'a small window', width: 800, height: 600 },
@@ -148,33 +170,9 @@ for (const { name, width, height, zoomIn = 0, fontSize = 16 } of [
   test(`E14 the keyboard crosshair is in sight wherever it goes in ${name}`, async ({ playwright, baseURL }) => {
     const browser = await playwright.chromium.launch({ args: [`--blink-settings=defaultFontSize=${fontSize}`] });
     const page = await browser.newPage({ baseURL, viewport: { width, height } });
-    const problems: string[] = [];
-    page.on('pageerror', (error) => problems.push(error.message));
     await page.goto('/');
     await openPdf(page, SHARED_FILE);
     for (let steps = 0; steps < zoomIn; steps += 1) await page.getByRole('button', { name: 'Zoom in' }).click();
-    const crosshair = page.getByTestId('crosshair');
-    const hint = page.getByText('Keyboard: Enter until').locator('xpath=ancestor::div[1]');
-    /** This share of the crosshair is in view, and shows through a hint that covers it. */
-    const expectInSight = async (ratio: number) => {
-      await expect(crosshair).toBeInViewport({ ratio });
-      await expect.poll(async () => {
-        const [cross, box] = await Promise.all([crosshair.boundingBox(), hint.boundingBox()]);
-        if (!cross || !box) return 'missing';
-        const isApart = cross.y + cross.height <= box.y || cross.x + cross.width <= box.x || cross.x >= box.x + box.width;
-        const opacity = await hint.evaluate((element) => {
-          let least = 1;
-          for (let around: Element | null = element; around; around = around.parentElement) {
-            least = Math.min(least, Number(getComputedStyle(around).opacity));
-          }
-          return least;
-        });
-        // The hint fades only as long as it has to, and never vanishes, because messages can have buttons.
-        const isRight = isApart ? opacity === 1 : opacity > 0 && opacity < 0.5;
-        return isRight ? 'in sight' : `apart ${isApart}, opacity ${opacity}`;
-      }).toBe('in sight');
-    };
-
     await page.getByRole('radio', { name: 'Select' }).focus();
     for (let steps = 0; steps < 3; steps += 1) await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('radio', { name: 'Add note' })).toBeChecked();
@@ -190,27 +188,74 @@ for (const { name, width, height, zoomIn = 0, fontSize = 16 } of [
     await expect(page.getByRole('radio', { name: 'Green' })).toHaveCount(isNarrow ? 0 : 1);
 
     await page.keyboard.press('Enter');
-    await expectInSight(1);
+    await expectInSight(page, 1);
     const paper = await page.getByTestId('pdf-page').boundingBox();
     const steps = Math.ceil(Math.max(paper?.width ?? 0, paper?.height ?? 0) / 10) + 1;
     for (const key of ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']) {
       for (let step = 0; step < steps; step += 1) await page.keyboard.press(key);
       // In a corner of the page, three quarters of it lie outside.
-      await expectInSight(0.2);
+      await expectInSight(page, 0.2);
     }
-    // Neither a changed window nor the many steps of a held key after a pause get it out of step.
     await page.setViewportSize({ width, height: height + 90 });
-    await expectInSight(0.2);
-    await page.getByTestId('drawing-layer').evaluate((layer) => {
-      for (let step = 0; step < 200; step += 1) {
-        layer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true, repeat: true }));
-      }
-    });
-    await expectInSight(0.2);
-    expect(problems).toEqual([]);
+    await expectInSight(page, 0.2);
     await page.keyboard.press('Enter');
     await expect(page.getByLabel('Comment', { exact: true })).toBeFocused();
     await browser.close();
+  });
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`E14 the view keeps up with an arrow key that is held down, reduced motion: ${reducedMotion}`, async ({ page }) => {
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(error.message));
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await page.goto('/');
+    await openPdf(page, SHARED_FILE);
+    for (let steps = 0; steps < 4; steps += 1) await page.getByRole('button', { name: 'Zoom in' }).click();
+    await page.getByRole('radio', { name: 'Highlight area' }).focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    /** After a pause, the browser hands over all the steps at once, without drawing the page in between. */
+    const hold = (key: string, steps: number) => page.getByTestId('drawing-layer').evaluate(async (layer, held) => {
+      const { port1, port2 } = new MessageChannel();
+      for (let step = 0; step < held.steps; step += 1) {
+        layer.dispatchEvent(new KeyboardEvent('keydown', { key: held.key, bubbles: true, cancelable: true, repeat: step > 0 }));
+        await new Promise((resolve) => {
+          port1.onmessage = resolve;
+          port2.postMessage(null);
+        });
+      }
+    }, { key, steps });
+    const place = async () => (await page.getByTestId('crosshair').boundingBox())?.y ?? NaN;
+    const paperTop = async () => (await page.getByTestId('pdf-page').boundingBox())?.y ?? NaN;
+    const start = (await place()) - (await paperTop());
+    for (const [key, steps, expected] of [['ArrowDown', 80, 800], ['ArrowUp', 140, -600]] as const) {
+      await hold(key, steps);
+      expect(problems).toEqual([]);
+      await expectInSight(page, 1);
+      expect((await place()) - (await paperTop()) - start).toBeCloseTo(expected, 0);
+    }
+  });
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`E14 zooming keeps the place on the page, reduced motion: ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await page.goto('/');
+    await openPdf(page, SHARED_FILE);
+    const view = page.getByLabel('Page view');
+    const place = () => view.evaluate((element) => element.scrollTop / (element.scrollHeight - element.clientHeight));
+    await view.evaluate((element) => { element.scrollTop = (element.scrollHeight - element.clientHeight) * 0.6; });
+    await expect.poll(place).toBeCloseTo(0.6, 2);
+    for (const name of ['Zoom in', 'Zoom in', 'Zoom out', 'Fit width']) {
+      const width = (await page.getByTestId('pdf-page').boundingBox())?.width;
+      await page.getByRole('button', { name }).click();
+      await expect.poll(async () => (await page.getByTestId('pdf-page').boundingBox())?.width).not.toBe(width);
+      await expect.poll(place).toBeCloseTo(0.6, 1);
+    }
   });
 }
 
