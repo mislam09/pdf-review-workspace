@@ -103,7 +103,9 @@ export class SyncManager {
         this.account?.engines.get(documentId)?.trigger({ refreshDocument: true });
         void this.refreshLibrary();
       },
-      onConnected: () => this.triggerAll(),
+      onConnected: () => this.resumeAll(),
+      // Otherwise an idle document would go on saying "Up to date" until the next poll.
+      onAttemptFailed: () => this.poll(),
     });
     void this.refreshLibrary();
     this.schedulePoll();
@@ -254,6 +256,15 @@ export class SyncManager {
     }
   }
 
+  /** The server answers again, so nothing has to wait for its next attempt. */
+  private resumeAll(): void {
+    for (const engine of this.account?.engines.values() ?? []) {
+      const failure = engine.state.failure?.kind;
+      if (failure === 'network' || failure === 'server') engine.retryNow();
+      else engine.trigger();
+    }
+  }
+
   private triggerAll(): void {
     for (const engine of this.account?.engines.values() ?? []) engine.trigger();
   }
@@ -262,11 +273,14 @@ export class SyncManager {
     this.cancelPoll?.();
     this.cancelPoll = null;
     if (!this.account || !this.options.page.isVisible()) return;
-    this.cancelPoll = this.options.clock.schedule(() => {
-      if (this.activeDocumentId !== null) this.account?.engines.get(this.activeDocumentId)?.trigger();
-      void this.refreshLibrary();
-      this.schedulePoll();
-    }, POLL_INTERVAL_MS);
+    this.cancelPoll = this.options.clock.schedule(() => this.poll(), POLL_INTERVAL_MS);
+  }
+
+  private poll(): void {
+    if (!this.account || !this.options.page.isVisible()) return;
+    if (this.activeDocumentId !== null) this.account.engines.get(this.activeDocumentId)?.trigger();
+    void this.refreshLibrary();
+    this.schedulePoll();
   }
 
   private notify(): void {
