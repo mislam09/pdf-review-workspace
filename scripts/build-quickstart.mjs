@@ -233,7 +233,7 @@ second.entry('Edit or delete', 'You can change or remove your own marks, comment
 
 const third = new PageWriter(3);
 third.title('Work offline and export');
-third.lead('After you have opened the app once with a connection, reading, marking and exporting also work without one.');
+third.lead('Once the Documents page says that the application is ready to work offline, reading, marking and exporting also work without a connection.');
 third.heading('Where your work is kept');
 third.paragraph(
   'Local documents exist only in this browser profile. Clearing the browser\u2019s site data deletes them, and another browser or device does not have them. Export a copy of anything you want to keep.',
