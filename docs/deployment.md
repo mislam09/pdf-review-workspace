@@ -197,7 +197,8 @@ scripts/restore.sh --replace backups/pdf-review-workspace-20261222T221213Z.tar
 What to expect afterwards:
 
 - Passwords, roles and open invitations are as they were at the time of the backup.
-- People who were signed in at that time and use the same address stay signed in.
+- People who were signed in at that time and use the same address stay signed in, even if they
+  signed out after the backup.
 - Edits that reached the server after the backup are lost. Browsers that have seen them notice
   that the server was restored and load its state. New marks and replies they had not sent yet are
   sent. Unsent changes to marks and replies from before the restore are listed under "Changes need
@@ -224,8 +225,8 @@ Before you start:
 - You need a host name whose DNS record points to the server, and ports 80 and 443 have to be
   reachable from the internet.
 - Everybody who can open the address can create an account. This version has no setting to turn
-  registration off. The quotas above apply to each account, not to all together. If only certain
-  people should get in, keep the server in a private network or VPN.
+  registration off. The quotas above apply to each account, not to all together, and the history of
+  changes has none. If only certain people should get in, keep the server in a private network or VPN.
 
 Write the host name and the list of Compose files to `.env`, so that every command on this page,
 including the backup scripts, uses them:
@@ -333,6 +334,10 @@ file storage, and suits an external monitor.
   deleted from the application.
 - It runs as one server process. Starting several copies of the `app` container is not supported,
   because limits and live connections are kept in memory.
+- It does not limit the size of the database. The storage quota counts PDFs only. Every version of a
+  comment stays in the history until the comment or the document is deleted. Somebody who sends long
+  texts with a script, as fast as the limits allow, could add several hundred megabytes a minute.
+  Watch the free disk space, and only let people in whom you trust.
 - Data is not encrypted on the disk, and whoever runs the server can read it. See
   [privacy.md](privacy.md).
 
