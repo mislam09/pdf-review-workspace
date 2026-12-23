@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { FaultProxy } from '../support/fault-proxy';
 import { textItem } from '../support/geometry';
-import { Person } from '../support/people';
+import { Person, waitForServiceWorker } from '../support/people';
 import { expectConverged, firstPage, SHARED_FILE, shareDocument } from '../support/scenario';
 import { countRows, outbox, readTable, serverReview } from '../support/storage';
-import { openPdf } from '../support/viewer';
+import { openPdf, Viewer } from '../support/viewer';
 
 const ownedBy = (person: Person) => `owner_id = (select id from users where user_name = '${person.username}')`;
 const isOperation = (request: { method?: string; url?: string }) =>
@@ -131,6 +131,66 @@ test('E11 an upload interrupted between its marks ends in the same review, once'
     await alex.page.waitForURL((url) => url.hash === `#/doc/${documentId}`);
     expect(await readTable<{ profileId: string }>(alex.page, 'documents')).toHaveLength(1);
     expect(alex.problems).toEqual([]);
+  } finally {
+    await proxy.close();
+  }
+});
+
+test('E11 an update of the application keeps waiting changes and what is being typed', async ({ browser }) => {
+  const proxy = await FaultProxy.start();
+  try {
+    const { alex, sam, documentId } = await shareDocument(browser, { samUrl: proxy.url });
+    const mark = await alex.viewer.addNote(firstPage(), [300, 420], 'Written with the old version');
+    await expect(sam.viewer.thread(mark)).toBeVisible();
+    await waitForServiceWorker(sam.page);
+    const secondTab = await sam.context.newPage();
+    const second = new Viewer(secondTab);
+    await secondTab.goto(`/#/doc/${documentId}`);
+    await second.ready(1);
+    const release = (page: Page) =>
+      page.evaluate(() => (document.querySelector<HTMLScriptElement>('script[type=module]')?.src.includes('-next') ? 'new' : 'old'));
+
+    proxy.refuse(isOperation);
+    const waiting = await sam.viewer.addNote(firstPage(), [450, 300], 'Waits during the update');
+    await sam.viewer.reply(mark, 'Waits as well');
+    await proxy.updateApplication();
+    // The stored version starts, notices the new one and leaves the moment of the change to the user.
+    await sam.page.reload();
+    await sam.viewer.ready(1);
+    const ready = (page: Page) => page.getByText('A new version is ready.');
+    await expect(ready(sam.page)).toBeVisible();
+    await expect(ready(secondTab)).toBeVisible();
+    expect(await release(sam.page)).toBe('old');
+    const before = await outbox(sam.page);
+    expect(before).toHaveLength(2);
+
+    const thread = await second.openThread(mark);
+    await thread.getByRole('button', { name: 'Reply', exact: true }).click();
+    await thread.getByRole('textbox', { name: 'Reply' }).fill('Typed during the update');
+    await sam.page.getByRole('button', { name: 'Reload' }).click();
+    await expect.poll(() => release(sam.page).catch(() => 'reloading')).toBe('new');
+    await sam.viewer.ready(1);
+    await expect(sam.viewer.thread(waiting)).toContainText('Waits during the update');
+    await expect(sam.viewer.thread(mark)).toContainText('Waits as well');
+    expect(await outbox(sam.page)).toEqual(before.map((operation) => expect.objectContaining({ opId: operation.opId })));
+
+    // The other tab still runs the old version, and the sentence in it can be finished there.
+    await expect(secondTab.getByText('Another tab switched to a new version.')).toBeVisible();
+    expect(await release(secondTab)).toBe('old');
+    await expect(thread.getByRole('textbox', { name: 'Reply' })).toHaveValue('Typed during the update');
+    await thread.getByRole('button', { name: 'Send reply' }).click();
+    await expect(sam.viewer.thread(mark)).toContainText('Typed during the update');
+    await secondTab.getByRole('button', { name: 'Reload' }).click();
+    await expect.poll(() => release(secondTab).catch(() => 'reloading')).toBe('new');
+
+    proxy.allowAll();
+    await sam.page.reload();
+    await expectConverged(documentId, [alex, sam]);
+    const { marks, replies } = await serverReview(documentId);
+    expect(marks.map(({ body }) => body).sort()).toEqual(['Waits during the update', 'Written with the old version']);
+    expect(replies.map(({ body }) => body).sort()).toEqual(['Typed during the update', 'Waits as well']);
+    expect(await outbox(sam.page)).toEqual([]);
+    expect(sam.problems).toEqual([]);
   } finally {
     await proxy.close();
   }
