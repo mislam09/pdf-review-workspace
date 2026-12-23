@@ -146,7 +146,8 @@ test('E02 a highlight that is begun at the very edge of a line contains that lin
   await page.goto('/');
   const viewer = await openPdf(page, 'text-mixed-sizes.pdf');
   const fixture = fixturePage(fixtures['text-mixed-sizes.pdf'], 0);
-  const [first, last] = [textItem(fixture, 1), textItem(fixture, 3)];
+  // Chrome loses the start of a selection most reliably when it ends on the next line.
+  const [first, last] = [textItem(fixture, 1), textItem(fixture, 2)];
   const quotes = async () => (await clientReview(page, viewer.documentId)).marks.map(({ quote }) => quote ?? '');
   await viewer.chooseTool('Highlight text');
   for (const [index, pixels] of [0.3, 0.6, 0.9].entries()) {
