@@ -8,6 +8,7 @@ import { documentHref, navigate, parseRoute } from '../app/routes';
 import { useServices } from '../app/services';
 import { Button } from '../ui/Button';
 import { count } from '../ui/format';
+import { useKeptFocus } from '../ui/useKeptFocus';
 import { DocumentSection } from './DocumentSection';
 import { EmptyLibrary } from './EmptyLibrary';
 import type { Importer } from './importer';
@@ -25,6 +26,7 @@ export function LibraryPage({ importer }: { readonly importer: Importer }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [announcement, setAnnouncement] = useState('');
   usePageTitle('Documents');
+  useKeptFocus();
 
   const importFiles = useCallback(
     async (files: readonly File[]) => {

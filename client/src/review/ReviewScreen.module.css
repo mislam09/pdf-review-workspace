@@ -1,8 +1,9 @@
 .toolbar {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--s3);
-  height: 44px;
+  min-height: 44px;
   padding: 0 var(--s3);
   border-bottom: 1px solid var(--line);
   background: var(--surface);
@@ -28,10 +29,9 @@
 
 .bottomBar {
   display: flex;
-  /* Very narrow windows and large text sizes need a second row. */
+  /* Very narrow windows and large text sizes need a second row. Without gaps, 360 pixels do not. */
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s1);
   min-height: 52px;
   padding: 0 var(--s1) env(safe-area-inset-bottom);
   border-top: 1px solid var(--line);
@@ -41,7 +41,7 @@
 @media (max-width: 899px) {
   .toolbar {
     gap: var(--s1);
-    height: 48px;
+    min-height: 48px;
     padding: 0 var(--s1);
   }
 

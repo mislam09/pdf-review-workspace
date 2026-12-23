@@ -7,4 +7,6 @@
   border: 1px solid;
   border-radius: 50%;
   color: var(--ink);
+  /* Its color is what it is there to show. */
+  forced-color-adjust: none;
 }

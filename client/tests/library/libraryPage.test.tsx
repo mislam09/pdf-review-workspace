@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { SharedLibrary } from '../../src/auth/sharedLibrary';
 import { ReviewCommands } from '../../src/storage/reviewCommands';
 import { addLocalDocument, TestBrowser, user } from '../app/support/openApp';
@@ -55,6 +55,8 @@ describe('opening files', () => {
 
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('alert')).toBeNull();
+    // The button is gone. Without a new place for the focus, the keyboard would start over.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
   });
 
   it('accepts files dropped anywhere, and only files', async () => {
@@ -128,6 +130,19 @@ describe('a local document', () => {
     expect(within(await row('Plan of the site')).getByText('Site plan.pdf')).toBeTruthy();
   });
 
+  it('keeps its title and leads back to the field when the new one cannot be used', async () => {
+    const browser = await TestBrowser.create(server);
+    await addLocalDocument(browser.local);
+    await browser.openApp();
+    const dialog = await chooseAction('Site plan', 'Rename');
+    const title = within(dialog).getByLabelText('Title');
+    await user.clear(title);
+    await user.click(within(dialog).getByRole('button', { name: 'Rename' }));
+    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+    expect(document.activeElement).toBe(title);
+    expect(await row('Site plan')).toBeTruthy();
+  });
+
   it('is called "being uploaded" only in the tab that uploads it', async () => {
     const browser = await TestBrowser.create(server, ana);
     const { id } = await addLocalDocument(browser.local);
@@ -190,6 +205,23 @@ describe('shared documents', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Discard changes and remove' }));
     await waitFor(async () => expect((await tab.store.getDocument(id))?.hasLocalCopy).toBe(false));
     expect(server.documents.has(id)).toBe(true);
+  });
+
+  it('tell the keyboard too why an action needs the server', async () => {
+    server.addDocument(ana);
+    await (await TestBrowser.create(server, ana)).openApp();
+    await row('Section 4 draft');
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    onTestFinished(() => void vi.restoreAllMocks());
+    act(() => void window.dispatchEvent(new Event('offline')));
+    await user.click(screen.getByRole('button', { name: 'Actions for Section 4 draft' }));
+    await user.keyboard('{End}');
+    const remove = screen.getByRole('menuitem', { name: /^Delete for everyone/ });
+    expect(document.activeElement).toBe(remove);
+    expect(remove.ariaDisabled).toBe('true');
+    expect(remove.textContent).toMatch(/connection|offline/i);
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('are renamed and deleted for everyone', async () => {

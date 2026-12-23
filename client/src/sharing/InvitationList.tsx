@@ -11,12 +11,14 @@ import styles from './PeopleList.module.css';
 interface InvitationListProps {
   readonly documentId: string;
   readonly invitations: readonly InvitationDto[];
+  /** Whether the server can be asked now. If not, the dialog says why. */
+  readonly canChange: boolean;
   /** Called when the list has to be read again. */
   readonly onChanged: () => void;
 }
 
 /** Invitations nobody has used yet. Their links are not known to anyone but the person who copied them. */
-export function InvitationList({ documentId, invitations, onChanged }: InvitationListProps) {
+export function InvitationList({ documentId, invitations, canChange, onChanged }: InvitationListProps) {
   const { online } = useServices();
   const headingId = useId();
   const [revokingId, setRevokingId] = useState<string | null>(null);
@@ -61,7 +63,8 @@ export function InvitationList({ documentId, invitations, onChanged }: Invitatio
                 <Button
                   aria-describedby={`${headingId}-${id}`}
                   onClick={() => void revoke(id)}
-                  disabled={revokingId === id}
+                  busy={revokingId === id}
+                  disabled={!canChange}
                 >
                   Revoke
                 </Button>

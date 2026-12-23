@@ -22,8 +22,11 @@ export class Viewer {
   }
 
   async ready(pageNumber?: number): Promise<void> {
+    // The page before stays "ready" until the new one takes its place, so the number is checked first.
+    if (pageNumber !== undefined) {
+      await expect(this.paper).toHaveAttribute('data-page-index', String(pageNumber - 1), { timeout: 20_000 });
+    }
     await expect(this.paper).toHaveAttribute('data-render-state', 'ready', { timeout: 20_000 });
-    if (pageNumber !== undefined) await expect(this.paper).toHaveAttribute('data-page-index', String(pageNumber - 1));
   }
 
   get documentId(): string {
@@ -194,11 +197,11 @@ export class Viewer {
     await expect(thread.getByText(text, { exact: true })).toBeVisible();
   }
 
-  async deleteMark(id: string): Promise<void> {
+  /** `asks` is what the question says. There is one only where the work of other people or replies would be lost. */
+  async deleteMark(id: string, { asks }: { asks?: RegExp } = {}): Promise<void> {
     const thread = await this.openThread(id);
     await thread.getByRole('button', { name: 'Delete mark' }).click();
-    const confirmation = this.page.getByRole('dialog');
-    if (await confirmation.isVisible()) await confirmation.getByRole('button', { name: 'Delete' }).click();
+    if (asks) await this.page.getByRole('dialog', { description: asks }).getByRole('button', { name: 'Delete mark' }).click();
     await expect(this.thread(id)).toHaveCount(0);
   }
 

@@ -7,7 +7,9 @@ import { ReviewCommands } from '../storage/reviewCommands';
 import type { SyncStatus } from '../sync/status';
 import { Button } from '../ui/Button';
 import { errorMessage } from '../ui/errorMessage';
+import { Late } from '../ui/Late';
 import { Notice } from '../ui/Notice';
+import { useKeptFocus } from '../ui/useKeptFocus';
 import { useAnnouncer } from './Announcer';
 import { needsAttention } from './AttentionList';
 import { draftsOf } from './drafts';
@@ -36,15 +38,19 @@ export interface ReviewWorkspaceProps {
 /** The review page of one document stored on this device. */
 export function ReviewWorkspace({ store, documentId, ...shell }: ReviewWorkspaceProps) {
   const { live, retry } = useLiveReview(store, documentId);
+  useKeptFocus();
 
   switch (live.status) {
     case 'loading':
       return <OpeningPanel />;
     case 'missing':
+      // A document that was just published or removed is missing only until the page around notices.
       return (
-        <StatePanel standalone heading="This document is not on this device">
-          It may have been removed here, or the link comes from another browser or account.
-        </StatePanel>
+        <Late>
+          <StatePanel standalone heading="This document is not on this device">
+            It may have been removed here, or the link comes from another browser or account.
+          </StatePanel>
+        </Late>
       );
     case 'failed':
       return (
@@ -149,12 +155,15 @@ function OpenReview({ store, review, onShare, onSignIn, notices }: OpenReviewPro
           />
         ) : (
           <>
-            {allNotices}
             {opening.status === 'failed' ? (
-              <StatePanel heading="The document could not be displayed" actions={<Button onClick={retry}>Try again</Button>}>
-                {describeOpeningProblem(opening.error)}
-              </StatePanel>
+              <>
+                {allNotices}
+                <StatePanel heading="The document could not be displayed" actions={<Button onClick={retry}>Try again</Button>}>
+                  {describeOpeningProblem(opening.error)}
+                </StatePanel>
+              </>
             ) : (
+              // Without the notices, which would be read out here and once more with the open document.
               <OpeningPanel />
             )}
           </>

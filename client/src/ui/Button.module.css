@@ -84,6 +84,7 @@
 }
 
 .button:disabled,
+.button[aria-disabled='true'],
 .icon:disabled {
   cursor: not-allowed;
   opacity: 0.5;
@@ -98,5 +99,14 @@
   .icon,
   .icon.small {
     width: 40px;
+  }
+}
+
+@media (forced-colors: active) {
+  .icon[aria-pressed='true'] {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
   }
 }

@@ -55,7 +55,6 @@ export interface FixturePage {
 export interface Fixture {
   sizeBytes: number;
   sha256: string;
-  pageCount?: number;
   pages?: FixturePage[];
 }
 

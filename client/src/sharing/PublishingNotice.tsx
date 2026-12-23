@@ -10,6 +10,7 @@ import type { PublishRecord } from '../storage/records';
 import type { PublishOutcome, PublishProgress } from '../sync/publish';
 import { Button } from '../ui/Button';
 import { formatBytes } from '../ui/format';
+import { Late } from '../ui/Late';
 import { Notice } from '../ui/Notice';
 import styles from './PublishingNotice.module.css';
 
@@ -40,7 +41,7 @@ export function PublishingNotice({ documentId, publish }: PublishingNoticeProps)
 
   const isCancelling = publish.cancelRequested || progress?.step === 'cancelling';
   const cancel = (
-    <Button onClick={() => follow(publisher.cancel(documentId), 'It was not cancelled. ')} disabled={isCancelling}>
+    <Button onClick={() => follow(publisher.cancel(documentId), 'It was not cancelled. ')} busy={isCancelling}>
       Cancel upload
     </Button>
   );
@@ -53,7 +54,7 @@ export function PublishingNotice({ documentId, publish }: PublishingNoticeProps)
   }
 
   const pause = describePause(publish, session, isReachable);
-  return (
+  const notice = (
     <Notice
       tone="warning"
       live
@@ -76,6 +77,9 @@ export function PublishingNotice({ documentId, publish }: PublishingNoticeProps)
       after the upload or when you cancel it.
     </Notice>
   );
+  // When an upload succeeds, its progress ends a moment before the document moves to its new place.
+  const mayBeDone = publish.stage === 'completing' && !publish.error && problem === null;
+  return mayBeDone ? <Late>{notice}</Late> : notice;
 }
 
 interface Pause {

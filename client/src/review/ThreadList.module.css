@@ -1,3 +1,8 @@
+/* The heading of the page is what covers the upper edge of the list. */
+.page {
+  scroll-margin-top: -30px;
+}
+
 .page + .page .heading {
   border-top: 1px solid var(--line);
 }

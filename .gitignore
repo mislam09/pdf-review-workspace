@@ -7,7 +7,6 @@ CLAUDE.local.md
 # Secrets and per-install configuration
 .env
 .env.*
-!.env.example
 compose.override.yaml
 /data/
 /backups/

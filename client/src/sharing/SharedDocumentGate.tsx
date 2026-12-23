@@ -8,6 +8,7 @@ import { useServices } from '../app/services';
 import { LibraryLink } from '../app/StandaloneLink';
 import type { DocumentRecord } from '../storage/records';
 import { Button } from '../ui/Button';
+import { useKeptFocus } from '../ui/useKeptFocus';
 import { DocumentDownload } from './DocumentDownload';
 
 interface SharedDocumentGateProps {
@@ -27,6 +28,7 @@ export function SharedDocumentGate({ documentId, listed }: SharedDocumentGatePro
   const accountActions = useAccountActions();
   const title = listed?.title ?? 'Document';
   usePageTitle(title);
+  useKeptFocus();
   if (!online || !session) return null;
 
   const signIn = (

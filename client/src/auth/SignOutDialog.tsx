@@ -40,12 +40,13 @@ export function SignOutDialog({ obstacle, store, isSigningOut, onSignOut, onClos
       title="Sign out"
       onClose={onClose}
       busy={isSigningOut}
+      isQuestion
       footer={
         <>
           <Button onClick={onClose} disabled={isSigningOut}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={() => onSignOut(false)} disabled={isSigningOut}>
+          <Button variant="primary" onClick={() => onSignOut(false)} busy={isSigningOut}>
             Try again
           </Button>
         </>
@@ -75,17 +76,18 @@ function UnsynchronizedDialog({ store, isSigningOut, onSignOut, onClose }: Unsyn
       width="medium"
       onClose={onClose}
       busy={isSigningOut}
+      isQuestion
       footer={
         <>
           <Button onClick={onClose} disabled={isSigningOut}>
             Cancel
           </Button>
           {total === 0 ? (
-            <Button variant="primary" onClick={() => onSignOut(false)} disabled={isSigningOut}>
+            <Button variant="primary" onClick={() => onSignOut(false)} busy={isSigningOut}>
               Sign out
             </Button>
           ) : (
-            <Button variant="danger" onClick={() => onSignOut(true)} disabled={isSigningOut}>
+            <Button variant="danger" onClick={() => onSignOut(true)} busy={isSigningOut}>
               Discard changes and sign out
             </Button>
           )}

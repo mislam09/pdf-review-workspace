@@ -15,9 +15,10 @@ RUN npm run bundle --workspace client
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS server
 WORKDIR /src
 # .editorconfig is part of the build: it exempts generated migrations from the code analysis rules.
-COPY server/global.json server/.editorconfig server/Directory.Build.props server/Directory.Packages.props ./
+COPY server/.editorconfig server/Directory.Build.props server/Directory.Packages.props ./
 COPY server/src/PdfReviewWorkspace.Api/PdfReviewWorkspace.Api.csproj server/src/PdfReviewWorkspace.Api/packages.lock.json src/PdfReviewWorkspace.Api/
-RUN dotnet restore src/PdfReviewWorkspace.Api --locked-mode
+# CI looks for known vulnerabilities. Here, a new advisory would keep people from installing a released version.
+RUN dotnet restore src/PdfReviewWorkspace.Api --locked-mode -p:NuGetAudit=false
 COPY server/src/ src/
 RUN dotnet publish src/PdfReviewWorkspace.Api --configuration Release --no-restore --output /app
 

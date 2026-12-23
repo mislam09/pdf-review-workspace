@@ -48,6 +48,20 @@ describe('ExportDialog', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('starts at the choice, and keeps the focus while it exports once', async () => {
+    let finish = (): void => undefined;
+    vi.mocked(exportReview).mockReturnValue(new Promise((resolve) => (finish = () => resolve('report.pdf'))));
+    const { user, submit } = await show();
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Annotated PDF' }));
+    await user.click(submit);
+    expect(submit.ariaDisabled).toBe('true');
+    expect(document.activeElement).toBe(submit);
+    await user.click(submit);
+    finish();
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(exportReview).toHaveBeenCalledOnce();
+  });
+
   it('says before exporting what the copy will lack', async () => {
     vi.mocked(declaresSignature).mockResolvedValue(true);
     const drafts = draftsOf(local.store, local.documentId);

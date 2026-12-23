@@ -57,7 +57,7 @@
   }
 }
 
-@media (max-width: 599px) {
+@media (max-width: 37.4375em) {
   /* The label stays in the accessible name; its text is in the details. */
   .label {
     position: absolute;

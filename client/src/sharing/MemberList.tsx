@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { MemberDto } from '../api/contract';
 import { useAccount } from '../app/hooks';
 import { requestMessage } from '../app/requestMessage';
@@ -11,14 +11,17 @@ import styles from './PeopleList.module.css';
 interface MemberListProps {
   readonly documentId: string;
   readonly members: readonly MemberDto[];
-  readonly canRemove: boolean;
+  readonly isOwner: boolean;
+  /** Whether the server can be asked now. If not, the dialog says why. */
+  readonly canChange: boolean;
   readonly onRemoved: () => void;
 }
 
-export function MemberList({ documentId, members, canRemove, onRemoved }: MemberListProps) {
+export function MemberList({ documentId, members, isOwner, canChange, onRemoved }: MemberListProps) {
   const headingId = useId();
   const ownId = useAccount()?.user.id;
   const [askedAbout, setAskedAbout] = useState<string | null>(null);
+  const asked = useRef<HTMLButtonElement>(null);
   return (
     <section className={styles.section}>
       <h3 id={headingId}>People with access</h3>
@@ -32,11 +35,15 @@ export function MemberList({ documentId, members, canRemove, onRemoved }: Member
                 <small>{member.username}</small>
               </span>
               <span className={styles.role}>{ROLE_LABELS[member.role]}</span>
-              {canRemove && member.role !== 'owner' && (
+              {isOwner && member.role !== 'owner' && (
                 <Button
                   aria-label={`Remove access for ${member.displayName}`}
                   aria-expanded={askedAbout === member.userId}
-                  onClick={() => setAskedAbout(askedAbout === member.userId ? null : member.userId)}
+                  disabled={!canChange}
+                  onClick={(event) => {
+                    asked.current = event.currentTarget;
+                    setAskedAbout(askedAbout === member.userId ? null : member.userId);
+                  }}
                 >
                   Remove
                 </Button>
@@ -46,7 +53,11 @@ export function MemberList({ documentId, members, canRemove, onRemoved }: Member
               <RemovalQuestion
                 documentId={documentId}
                 member={member}
-                onCancel={() => setAskedAbout(null)}
+                canChange={canChange}
+                onCancel={() => {
+                  setAskedAbout(null);
+                  asked.current?.focus();
+                }}
                 onRemoved={() => {
                   setAskedAbout(null);
                   onRemoved();
@@ -63,11 +74,12 @@ export function MemberList({ documentId, members, canRemove, onRemoved }: Member
 interface RemovalQuestionProps {
   readonly documentId: string;
   readonly member: MemberDto;
+  readonly canChange: boolean;
   readonly onCancel: () => void;
   readonly onRemoved: () => void;
 }
 
-function RemovalQuestion({ documentId, member, onCancel, onRemoved }: RemovalQuestionProps) {
+function RemovalQuestion({ documentId, member, canChange, onCancel, onRemoved }: RemovalQuestionProps) {
   const { online } = useServices();
   const [isRemoving, setIsRemoving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -100,7 +112,7 @@ function RemovalQuestion({ documentId, member, onCancel, onRemoved }: RemovalQue
         <Button onClick={onCancel} disabled={isRemoving}>
           Cancel
         </Button>
-        <Button variant="danger" onClick={() => void remove()} disabled={isRemoving}>
+        <Button variant="danger" onClick={() => void remove()} busy={isRemoving} disabled={!canChange}>
           Remove access
         </Button>
       </div>

@@ -2,6 +2,11 @@ name: Publish local edition
 
 # Builds the static, local-only edition and publishes it to GitHub Pages.
 # Runs for release tags, or by hand from the Actions tab.
+#
+# The repository needs two settings for this:
+#   - Settings > Pages > Source: GitHub Actions
+#   - Settings > Environments > github-pages > Deployment branches and tags: add the tag rule "v*".
+#     GitHub allows only the default branch at first and would refuse to publish a tag.
 on:
   push:
     tags: ['v*']
@@ -14,33 +19,39 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# Actions are pinned to commits, because a tag can be moved to other code. The comment names the
+# release that the commit belongs to.
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm test
       - run: npm run build:local
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: client/dist-local
 
+  # A job of its own, so that only this one step may publish and no code of the repository or its
+  # packages runs with these permissions.
   deploy:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      pages: write
-      id-token: write
+      pages: write # Create the deployment
+      id-token: write # Prove to GitHub Pages which workflow it comes from
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

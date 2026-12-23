@@ -22,6 +22,12 @@ test('E15 the static edition reviews and exports from a repository path, also of
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+  // Everything the browser asks for, offline or not, whoever would have to answer it.
+  const elsewhere: string[] = [];
+  context.on('request', (request) => {
+    const isOwnFile = request.method() === 'GET' && (request.url().startsWith(url) || request.url().startsWith('blob:'));
+    if (!isOwnFile) elsewhere.push(`${request.method()} ${request.url()}`);
+  });
   await page.goto(url);
   await waitForServiceWorker(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
@@ -49,5 +55,6 @@ test('E15 the static edition reviews and exports from a repository path, also of
   await expect(page.getByRole('link', { name: 'text-mixed-sizes' })).toBeVisible();
 
   expect(requests.filter((request) => !request.startsWith(`GET ${LOCAL_EDITION_BASE}`))).toEqual([]);
+  expect(elsewhere).toEqual([]);
   expect(problems).toEqual([]);
 });

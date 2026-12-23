@@ -2,8 +2,8 @@ import { useState, type RefObject } from 'react';
 import type { AnnotationColor, AnnotationShape } from '../domain/model';
 import type { PdfPageViewHandle, ReviewTool } from '../pdf/PdfPageView';
 import { errorMessage } from '../ui/errorMessage';
+import type { ActionMessage } from './PageMessage';
 import { useReview } from './reviewContext';
-import { useActionMessage } from './useActionMessage';
 
 /** The tool in hand, its color, and what happens when it is used on the page. */
 export function useMarking(
@@ -16,7 +16,7 @@ export function useMarking(
   /** The tool as long as it has not been used since it was chosen, because only then it needs a hint. */
   const [newTool, setNewTool] = useState<ReviewTool | null>(null);
   const [color, setColor] = useState<AnnotationColor>('yellow');
-  const [message, setMessage] = useActionMessage();
+  const [message, setMessage] = useState<ActionMessage | null>(null);
 
   const changeTool = (next: ReviewTool) => {
     setMessage(null);

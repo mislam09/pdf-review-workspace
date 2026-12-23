@@ -12,6 +12,7 @@
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: 1;
+  forced-color-adjust: none;
 }
 
 .chip[data-kind='note'] {

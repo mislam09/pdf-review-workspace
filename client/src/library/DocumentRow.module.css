@@ -56,7 +56,8 @@
   font-size: var(--text-s);
 }
 
-.origin > span {
+.origin > span,
+.facts > :not(time) {
   min-width: 0;
   padding-left: var(--separator);
 }
@@ -65,18 +66,14 @@
 .facts > :not(time)::before {
   display: inline-block;
   width: var(--separator);
+  margin-left: calc(-1 * var(--separator));
   color: var(--ink-3);
   content: '·';
   text-align: center;
 }
 
-.origin > span::before {
-  margin-left: calc(-1 * var(--separator));
-}
-
 .facts {
   display: contents;
-  white-space: nowrap;
 }
 
 .facts small {
@@ -125,15 +122,16 @@
 }
 
 /* Wide enough for columns: every pair of facts becomes one. */
-@media (min-width: 761px) {
+@media (min-width: 47.5625em) {
   .row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 80px 136px 128px 32px;
+    grid-template-columns: minmax(0, 1fr) 5rem 8.5rem 8rem 32px;
     gap: 0 var(--s5);
     padding: 10px var(--s3) 10px var(--s4);
   }
 
   .details {
+    --separator: 0px;
     display: contents;
   }
 
@@ -141,6 +139,7 @@
     display: block;
     color: var(--ink);
     font-size: var(--text-m);
+    white-space: nowrap;
   }
 
   .facts > * {

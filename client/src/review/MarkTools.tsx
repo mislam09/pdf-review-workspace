@@ -63,7 +63,6 @@ export function MarkTools({
       {compact ? (
         <Popover
           side="above"
-          align="start"
           trigger={(props) => (
             <Button className={styles.colorTrigger} aria-label={`Color, ${MARK_COLORS[color].label}`} {...props}>
               <ColorSample color={color} />

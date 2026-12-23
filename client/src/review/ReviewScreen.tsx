@@ -169,7 +169,7 @@ export function ReviewScreen({
 
   return (
     <>
-      <div className={styles.toolbar}>
+      <section className={styles.toolbar} aria-label="Toolbar">
         {isNarrow && isSearchOpen ? (
           searchBox
         ) : (
@@ -181,7 +181,7 @@ export function ReviewScreen({
             {isNarrow ? <IconButton icon={Search} label="Search in document" onClick={openSearch} /> : searchBox}
           </>
         )}
-      </div>
+      </section>
       {notices}
       <div className={styles.body}>
         <Viewer
@@ -206,6 +206,7 @@ export function ReviewScreen({
             <PageMessage
               message={message}
               onClose={() => keepFocus(() => setMessage(null))}
+              onPassed={() => setMessage(null)}
               savedNumber={message?.kind === 'saved' && message.markId === selected?.id ? selected.number : null}
               onAddComment={!isCommentsVisible && selected?.body === '' ? commentOnSavedMark : null}
               onRestoreText={!isCommentsVisible && discarded ? restoreText : null}
@@ -245,7 +246,7 @@ export function ReviewScreen({
         )}
       </div>
       {isNarrow && (
-        <div className={styles.bottomBar}>
+        <section className={styles.bottomBar} aria-label="Marking tools">
           {tools}
           <CommentsButton
             ref={commentsButton}
@@ -253,7 +254,7 @@ export function ReviewScreen({
             isOpen={isDrawerOpen}
             onToggle={() => (isDrawerOpen ? closeDrawer() : onDrawerChange(true))}
           />
-        </div>
+        </section>
       )}
     </>
   );

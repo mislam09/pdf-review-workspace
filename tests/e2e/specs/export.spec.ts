@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
 import { expect, test } from '@playwright/test';
-import { expectNoTintAround, expectYellowOver, onRenderedPage } from '../support/alignment';
+import { expectAreaBetween, expectNoTintAround, expectYellowOver, onRenderedPage } from '../support/alignment';
 import { fixturePage, textItem, toDisplayed } from '../support/geometry';
 import { fixturePath, fixtures, readWithPdfium, sha256 } from '../support/pdf';
 import { openPdf } from '../support/viewer';
@@ -40,6 +40,8 @@ test('E04 the export keeps the original pages and puts numbered marks where they
     expectYellowOver(colorAt, fixture.items);
     expectNoTintAround(colorAt, textItem(fixture, 0), textItem(fixture, 2));
   }
+  const last = fixturePage(document, 3);
+  expectAreaBetween(onRenderedPage(last, before[3]!), onRenderedPage(last, after[3]!), [150, 400], [350, 200]);
   const untouched = after[4]!;
   const reference = before[4]!;
   let differences = 0;
@@ -85,4 +87,17 @@ test('E04 exporting a file that declares a signature says what happens to it', a
   await page.getByRole('button', { name: 'Download', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Export review' }).click();
   await expect(page.getByRole('dialog').getByText(/signature will not be valid/)).toBeVisible();
+});
+
+test('E04 a scanned page keeps its picture and gets the area where it was drawn', async ({ page }) => {
+  await page.goto('/');
+  const viewer = await openPdf(page, 'image-only.pdf');
+  const scan = fixturePage(fixtures['image-only.pdf'], 0);
+  // Partly on the dark block of the picture and partly on paper.
+  await viewer.drawArea(scan, [200, 600], [400, 450], 'Green');
+  const { bytes } = await viewer.exportAs('Annotated PDF');
+  const [before] = await readWithPdfium(readFileSync(fixturePath('image-only.pdf')));
+  const [after] = await readWithPdfium(bytes);
+  expect([after?.width, after?.height, after?.text]).toEqual([before?.width, before?.height, before?.text]);
+  expectAreaBetween(onRenderedPage(scan, before!), onRenderedPage(scan, after!), [200, 600], [400, 450]);
 });

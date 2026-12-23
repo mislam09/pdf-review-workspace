@@ -55,6 +55,24 @@ export function expectYellowOver(colorAt: Colorful, items: readonly TextItem[]):
   }
 }
 
+/**
+ * Checks an exported area against the page before the export: everything inside its edges has
+ * changed, and nothing outside. Its number is above the upper left corner, which is left out.
+ */
+export function expectAreaBetween(before: Colorful, after: Colorful, [left, top]: Point, [right, bottom]: Point): void {
+  const isChanged = (x: number, y: number) => before([x, y]).join() !== after([x, y]).join();
+  const reach = TOLERANCE + 1;
+  for (const part of [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]) {
+    const [x, y] = [left + (right - left) * part, bottom + (top - bottom) * part];
+    const inside = [isChanged(left + reach, y), isChanged(right - reach, y), isChanged(x, top - reach), isChanged(x, bottom + reach)];
+    const outside = [isChanged(left - reach, y), isChanged(right + reach, y), isChanged(x, top + reach), isChanged(x, bottom - reach)];
+    expect({ inside, outside }, `edges of the area at ${Math.round(part * 100)} %`).toEqual({
+      inside: [true, true, true, true],
+      outside: [false, false, false, false],
+    });
+  }
+}
+
 export function expectNoTintAround(colorAt: Colorful, first: TextItem, last: TextItem): void {
   const outside: Point[] = [
     besideText(first, -TOLERANCE - 1),

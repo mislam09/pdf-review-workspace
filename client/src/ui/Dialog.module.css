@@ -2,7 +2,8 @@
   width: min(calc(100vw - 24px), 440px);
   max-height: min(calc(100dvh - 24px), 720px);
   padding: 0;
-  border: 0;
+  /* Invisible, except where forced colors take the backdrop and the shadow away. */
+  border: 1px solid transparent;
   border-radius: 10px;
   background: var(--surface);
   color: var(--ink);
@@ -58,4 +59,21 @@
   padding: var(--s3) 20px;
   border-top: 1px solid var(--line);
   background: var(--surface-2);
+}
+
+/* A high zoom leaves no room for a text that scrolls between a title and buttons that stay. */
+@media (max-height: 25em) {
+  .dialog {
+    overflow-y: auto;
+  }
+
+  .header,
+  .content,
+  .body {
+    flex: none;
+  }
+
+  .body {
+    overflow-y: visible;
+  }
 }

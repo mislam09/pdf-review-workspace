@@ -58,7 +58,7 @@ export function UploadDialog({ document, onClose, onStarted }: UploadDialogProps
 
   const needsAccount = session?.status === 'anonymous' || session?.status === 'expired';
   const tooLarge = describeExcess(document, session?.limits ?? null);
-  const canUpload = session?.status === 'signed-in' && isReachable && tooLarge === null && !isStarting;
+  const canUpload = session?.status === 'signed-in' && isReachable && tooLarge === null;
 
   return (
     <Dialog
@@ -66,6 +66,7 @@ export function UploadDialog({ document, onClose, onStarted }: UploadDialogProps
       width="medium"
       onClose={onClose}
       busy={isStarting}
+      isQuestion
       footer={
         <>
           <Button onClick={onClose} disabled={isStarting}>
@@ -76,7 +77,7 @@ export function UploadDialog({ document, onClose, onStarted }: UploadDialogProps
               Sign in
             </Button>
           ) : (
-            <Button variant="primary" onClick={() => void upload()} disabled={!canUpload}>
+            <Button variant="primary" onClick={() => void upload()} busy={isStarting} disabled={!canUpload}>
               Upload and share
             </Button>
           )}

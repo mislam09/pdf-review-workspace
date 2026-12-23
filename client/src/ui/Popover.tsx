@@ -7,10 +7,9 @@ const EDGE = 8;
 
 interface PopoverProps {
   /** Renders the trigger. Spread `props` onto a <button>. */
-  trigger: (props: { 'aria-expanded': boolean; 'aria-controls': string; onClick: () => void }) => ReactNode;
+  trigger: (props: { 'aria-expanded': boolean; 'aria-controls': string | undefined; onClick: () => void }) => ReactNode;
   /** Content of the panel; call `close` after an action that settles the matter. */
   children: (close: () => void) => ReactNode;
-  align?: 'start' | 'end';
   side?: 'below' | 'above';
 }
 
@@ -18,18 +17,18 @@ interface PopoverProps {
  * A panel that a button shows and hides, for details and controls that need no dialog. The
  * rest of the page stays usable. Escape and a press elsewhere close it.
  */
-export function Popover({ trigger, children, align = 'end', side = 'below' }: PopoverProps) {
+export function Popover({ trigger, children, side = 'below' }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
 
-  // On a phone, a panel that starts at its trigger can be wider than the room beside it.
+  // On a phone, the panel can be wider than the room to the left of where it ends. Reaching
+  // beyond the right edge instead, even for a moment, would make the whole page wider.
   useLayoutEffect(() => {
     if (!open || !panel.current) return;
-    const { left, right } = panel.current.getBoundingClientRect();
-    const shift = Math.min(0, document.documentElement.clientWidth - EDGE - right) || Math.max(0, EDGE - left);
-    if (shift !== 0) panel.current.style.translate = `${shift}px`;
+    const shift = EDGE - panel.current.getBoundingClientRect().left;
+    if (shift > 0) panel.current.style.translate = `${shift}px`;
   }, [open]);
 
   useEffect(() => {
@@ -56,9 +55,9 @@ export function Popover({ trigger, children, align = 'end', side = 'below' }: Po
 
   return (
     <div ref={root} className={styles.root} onKeyDown={onKeyDown}>
-      {trigger({ 'aria-expanded': open, 'aria-controls': id, onClick: () => setOpen((value) => !value) })}
+      {trigger({ 'aria-expanded': open, 'aria-controls': open ? id : undefined, onClick: () => setOpen((value) => !value) })}
       {open && (
-        <div ref={panel} id={id} className={`${styles.panel} ${styles[align]} ${styles[side]}`}>
+        <div ref={panel} id={id} className={`${styles.panel} ${styles[side]}`}>
           {children(close)}
         </div>
       )}

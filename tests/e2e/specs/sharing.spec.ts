@@ -108,6 +108,20 @@ test('E06 marks and replies made at the same time by two people all arrive exact
   expect(await numbers(sam)).toEqual(await numbers(alex));
 });
 
+/** Connects to the live notifications of a document with the session of this person. */
+async function listen(person: Person, documentId: string) {
+  const cookie = (await person.context.cookies()).map(({ name, value }) => `${name}=${value}`).join('; ');
+  const hub = new HubConnectionBuilder()
+    .withUrl(`${APP_URL}hubs/review`, { headers: { Cookie: cookie, Origin: new URL(APP_URL).origin } })
+    .configureLogging(LogLevel.None)
+    .build();
+  const changes: unknown[] = [];
+  hub.on('DocumentChanged', (message) => changes.push(message));
+  hub.on('AccessChanged', () => undefined);
+  await hub.start();
+  return { hub, changes, isSubscribed: await hub.invoke<boolean>('Subscribe', documentId) };
+}
+
 test('E10 roles are enforced by the server, not only by the interface', async ({ browser }) => {
   const { alex, sam, documentId } = await shareDocument(browser);
   const viewerLink = await alex.invite('Viewer');
@@ -142,14 +156,12 @@ test('E10 roles are enforced by the server, not only by the interface', async ({
 
   const robin = await Person.open(browser, 'Robin');
   await robin.register();
-  const cookie = (await robin.context.cookies()).map(({ name, value }) => `${name}=${value}`).join('; ');
-  const hub = new HubConnectionBuilder()
-    .withUrl(`${APP_URL}hubs/review`, { headers: { Cookie: cookie, Origin: new URL(APP_URL).origin } })
-    .configureLogging(LogLevel.None)
-    .build();
-  await hub.start();
-  expect(await hub.invoke('Subscribe', documentId)).toBe(false);
-  await hub.stop();
+  const outsider = await listen(robin, documentId);
+  expect(outsider.isSubscribed).toBe(false);
+  const [owner, reviewer] = [await listen(alex, documentId), await listen(sam, documentId)];
+  expect([owner.isSubscribed, reviewer.isSubscribed]).toEqual([true, true]);
+  await alex.viewer.addNote(firstPage(), [450, 200], 'Written before the removal');
+  await expect.poll(() => Math.min(owner.changes.length, reviewer.changes.length)).toBeGreaterThan(0);
   const anonymous = await browser.newContext({ baseURL: APP_URL });
   expect((await anonymous.request.get(`/api/documents/${documentId}/file`)).status()).toBe(401);
   expect((await anonymous.request.post('/hubs/review/negotiate?negotiateVersion=1')).status()).toBe(401);
@@ -164,17 +176,31 @@ test('E10 roles are enforced by the server, not only by the interface', async ({
     expect((await sam.api.send('GET', `documents/${documentId}${path}`)).status()).toBe(404);
   }
   expect((await sam.api.operation(documentId, 'annotation.create', randomUUID(), 0, note(100, 100, 'x'))).status).toBe(404);
+  // A connection from before the removal hears nothing about later changes.
+  const [ownerHeard, reviewerHeard] = [owner.changes.length, reviewer.changes.length];
+  await alex.page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).first().click();
+  await alex.viewer.addNote(firstPage(), [450, 300], 'Written after the removal');
+  await expect.poll(() => owner.changes.length).toBeGreaterThan(ownerHeard);
+  // The answer to this comes after everything the server has sent to the connection before.
+  expect(await reviewer.hub.invoke('Subscribe', documentId)).toBe(false);
+  expect(reviewer.changes).toHaveLength(reviewerHeard);
+  expect(outsider.changes).toEqual([]);
+  for (const { hub } of [outsider, owner, reviewer]) await hub.stop();
   // The copy that was downloaded before stays readable, as the privacy notes say.
   await expect(sam.viewer.paper).toBeVisible();
 });
 
 test('E10 expired, revoked and used invitations are refused with their own explanation', async ({ browser }) => {
   const { alex, documentId } = await shareDocument(browser);
-  const [expired, revoked, used] = [await alex.invite('Reviewer'), await alex.invite('Reviewer'), await alex.invite('Viewer')];
-  await sql(`update invitations set expires_at = now() - interval '1 minute' where id = (
-    select id from invitations where document_id = '${documentId}' and accepted_at is null order by created_at limit 1)`);
-  await sql(`update invitations set revoked_at = now() where id = (
-    select id from invitations where document_id = '${documentId}' and accepted_at is null order by created_at offset 1 limit 1)`);
+  const expired = await alex.invite('Reviewer');
+  await sql(`update invitations set expires_at = now() - interval '1 minute' where document_id = '${documentId}' and accepted_at is null`);
+  const revoked = await alex.invite('Reviewer');
+  await alex.page.getByRole('button', { name: 'Share', exact: true }).click();
+  const share = alex.page.getByRole('dialog', { name: 'Share document' });
+  await share.getByRole('button', { name: 'Revoke' }).click();
+  await expect(share.getByText(/^None\. An invitation leaves this list/)).toBeVisible();
+  await alex.page.keyboard.press('Escape');
+  const used = await alex.invite('Viewer');
   const kim = await Person.open(browser, 'Kim');
   await kim.register();
   await kim.accept(used);
@@ -186,6 +212,10 @@ test('E10 expired, revoked and used invitations are refused with their own expla
     await robin.page.goto(link);
     await expect(robin.page.getByText(message).first()).toBeVisible();
     await expect(robin.page.getByRole('button', { name: 'Accept invitation' })).toHaveCount(0);
+  }
+  for (const [link, code] of [[expired, 'invitation_expired'], [revoked, 'invitation_revoked'], [used, 'invitation_used']] as const) {
+    const answer = await robin.api.send('POST', 'invitations/accept', { token: new URL(link).hash.split('/').at(-1) });
+    expect([answer.status(), ((await answer.json()) as { code: string }).code]).toEqual([410, code]);
   }
   await kim.page.goto('/');
   await kim.page.goto(used);

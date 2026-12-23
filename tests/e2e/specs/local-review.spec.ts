@@ -109,6 +109,27 @@ test('E02 a scanned page takes area marks and notes, and mixed page sizes keep t
   expect(Math.abs((point[0] ?? 0) - 400)).toBeLessThan(1.5);
   expect(Math.abs((point[1] ?? 0) - 300)).toBeLessThan(1.5);
 
+  /** Where both marks are drawn, in points from the top left corner of the page. */
+  const expectInPlace = async (when: string) => {
+    await viewer.ready();
+    const { left, top, right, bottom } = await viewer.tintBox(area);
+    const drawn = [left * 612, top * 792, right * 612, bottom * 792];
+    [82, 792 - 670, 278, 792 - 554].forEach((edge, index) =>
+      expect(Math.abs((drawn[index] ?? 0) - edge), `edge ${index} of the area ${when}`).toBeLessThan(TOLERANCE));
+    const [pin, paper] = [await viewer.mark(note).boundingBox(), await viewer.paper.boundingBox()];
+    if (!pin || !paper) throw new Error('The note is not shown.');
+    const center = [(pin.x + pin.width / 2 - paper.x) / paper.width * 612, (pin.y + pin.height / 2 - paper.y) / paper.height * 792];
+    [400, 792 - 300].forEach((place, index) =>
+      expect(Math.abs((center[index] ?? 0) - place), `center of the note ${when}`).toBeLessThan(TOLERANCE));
+  };
+  await expectInPlace('at first');
+  for (const button of ['Fit page', 'Zoom in', 'Zoom in', 'Fit width']) {
+    await page.getByRole('button', { name: button }).click();
+    await expectInPlace(`after "${button}"`);
+  }
+  await page.reload();
+  await expectInPlace('after opening the document again');
+
   await page.getByRole('link', { name: 'Library' }).click();
   viewer = await openPdf(page, 'text-mixed-sizes.pdf');
   for (const pageIndex of [0, 2, 3]) {
@@ -119,6 +140,15 @@ test('E02 a scanned page takes area marks and notes, and mixed page sizes keep t
     await viewer.ready();
     // Clicking the page would open the mark, so the pointer moves away before the picture is taken.
     await expect(viewer.mark(id)).toBeVisible();
+    expectYellowOver(await onScreen(viewer, fixture), fixture.items.slice(1, 5));
+  }
+  await page.reload();
+  for (const pageIndex of [0, 2, 3]) {
+    await viewer.goToPage(pageIndex + 1);
+    await page.getByRole('button', { name: 'Fit width' }).click();
+    await page.getByRole('button', { name: 'Fit page' }).click();
+    await viewer.ready();
+    const fixture = fixturePage(fixtures['text-mixed-sizes.pdf'], pageIndex);
     expectYellowOver(await onScreen(viewer, fixture), fixture.items.slice(1, 5));
   }
   await expect(page.getByRole('article')).toHaveCount(3);
@@ -161,7 +191,7 @@ test('E02 threads can be edited, resolved, filtered and deleted', async ({ page 
 
   await viewer.mark(second).press('Enter');
   await expect(viewer.mark(second)).toHaveAttribute('aria-pressed', 'true');
-  await viewer.deleteMark(first);
+  await viewer.deleteMark(first, { asks: /also deletes 1 reply/ });
   await expect(viewer.mark(first)).toHaveCount(0);
   await page.reload();
   await viewer.ready();

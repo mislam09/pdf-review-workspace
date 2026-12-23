@@ -1,11 +1,11 @@
 {
   "name": "pdf-review-workspace",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.13"
+    "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "workspaces": [
     "client",
@@ -23,8 +23,8 @@
     "fixtures": "npm run generate -w tests/fixtures",
     "quickstart": "node scripts/build-quickstart.mjs",
     "notices": "node scripts/build-notices.mjs",
-    "e2e": "npm run e2e -w tests/e2e",
-    "screenshots": "npm run screenshots -w tests/e2e",
+    "e2e": "npm run e2e -w tests/e2e --",
+    "screenshots": "npm run screenshots -w tests/e2e --",
     "benchmark": "node benchmarks/run.mjs"
   },
   "devDependencies": {

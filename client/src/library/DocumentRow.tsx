@@ -70,10 +70,20 @@ export function DocumentRow({ entry, onAction }: DocumentRowProps) {
         </div>
       </div>
       <div className={styles.actions}>
-        <Menu items={items} trigger={(props) => <IconButton icon={Ellipsis} label={`Actions for ${title}`} {...props} />} />
+        <Menu
+          items={items}
+          onOpen={showWhole}
+          trigger={(props) => <IconButton icon={Ellipsis} label={`Actions for ${title}`} {...props} />}
+        />
       </div>
     </li>
   );
+}
+
+/** The menu of a row near the lower edge of the window continues below it. */
+function showWhole(menu: HTMLElement): void {
+  const hidden = menu.getBoundingClientRect().bottom + 8 - window.innerHeight;
+  if (hidden > 0) window.scrollBy({ top: hidden });
 }
 
 const isNamedAfterFile = (title: string, originalName: string): boolean =>

@@ -43,12 +43,13 @@ export function DeleteDialog({ store, document, onClose }: DeleteDialogProps) {
       title="Delete for everyone"
       onClose={onClose}
       busy={isDeleting}
+      isQuestion
       footer={
         <>
           <Button onClick={onClose} disabled={isDeleting}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={() => void remove()} disabled={isDeleting}>
+          <Button variant="danger" onClick={() => void remove()} busy={isDeleting}>
             Delete for everyone
           </Button>
         </>
