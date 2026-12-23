@@ -59,8 +59,8 @@ restart_app=false
 
 stop_app() {
   if is_running app; then
-    note 'Stopping the web server ...'
     restart_app=true
+    note 'Stopping the web server ...'
     compose stop app
   fi
 }
