@@ -12,8 +12,8 @@ import {
   NOTE_RADIUS,
   TAG_HEIGHT,
 } from '../../src/pdf/markLayout';
-import { openPdf, sha256Hex } from '../../src/pdf/engine';
-import { displayedAt, fixture, knownPages, manifest, type KnownPage, type KnownText } from '../pdf/fixtures';
+import { openPdf } from '../../src/pdf/engine';
+import { displayedAt, fixture, knownPages, manifest, sha256, type KnownPage, type KnownText } from '../pdf/fixtures';
 import { makeMark, noteAt } from './marks';
 import { boundsOfColor, readWithPdfium, type RenderedPage } from './pdfium';
 
@@ -100,7 +100,7 @@ describe('every fixture that can be imported', () => {
     expect(after.map(({ text }) => text)).toEqual(before.map(({ text }) => text));
     expect(after.map(({ size }) => size)).toEqual(before.map(({ size }) => size));
     expect(after).toHaveLength(manifest[name]?.pageCount as number);
-    expect(await sha256Hex(original)).toBe(manifest[name]?.sha256);
+    expect(await sha256(original)).toBe(manifest[name]?.sha256);
 
     const [source, copy] = await Promise.all([PDFDocument.load(original), PDFDocument.load(exported)]);
     const boxes = (pdf: PDFDocument) =>
@@ -112,8 +112,8 @@ describe('every fixture that can be imported', () => {
     const original = fixture('rotated-cropped.pdf');
     const marks = [noteAt('b', 100, 100), noteAt('a', 150, 100), noteAt('c', 200, 200, { pageIndex: 2 })];
     const first = await exportAnnotatedPdf(original, marks);
-    expect(await sha256Hex(await exportAnnotatedPdf(original, marks))).toBe(await sha256Hex(first));
-    expect(await sha256Hex(await exportAnnotatedPdf(original, marks.toReversed()))).toBe(await sha256Hex(first));
+    expect(await sha256(await exportAnnotatedPdf(original, marks))).toBe(await sha256(first));
+    expect(await sha256(await exportAnnotatedPdf(original, marks.toReversed()))).toBe(await sha256(first));
   });
 
   it('refuses a mark on a page the document does not have', async () => {

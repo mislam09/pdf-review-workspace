@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, type MouseEvent, type PointerEvent } from 'react';
 import styles from './PdfPageView.module.css';
-import { hasTextSelection, nearestTextPosition, type TextPosition } from './textSelection';
+import { nearestTextPosition, type TextPosition } from './textSelection';
 import type { RenderedTextLayer } from './usePageRendering';
 
 /** A pointer that moves less than this between press and release has clicked, not dragged. */
@@ -23,24 +23,20 @@ interface Press {
  * the selection or extend it to the whole page, so there the nearest text is used instead.
  *
  * `onTextSelected` runs once a mouse or pen has finished selecting. On touch screens the
- * selection handles belong to the system and send no such event, so there the selection is
- * only reported through `onTextSelectionChange`.
+ * selection handles belong to the system and send no such event.
  */
 export function useTextGestures({
   textLayer,
   onTextSelected,
-  onTextSelectionChange,
 }: {
   textLayer: RenderedTextLayer | null | undefined;
   onTextSelected: (() => void) | null;
-  onTextSelectionChange: ((hasSelection: boolean) => void) | undefined;
 }) {
   /** The last press, kept after its release for the click event that follows. */
   const press = useRef<Press | null>(null);
   const isPressed = useRef(false);
   const pendingClick = useRef<number | undefined>(undefined);
   const finishSelection = useEffectEvent(() => onTextSelected?.());
-  const reportSelection = useEffectEvent((hasSelection: boolean) => onTextSelectionChange?.(hasSelection));
 
   const hasMoved = ({ clientX, clientY }: { clientX: number; clientY: number }): boolean => {
     const start = press.current;
@@ -82,15 +78,7 @@ export function useTextGestures({
   const stopFollowing = useEffectEvent(release);
 
   useEffect(() => {
-    const layer = textLayer?.element;
-    if (!layer) return;
-    let hadSelection = false;
-    const handleSelectionChange = () => {
-      const hasSelection = hasTextSelection(layer);
-      if (hasSelection !== hadSelection) reportSelection(hasSelection);
-      hadSelection = hasSelection;
-    };
-
+    if (!textLayer) return;
     const listeners = new AbortController();
     const { signal } = listeners;
     // On the document, because a drag that starts on the page may lead and end anywhere.
@@ -99,7 +87,6 @@ export function useTextGestures({
     document.addEventListener('pointercancel', () => stopFollowing(), { signal });
     // On macOS a click with Control held opens the menu, and no release follows.
     document.addEventListener('contextmenu', () => stopFollowing(), { signal });
-    document.addEventListener('selectionchange', handleSelectionChange, { signal });
     // A press that rests for a moment on selected text would drag that text and end the selecting.
     document.addEventListener('dragstart', (event) => isPressed.current && event.preventDefault(), { signal });
     window.addEventListener('blur', () => stopFollowing(), { signal });
@@ -108,7 +95,6 @@ export function useTextGestures({
       listeners.abort();
       stopFollowing();
       window.clearTimeout(pendingClick.current);
-      if (hadSelection) reportSelection(false);
     };
   }, [textLayer]);
 

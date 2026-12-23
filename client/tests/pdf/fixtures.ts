@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import manifestJson from '../../../tests/fixtures/manifest.json';
+import { sha256Hex } from '../../src/storage/hash';
 
 /** One piece of text the fixture generator drew, in PDF user space. */
 export interface KnownText {
@@ -59,3 +60,6 @@ export function displayedAt(
   if (!position) throw new Error(`Unexpected page rotation ${rotate}`);
   return { x: position[0] * zoom, y: position[1] * zoom };
 }
+
+/** The checksum that the application stores for these bytes. */
+export const sha256 = (bytes: Uint8Array): Promise<string> => sha256Hex(new Uint8Array(bytes));

@@ -12,7 +12,7 @@ export interface TextSlice {
 }
 
 /** Whether the browser's selection reaches into the text layer. Cheap enough to call while it changes. */
-export function hasTextSelection(layer: HTMLElement): boolean {
+function hasTextSelection(layer: HTMLElement): boolean {
   const selection = document.getSelection();
   return !!selection && !selection.isCollapsed && selection.rangeCount > 0 && selection.getRangeAt(0).intersectsNode(layer);
 }

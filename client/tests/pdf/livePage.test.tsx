@@ -24,7 +24,7 @@ let cleanUpPage: Mock<() => boolean>;
 
 /** The page view in Strict Mode, with a real document whose drawing the test controls. */
 function show(props: Partial<ComponentProps<typeof PdfPageView>> = {}) {
-  const handlers = { onCreate: vi.fn(), onSelectMark: vi.fn(), onError: vi.fn(), onRendered: vi.fn() };
+  const handlers = { onCreate: vi.fn(), onSelectMark: vi.fn(), onError: vi.fn() };
   const view = (changes: Partial<ComponentProps<typeof PdfPageView>> = {}) => (
     <StrictMode>
       <PdfPageView
@@ -82,7 +82,7 @@ async function showReady(props?: Partial<ComponentProps<typeof PdfPageView>>) {
 
 describe('drawing the page', () => {
   it('shows a new picture only when it is complete and frees the pixels of all others', async () => {
-    const { update, unmount, onRendered } = await showReady();
+    const { update, unmount } = await showReady();
     // Strict Mode mounted the page twice, so its first drawing was superseded.
     const [cancelled, first] = drawings;
     expect(cancelled?.canvas.width).toBe(0);
@@ -97,7 +97,7 @@ describe('drawing the page', () => {
     await last?.finish();
     expect([...pageCanvases()]).toEqual([last?.canvas]);
     expect([first, skipped, last].map((drawing) => drawing?.canvas.width)).toEqual([0, 0, 1224]);
-    expect(onRendered).toHaveBeenCalledTimes(2);
+    expect(page().dataset.renderState).toBe('ready');
 
     cleanUpPage.mockClear();
     unmount();

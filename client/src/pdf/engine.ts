@@ -18,8 +18,6 @@ export type PdfTextContent = Awaited<ReturnType<PDFPageProxy['getTextContent']>>
 /** An open document. Close it with `destroy()`, which also ends its worker. */
 export interface PdfHandle {
   readonly pageCount: number;
-  /** Title from the file's own metadata, or null when it has none. */
-  readonly title: string | null;
   getPage(pageIndex: number): Promise<PDFPageProxy>;
   /** Displayed size in points, with the page's own rotation applied. Pages can differ. */
   getPageSize(pageIndex: number): Promise<{ readonly width: number; readonly height: number }>;
@@ -39,7 +37,7 @@ export type PdfInspection =
   | { readonly ok: false; readonly code: PdfProblemCode; readonly message: string };
 
 const MESSAGES: Record<PdfProblemCode, string> = {
-  file_too_large: `This file is larger than ${LIMITS.maxFileBytes / 1024 / 1024} MB, which is the largest size this application can open.`,
+  file_too_large: `This file is larger than ${LIMITS.maxFileBytes / 1024 / 1024} MiB, which is the largest size this application can open.`,
   pdf_invalid: 'This file is not a readable PDF. It may be damaged or incomplete.',
   pdf_encrypted: 'This PDF is protected with a password or permission settings. Remove the protection and open it again.',
   pdf_too_many_pages: `This PDF has more than ${LIMITS.maxPages} pages, which is the most this application can open.`,
@@ -78,12 +76,10 @@ export async function openPdf(bytes: Uint8Array): Promise<PdfHandle> {
   const task = startLoading(bytes);
   try {
     const pdf = await task.promise;
-    const { title } = await readInfo(pdf);
     // Async, so that asking a closed document for a page rejects instead of throwing.
     const getPage = async (pageIndex: number) => pdf.getPage(pageIndex + 1);
     return {
       pageCount: pdf.numPages,
-      title,
       getPage,
       getPageSize: async (pageIndex) => {
         const { width, height } = (await getPage(pageIndex)).getViewport({ scale: 1 });
@@ -185,10 +181,4 @@ export async function inspectPdf(
   } finally {
     await task.destroy();
   }
-}
-
-/** Lowercase hexadecimal SHA-256, the identity of a file's bytes across the app and server. */
-export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes.slice());
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

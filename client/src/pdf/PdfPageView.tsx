@@ -60,9 +60,6 @@ export interface PdfPageViewProps {
   /** Called with null when an empty part of the page is clicked. */
   readonly onSelectMark: (id: string | null) => void;
   readonly onHoverMark?: (id: string | null) => void;
-  /** Reports whether createHighlightFromSelection() has something to work with. */
-  readonly onTextSelectionChange?: (hasSelection: boolean) => void;
-  readonly onRendered?: (pageIndex: number) => void;
   readonly onError?: (error: Error) => void;
   readonly ref?: Ref<PdfPageViewHandle>;
 }
@@ -144,8 +141,6 @@ function LoadedPage({
   onCreate,
   onSelectMark,
   onHoverMark,
-  onTextSelectionChange,
-  onRendered,
   onError,
   ref,
 }: PdfPageViewProps & { page: PDFPageProxy }) {
@@ -161,7 +156,6 @@ function LoadedPage({
   const state = canvas.state === 'ready' && textLayer === undefined ? 'rendering' : canvas.state;
 
   const reportOutcome = useEffectEvent(() => {
-    if (state === 'ready') onRendered?.(pageIndex);
     if (canvas.error) onError?.(canvas.error);
   });
   useEffect(() => reportOutcome(), [state, viewport]);
@@ -190,7 +184,6 @@ function LoadedPage({
   const pointer = useTextGestures({
     textLayer,
     onTextSelected: tool === 'highlight' ? createHighlightFromSelection : null,
-    onTextSelectionChange,
   });
 
   const markAt = (event: MouseEvent<HTMLElement>): PageMark | null =>

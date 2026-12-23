@@ -309,20 +309,6 @@ export function hitTestMarks<Mark extends AnnotationShape>(marks: readonly Mark[
 
 /* -------------------------------------------------------------------------- page */
 
-/** Whether a shape is well formed and lies on the page, by the same rules the server applies. */
-export function isShapeOnPage(shape: AnnotationShape, [x0, y0, x1, y1]: PageBox): boolean {
-  const slack = LIMITS.pageBoundsTolerance;
-  const isInside = ([x, y]: PdfPoint) =>
-    x >= x0 - slack && x <= x1 + slack && y >= y0 - slack && y <= y1 + slack;
-  if (shape.kind === 'note') return isInside(shape.geometry.point);
-  const quads = shapeQuads(shape);
-  return (
-    quads.length >= 1 &&
-    quads.length <= LIMITS.maxQuadsPerHighlight &&
-    quads.every((quad) => quadCorners(quad).every(isInside) && shortestSide(quad) >= LIMITS.minQuadSide)
-  );
-}
-
 /** Brings a /Rotate value into 0, 90, 180 or 270; anything that is not a quarter turn counts as 0. */
 export function normalizeRotation(rotation: number): 0 | 90 | 180 | 270 {
   if (rotation % 90 !== 0) return 0;

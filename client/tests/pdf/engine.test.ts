@@ -2,8 +2,8 @@ import { deflateSync } from 'node:zlib';
 import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 import { LIMITS } from '../../src/domain/model';
-import { inspectPdf, openPdf, sha256Hex } from '../../src/pdf/engine';
-import { fixture, manifest } from './fixtures';
+import { inspectPdf, openPdf } from '../../src/pdf/engine';
+import { fixture, manifest, sha256 } from './fixtures';
 
 vi.mock('../../src/pdf/pdfjsAssets', () => import('./nodePdfjsAssets'));
 
@@ -96,7 +96,7 @@ describe('inspectPdf', () => {
   it('leaves the bytes usable and stops when aborted', async () => {
     const bytes = fixture('text-mixed-sizes.pdf');
     await inspectPdf(bytes);
-    expect(await sha256Hex(bytes)).toBe(manifest['text-mixed-sizes.pdf']?.sha256);
+    expect(await sha256(bytes)).toBe(manifest['text-mixed-sizes.pdf']?.sha256);
     await expect(inspectPdf(bytes, { signal: AbortSignal.abort() })).rejects.toThrow(/abort/i);
   });
 });
@@ -106,11 +106,10 @@ describe('openPdf', () => {
     const bytes = fixture('text-mixed-sizes.pdf');
     const pdf = await openPdf(bytes);
     expect(pdf.pageCount).toBe(5);
-    expect(pdf.title).toBe('Mixed page sizes');
     expect((await pdf.getPage(2)).getViewport({ scale: 1 })).toMatchObject({ width: 792, height: 612 });
     const { items } = await pdf.getTextContent(1);
     expect(items.map((item) => ('str' in item ? item.str : ''))).toContain('Unique marker bravo');
-    expect(await sha256Hex(bytes)).toBe(manifest['text-mixed-sizes.pdf']?.sha256);
+    expect(await sha256(bytes)).toBe(manifest['text-mixed-sizes.pdf']?.sha256);
     await pdf.destroy();
   });
 
@@ -124,13 +123,5 @@ describe('openPdf', () => {
 
   it('rejects a file that is not a PDF', async () => {
     await expect(openPdf(fixture('corrupt.pdf'))).rejects.toThrow();
-  });
-});
-
-describe('sha256Hex', () => {
-  it('matches the published digest of "abc"', async () => {
-    expect(await sha256Hex(new TextEncoder().encode('abc'))).toBe(
-      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
-    );
   });
 });

@@ -1,12 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { LIMITS, type AnnotationShape, type Quad } from '../../src/domain/model';
+import { LIMITS, type Quad } from '../../src/domain/model';
 import { openPdf, type PdfHandle } from '../../src/pdf/engine';
 import {
   cssPointToPdf,
   cssRectToQuad,
   hitTestMarks,
   isPointInQuad,
-  isShapeOnPage,
   normalizeRotation,
   pdfPointToCss,
   quadCorners,
@@ -15,7 +14,6 @@ import {
   rectFromCorners,
   textBoxesToQuads,
   visiblePageBox,
-  type PageBox,
   type PageViewportLike,
   type TextBox,
 } from '../../src/pdf/geometry';
@@ -77,7 +75,6 @@ describe.each(FILES)('conversions on %s', (name) => {
       expectClose(bottomRight, [item.x + item.width * along[0], item.y + item.width * along[1]], 0.001);
       expectClose(topLeft, [item.x - item.size * along[1], item.y + item.size * along[0]], 0.001);
       expectClose(topRight, [bottomRight[0] - item.size * along[1], bottomRight[1] + item.size * along[0]], 0.002);
-      expect(isShapeOnPage({ kind: 'area', geometry: { quad: quad as Quad } }, page.cropBox)).toBe(true);
     }
   });
 
@@ -235,18 +232,6 @@ describe('hit testing', () => {
 });
 
 describe('page rules', () => {
-  const page: PageBox = [-100, -50, 400, 450];
-
-  it('accepts shapes on the page within the shared tolerance', () => {
-    const note = (x: number, y: number): AnnotationShape => ({ kind: 'note', geometry: { point: [x, y] } });
-    expect(isShapeOnPage(note(-100, 450), page)).toBe(true);
-    expect(isShapeOnPage(note(-101, 450), page)).toBe(true);
-    expect(isShapeOnPage(note(-101.01, 450), page)).toBe(false);
-    expect(isShapeOnPage(note(0, Number.POSITIVE_INFINITY), page)).toBe(false);
-    expect(isShapeOnPage({ kind: 'highlight', geometry: { quads: [] } }, page)).toBe(false);
-    expect(isShapeOnPage({ kind: 'area', geometry: { quad: [0, 1, 50, 1, 50, 0.6, 0, 0.6] } }, page)).toBe(false);
-  });
-
   it('normalizes rotation the way PDF readers do', () => {
     expect([0, 90, 360, 450, -90, 45].map(normalizeRotation)).toEqual([0, 90, 0, 90, 270, 0]);
   });

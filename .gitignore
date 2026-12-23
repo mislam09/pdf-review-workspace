@@ -1,9 +1,3 @@
-# Local-only notes and tool settings
-.work/
-.claude/
-CLAUDE.md
-CLAUDE.local.md
-
 # Secrets and per-install configuration
 .env
 .env.*

@@ -82,6 +82,4 @@ export const LIMITS = {
   maxTitleLength: 200,
   /** Smallest accepted side of an area or highlight quad, in user-space units. */
   minQuadSide: 0.5,
-  /** Tolerance when checking that geometry lies on the page, in user-space units. */
-  pageBoundsTolerance: 1,
 } as const;

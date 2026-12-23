@@ -12,7 +12,6 @@ export async function openPdf(): Promise<Partial<PdfHandle>> {
   await opening.gate;
   return {
     pageCount: documentText.pages.length,
-    title: null,
     getPageSize: () => Promise.resolve({ width: 612, height: 792 }),
     getTextContent: (pageIndex) =>
       Promise.resolve({
