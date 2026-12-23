@@ -9,8 +9,10 @@ first build. The two containers use about 150 MB of memory when idle. Checking a
 take up to 512 MB more, and two are checked at the same time.
 
 The commands on this page were run on macOS (Apple silicon) with Colima, Docker Engine 29.5 and
-Compose 5.8. The backup scripts were also run on Ubuntu with Compose 5.1 and on Alpine Linux. Older
-versions were not tried. Windows was not tested; the scripts need a Linux shell there, such as WSL.
+Compose 5.8. The backup scripts were also run on Ubuntu with Compose 5.1 and on Alpine Linux. The
+end-to-end tests also build and start the application on Ubuntu 24.04 (x64) with Docker Engine 28.0
+and Compose 2.38. Older versions were not tried. Windows was not tested; the scripts need a Linux
+shell there, such as WSL.
 
 ## Start it on one computer
 
