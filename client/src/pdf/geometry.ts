@@ -239,7 +239,8 @@ function readerOrder(corners: readonly CssPoint[], angle: number): CssPoint[] {
 /**
  * Turns the boxes of selected text into highlight quads: one per line, or one per column
  * where a line is interrupted by a wide gap. Empty, duplicate and nested boxes disappear.
- * Text drawn at an angle gets quads at that angle.
+ * Text drawn at an angle gets quads at that angle. A selection may yield more quads than a
+ * highlight can store; storing it then fails with a message instead of marking only a part.
  */
 export function textBoxesToQuads(viewport: PageViewportLike, boxes: readonly TextBox[]): Quad[] {
   const byAngle = new Map<number, LineBox[]>();
@@ -264,8 +265,7 @@ export function textBoxesToQuads(viewport: PageViewportLike, boxes: readonly Tex
       ].map((corner) => rotatePoint(corner, angle));
       const quad = polygonToQuad(viewport, readerOrder(corners, angle));
       return quad ? [quad] : [];
-    })
-    .slice(0, LIMITS.maxQuadsPerHighlight);
+    });
 }
 
 /* ------------------------------------------------------------------- hit testing */

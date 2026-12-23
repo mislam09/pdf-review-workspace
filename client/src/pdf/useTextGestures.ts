@@ -8,6 +8,8 @@ const CLICK_DISTANCE = 4;
 /** How long a double click waits for a third one, which selects the whole line instead. */
 const MULTI_CLICK_DELAY = 350;
 
+type PointerPlace = Pick<globalThis.PointerEvent, 'target' | 'clientX' | 'clientY'>;
+
 interface Press {
   readonly x: number;
   readonly y: number;
@@ -47,7 +49,7 @@ export function useTextGestures({
 
   const extendToNearestText = (event: globalThis.PointerEvent) => {
     const anchor = press.current?.anchor;
-    if (!textLayer || (!anchor && isOnText(event.target, textLayer))) return;
+    if (!textLayer || (!anchor && isOnText(event, textLayer))) return;
     const focus = nearestTextPosition(textLayer, event.clientX, event.clientY);
     const selection = document.getSelection();
     if (!focus || !selection) return;
@@ -112,7 +114,7 @@ export function useTextGestures({
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     window.clearTimeout(pendingClick.current);
-    const { clientX: x, clientY: y, target, shiftKey } = event;
+    const { clientX: x, clientY: y, shiftKey } = event;
     press.current = { x, y, anchor: null };
     if (event.button !== 0 || event.pointerType === 'touch' || !textLayer) return;
     isPressed.current = true;
@@ -120,7 +122,7 @@ export function useTextGestures({
     if (shiftKey) return;
     // On text that is selected already, the browser would otherwise not start a new selection.
     document.getSelection()?.removeAllRanges();
-    if (isOnText(target, textLayer)) return;
+    if (isOnText(event, textLayer)) return;
     const anchor = nearestTextPosition(textLayer, x, y);
     press.current = { x, y, anchor };
     if (anchor) document.getSelection()?.collapse(anchor.node, anchor.offset);
@@ -140,7 +142,13 @@ export function useTextGestures({
   return { onPointerDown, isPlainClick };
 }
 
-/** Whether an event happened on a run of text and not on the empty space around it. */
-function isOnText(target: EventTarget | null, { element }: RenderedTextLayer): boolean {
-  return target instanceof Node && target !== element && element.contains(target);
+/**
+ * Whether the pointer is on a run of text and not on the empty space around it. Browsers also
+ * report a run up to a pixel beside its edge. Chrome then loses the start of the selection, so
+ * that place counts as empty.
+ */
+function isOnText({ target, clientX: x, clientY: y }: PointerPlace, { element }: RenderedTextLayer): boolean {
+  if (!(target instanceof Element) || target === element || !element.contains(target)) return false;
+  const { left, top, right, bottom } = target.getBoundingClientRect();
+  return x >= left && x <= right && y >= top && y <= bottom;
 }

@@ -7,20 +7,33 @@ const run = promisify(execFile);
 /** Another name lets a second checkout run the tests at the same time, together with E2E_APP_PORT. */
 const PROJECT = process.env.E2E_PROJECT ?? 'pdf-review-workspace-e2e';
 
-/** Runs Docker Compose against the test project only: the shipped compose.yaml plus test overrides. */
+/** The test project and nothing else: the shipped compose.yaml plus test overrides. */
+const environment = {
+  ...process.env,
+  COMPOSE_PROJECT_NAME: PROJECT,
+  COMPOSE_PATH_SEPARATOR: ':',
+  COMPOSE_FILE: ['compose.yaml', 'tests/e2e/compose.e2e.yaml'].map((file) => join(repositoryRoot, file)).join(':'),
+  APP_PORT: String(APP_PORT),
+  E2E_IMAGE: `pdf-review-workspace:${PROJECT}`,
+};
+const options = { cwd: repositoryRoot, env: environment, maxBuffer: 32 * 1024 * 1024 };
+
 async function compose(...args: string[]): Promise<string> {
-  const { stdout } = await run(
-    'docker',
-    [
-      'compose',
-      '--project-name', PROJECT,
-      '--file', join(repositoryRoot, 'compose.yaml'),
-      '--file', join(repositoryRoot, 'tests/e2e/compose.e2e.yaml'),
-      ...args,
-    ],
-    { cwd: repositoryRoot, env: { ...process.env, APP_PORT: String(APP_PORT), E2E_IMAGE: `pdf-review-workspace:${PROJECT}` }, maxBuffer: 32 * 1024 * 1024 },
-  );
+  const { stdout } = await run('docker', ['compose', ...args], options);
   return stdout;
+}
+
+/** Saves the installation with the script for administrators and returns the archive. */
+export async function backUp(directory: string): Promise<string> {
+  const { stdout } = await run(join(repositoryRoot, 'scripts/backup.sh'), [directory], options);
+  const archive = /^Saved .* in (.*)$/m.exec(stdout)?.[1];
+  if (!archive) throw new Error(`The backup did not name its archive:\n${stdout}`);
+  return archive;
+}
+
+/** Replaces everything on the server with what the archive contains. */
+export async function restore(archive: string): Promise<void> {
+  await run(join(repositoryRoot, 'scripts/restore.sh'), ['--replace', archive], options);
 }
 
 export async function startStack(): Promise<void> {

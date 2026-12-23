@@ -95,6 +95,15 @@ describe('PdfTextSearch', () => {
     await scan.destroy();
   });
 
+  it('finds phrases of right-to-left text as they are read', async () => {
+    const pdf = await openPdf(fixture('right-to-left.pdf'));
+    const search = new PdfTextSearch(pdf);
+    for (const phrase of ['נבדק בשנת 2026', 'PDF viewer חדש', 'חדש שורה שנייה']) {
+      expect((await search.search(phrase)).matches, phrase).toHaveLength(1);
+    }
+    await pdf.destroy();
+  });
+
   function countingSource(pageCount: number) {
     const getTextContent = vi.fn((pageIndex: number) =>
       Promise.resolve({ items: [{ str: `page ${pageIndex}`, hasEOL: false }], styles: {}, lang: null }),

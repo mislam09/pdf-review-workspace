@@ -10,7 +10,7 @@ export const PASSWORD = 'correct horse battery staple';
 export class Person {
   readonly api: DirectApi;
   readonly viewer: Viewer;
-  /** Console errors and uncaught exceptions of all pages since the start. */
+  /** Console errors, uncaught exceptions and policy violations of all pages since the start. */
   readonly problems: string[] = [];
 
   private constructor(
@@ -32,6 +32,12 @@ export class Person {
 
   static async open(browser: Browser, displayName: string, options: { url?: string; username?: string } = {}): Promise<Person> {
     const context = await browser.newContext({ baseURL: options.url ?? APP_URL, acceptDownloads: true });
+    await context.addInitScript(() => {
+      // The browser itself says nothing about an attempt whose failure the code expects.
+      addEventListener('securitypolicyviolation', ({ violatedDirective, blockedURI }) => {
+        console.error(`Content-Security-Policy: ${violatedDirective} blocked ${blockedURI}`);
+      });
+    });
     const page = await context.newPage();
     const username = options.username ?? `${displayName.toLowerCase()}-${randomBytes(4).toString('hex')}`;
     const person = new Person(context, page, displayName, username);
@@ -63,6 +69,14 @@ export class Person {
       await this.page.getByRole('button', { name: 'Sign in', exact: true }).first().click();
     }
     await this.fillAccountDialog('Sign in');
+  }
+
+  /** Signs out in the account menu. Changes that were not sent yet would need another decision. */
+  async signOut(): Promise<void> {
+    await this.page.getByRole('button', { name: this.displayName, exact: true }).click();
+    await this.page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(this.page.getByRole('button', { name: this.displayName, exact: true })).toHaveCount(0);
+    await expect(this.page.getByRole('dialog')).toHaveCount(0);
   }
 
   /** Publishes the open local document. The account must be signed in. */

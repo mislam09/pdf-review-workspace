@@ -412,19 +412,25 @@ export function publishingError(): CommandError {
 
 const CONTROL_CHARACTERS = /\p{Cc}/gu;
 
+/**
+ * Invisible characters that force a writing direction. The server removes them as well: a title
+ * that leaves one open would reverse the words of the interface that come after it.
+ */
+const DIRECTION_CONTROLS = /[\u202a-\u202e\u2066-\u2069]/g;
+
 /** File names are only labels here, but a path or control characters would still be confusing. */
 function plainFileName(name: string): string {
   const base = name.split(/[\\/]/).at(-1) ?? '';
-  return base.replace(CONTROL_CHARACTERS, '').toWellFormed().trim() || 'document.pdf';
+  return base.replace(CONTROL_CHARACTERS, '').replace(DIRECTION_CONTROLS, '').toWellFormed().trim() || 'document.pdf';
 }
 
 function cleanTitle(title: string): string {
-  return title.replace(CONTROL_CHARACTERS, ' ').trim().slice(0, LIMITS.maxTitleLength).toWellFormed().trim();
+  return title.replace(DIRECTION_CONTROLS, '').replace(CONTROL_CHARACTERS, ' ').trim().slice(0, LIMITS.maxTitleLength).toWellFormed().trim();
 }
 
 /** Checks a title typed by the user; the same rules apply to local and shared documents. */
 export function requireTitle(title: string): string {
-  const trimmed = title.trim();
+  const trimmed = title.replace(DIRECTION_CONTROLS, '').trim();
   if (trimmed === '') throw new CommandError('invalid', 'Enter a title.');
   if (trimmed.length > LIMITS.maxTitleLength) {
     throw new CommandError('invalid', `Use at most ${LIMITS.maxTitleLength} characters for the title.`);

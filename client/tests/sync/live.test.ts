@@ -11,6 +11,7 @@ class FakeHub {
   members = new Set(['a', 'b']);
   readonly calls: string[] = [];
   private readonly handlers = new Map<string, Handler>();
+  attemptFailed: () => void = () => undefined;
   private reconnected: Handler = () => undefined;
   private closed: Handler = () => undefined;
 
@@ -62,7 +63,7 @@ let clock: TestClock;
 let hubs: FakeHub[];
 let reachable: boolean;
 let channel: SignalRChannel;
-const listener = { onChange: vi.fn(), onAccessChange: vi.fn(), onConnected: vi.fn() };
+const listener = { onChange: vi.fn(), onAccessChange: vi.fn(), onConnected: vi.fn(), onAttemptFailed: vi.fn() };
 
 beforeEach(() => {
   clock = new TestClock();
@@ -71,8 +72,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   channel = new SignalRChannel({
     clock,
-    createHub: () => {
+    createHub: (attemptFailed) => {
       const hub = new FakeHub();
+      hub.attemptFailed = attemptFailed;
       hub.reachable = reachable;
       hubs.push(hub);
       return hub as unknown as LiveHub;
@@ -119,6 +121,21 @@ describe('live notifications', () => {
     channel.start(listener);
     await vi.waitFor(() => expect(listener.onAccessChange).toHaveBeenCalledWith('not-a-member'));
   });
+});
+
+it('every attempt that fails is reported, but not a connection that was closed on purpose', async () => {
+  channel.start(listener);
+  await connected(1);
+  hubs[0]!.attemptFailed();
+  expect(listener.onAttemptFailed).toHaveBeenCalledTimes(1);
+  reachable = false;
+  hubs[0]!.close();
+  expect(listener.onAttemptFailed).toHaveBeenCalledTimes(1);
+  clock.advance(1000);
+  await vi.waitFor(() => expect(listener.onAttemptFailed).toHaveBeenCalledTimes(2));
+  await channel.stop();
+  hubs[1]!.attemptFailed();
+  expect(listener.onAttemptFailed).toHaveBeenCalledTimes(2);
 });
 
 describe('a missing connection', () => {

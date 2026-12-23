@@ -17,8 +17,8 @@ public static class ReviewEndpoints
     public static void MapReview(this IEndpointRouteBuilder api)
     {
         var document = api.MapGroup("/documents/{documentId:guid}");
-        document.MapGet("/snapshot", GetSnapshotAsync);
-        document.MapGet("/changes", GetChangesAsync);
+        document.MapGet("/snapshot", GetSnapshotAsync).RequireRateLimiting(RateLimits.Reads);
+        document.MapGet("/changes", GetChangesAsync).RequireRateLimiting(RateLimits.Reads);
         document.MapPost("/operations", ApplyOperationsAsync)
             .RequireRateLimiting(RateLimits.Operations)
             .WithMetadata(new RequestSizeLimitAttribute(MaxBatchBytes));

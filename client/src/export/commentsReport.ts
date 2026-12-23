@@ -1,4 +1,4 @@
-import type { AnnotationKind } from '../domain/model';
+import { LIMITS, type AnnotationKind } from '../domain/model';
 import { MARK_COLORS } from '../pdf/markLayout';
 import { compareByAge, compareMarks, numberMarks } from './numbering';
 import type { ExportDocument, ExportMark, ExportNotes, ExportReply } from './types';
@@ -26,6 +26,12 @@ const formatTime = (iso: string) => new Date(iso).toISOString().replace('T', ' '
 const counted = (count: number, singular: string, plural = `${singular}s`) =>
   `${count} ${count === 1 ? singular : plural}`;
 
+/** Quotes of the greatest length that end like this were shortened when the mark was made. */
+const isShortened = (quote: string) => quote.length >= LIMITS.maxQuoteLength - 1 && quote.endsWith('…');
+
+const quoteLabel = (quote: string) =>
+  isShortened(quote) ? `Marked text (only the first ${LIMITS.maxQuoteLength} characters):` : 'Marked text:';
+
 function describeAuthorship(item: ExportMark | ExportReply): string[] {
   return [
     `Author:  ${singleLine(item.authorName)}`,
@@ -42,7 +48,7 @@ function describeMark(mark: ExportMark, number: number): string[] {
     RULE,
     `${number}. Page ${mark.pageIndex + 1} | ${KIND_LABELS[mark.kind]} | ${MARK_COLORS[mark.color].label} | ${status}`,
     ...describeAuthorship(mark),
-    ...(mark.quote ? ['', 'Marked text:', indented(mark.quote)] : []),
+    ...(mark.quote ? ['', quoteLabel(mark.quote), indented(mark.quote)] : []),
     '',
     ...(mark.body ? ['Comment:', indented(mark.body)] : ['No comment.']),
     ...replies.flatMap((reply, index) => [

@@ -44,6 +44,29 @@ public sealed class ProtectionTests(PostgresServer postgres)
         await other.PublishAsync();
     }
 
+    [Theory]
+    [InlineData("snapshot")]
+    [InlineData("changes?after=0")]
+    [InlineData("file")]
+    public async Task ReadingTheReviewAndThePdfIsLimitedPerAccount(string resource)
+    {
+        await using var app = await TestApp.StartAsync(postgres, ("RateLimits:Reads:Requests", "2"));
+        using var client = await app.CreateClient().RegisterAsync();
+        using var other = await app.CreateClient().RegisterAsync();
+        var document = await client.PublishAsync();
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/documents/{document.Id}/{resource}")).StatusCode);
+        }
+
+        var limited = await client.GetAsync($"/api/documents/{document.Id}/{resource}");
+        await limited.ShouldBeProblemAsync(429, "rate_limited");
+        Assert.InRange(limited.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 1, 60);
+        // Work that waits on the device can still be sent, and nobody else is held up.
+        await client.ApplyAsync(document.Id, TestOperation.Note());
+        await other.GetAsync($"/api/documents/{document.Id}/{resource}").ShouldBeProblemAsync(404, "document_unavailable");
+    }
+
     [Fact]
     public async Task BodiesLargerThanAnEndpointNeedsAreRefused()
     {

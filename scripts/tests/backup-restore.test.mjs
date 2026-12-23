@@ -150,14 +150,15 @@ test('a new installation takes over accounts, sessions, documents and marks', as
   assert.deepEqual(await readState(elsewhere), state);
 });
 
-/** Everything the server stores for a person. Restoring changes the sequence numbers on purpose. */
+/** Everything the server stores for a person, without the numbers that restoring moves forward on purpose. */
 async function readState(browser) {
   const { documents } = await browser.get('/api/documents');
   return Promise.all(documents.map(async ({ latestSequence: _, ...document }) => {
     const { annotations, replies } = await browser.get(`/api/documents/${document.id}/snapshot`);
     const file = await browser.getBytes(`/api/documents/${document.id}/file`);
     assert.equal(createHash('sha256').update(file).digest('hex'), document.sha256);
-    return { document, annotations, replies };
+    const content = ({ revision: _, ...entry }) => entry;
+    return { document, annotations: annotations.map(content), replies: replies.map(content) };
   }));
 }
 

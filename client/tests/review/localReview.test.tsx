@@ -240,6 +240,7 @@ describe('comments', () => {
     await user.clear(thread.getByRole('textbox', { name: 'Reply' }));
     await user.keyboard('A better answer');
     await user.click(thread.getByRole('button', { name: 'Save' }));
+    expect(await thread.findByText('A better answer')).toBeDefined();
     await user.click(await thread.findByRole('button', { name: 'Delete reply' }));
     await waitFor(() => expect(thread.queryByText('A better answer')).toBeNull());
     expect(document.activeElement).toBe(thread.getByRole('button', { name: 'Reply' }));

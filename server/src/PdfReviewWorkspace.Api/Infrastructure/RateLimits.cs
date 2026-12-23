@@ -28,11 +28,17 @@ public sealed class RateLimitOptions
     /// <summary>Operation batches per account.</summary>
     public RequestLimit Operations { get; init; } = new() { Requests = 300, WindowSeconds = 60 };
 
+    /// <summary>
+    /// Snapshots, pages of changes and PDF downloads per account. An application that polls and
+    /// catches up in several tabs stays far below it.
+    /// </summary>
+    public RequestLimit Reads { get; init; } = new() { Requests = 600, WindowSeconds = 60 };
+
     /// <summary>Creating, previewing and accepting invitations, per account.</summary>
     public RequestLimit Invitations { get; init; } = new() { Requests = 60, WindowSeconds = 600 };
 
     public bool IsValid() =>
-        ConcurrentUploads > 0 && new[] { Auth, Uploads, Operations, Invitations }.All(limit => limit is { Requests: > 0, WindowSeconds: > 0 });
+        ConcurrentUploads > 0 && new[] { Auth, Uploads, Operations, Reads, Invitations }.All(limit => limit is { Requests: > 0, WindowSeconds: > 0 });
 }
 
 public sealed class RequestLimit
@@ -47,6 +53,7 @@ public static class RateLimits
     public const string Auth = "auth";
     public const string Uploads = "uploads";
     public const string Operations = "operations";
+    public const string Reads = "reads";
     public const string Invitations = "invitations";
 
     /// <summary>What to answer in Retry-After when a running upload has to finish first and nobody knows when it will.</summary>
@@ -58,6 +65,7 @@ public static class RateLimits
             limiter.AddPolicy(Auth, context => Window(context, options => options.Auth, ClientAddress(context)));
             limiter.AddPolicy(Uploads, context => Window(context, options => options.Uploads, Account(context)));
             limiter.AddPolicy(Operations, context => Window(context, options => options.Operations, Account(context)));
+            limiter.AddPolicy(Reads, context => Window(context, options => options.Reads, Account(context)));
             limiter.AddPolicy(Invitations, context => Window(context, options => options.Invitations, Account(context)));
 
             // An endpoint can name only one policy, so the second limit on uploads is a global one that lets everything else pass.

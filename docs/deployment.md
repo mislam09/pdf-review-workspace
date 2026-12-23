@@ -96,7 +96,7 @@ The server checks its settings when it starts. If a value is invalid, this comma
 ### Requests per client
 
 Whoever exceeds a limit gets an answer that says when to try again, and the application does so by
-itself for edits. The counters are kept in memory and start again with the server.
+itself for synchronization. The counters are kept in memory and start again with the server.
 
 | Setting | Default | Counted per |
 | --- | --- | --- |
@@ -104,6 +104,7 @@ itself for edits. The counters are kept in memory and start again with the serve
 | `RateLimits__Uploads__Requests` in `RateLimits__Uploads__WindowSeconds` | `30` in `600` | Account |
 | `RateLimits__ConcurrentUploads` | `3` | Account, at the same time |
 | `RateLimits__Operations__Requests` in `RateLimits__Operations__WindowSeconds` | `300` in `60` | Account: requests with edits |
+| `RateLimits__Reads__Requests` in `RateLimits__Reads__WindowSeconds` | `600` in `60` | Account: requests for marks, changes and PDFs |
 | `RateLimits__Invitations__Requests` in `RateLimits__Invitations__WindowSeconds` | `60` in `600` | Account |
 
 ### Accounts, files and hosting
@@ -198,10 +199,12 @@ scripts/restore.sh --replace backups/pdf-review-workspace-20261222T221213Z.tar
 What to expect afterwards:
 
 - Passwords, roles and open invitations are as they were at the time of the backup.
-- People who were signed in at that time and use the same address stay signed in.
+- People who were signed in at that time and use the same address stay signed in, even if they
+  signed out after the backup.
 - Edits that reached the server after the backup are lost. Browsers that have seen them notice
-  that the server was restored and load its state. Edits they had not sent yet are kept and sent.
-  If such an edit builds on a lost one, it is listed under "Changes need attention" instead.
+  that the server was restored and load its state. New marks and replies they had not sent yet are
+  sent. Unsent changes to marks and replies from before the restore are listed under "Changes need
+  attention", because the text they were based on may be a different one now.
 - The application has to be the version that made the backup or a newer one. The script refuses
   a backup of a newer version.
 
@@ -224,8 +227,8 @@ Before you start:
 - You need a host name whose DNS record points to the server, and ports 80 and 443 have to be
   reachable from the internet.
 - Everybody who can open the address can create an account. This version has no setting to turn
-  registration off. The quotas above apply to each account, not to all together. If only certain
-  people should get in, keep the server in a private network or VPN.
+  registration off. The quotas above apply to each account, not to all together, and the history of
+  changes has none. If only certain people should get in, keep the server in a private network or VPN.
 
 Write the host name and the list of Compose files to `.env`, so that every command on this page,
 including the backup scripts, uses them:
@@ -333,6 +336,10 @@ file storage, and suits an external monitor.
   deleted from the application.
 - It runs as one server process. Starting several copies of the `app` container is not supported,
   because limits and live connections are kept in memory.
+- It does not limit the size of the database. The storage quota counts PDFs only. Every version of a
+  comment stays in the history until the comment or the document is deleted. Somebody who sends long
+  texts with a script, as fast as the limits allow, could add several hundred megabytes a minute.
+  Watch the free disk space, and only let people in whom you trust.
 - Data is not encrypted on the disk, and whoever runs the server can read it. See
   [privacy.md](privacy.md).
 

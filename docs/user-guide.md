@@ -129,6 +129,10 @@ Open **Download** and choose **Export review**, then one of these:
 The marks in the exported PDF are part of the page, so other programs show them but cannot edit
 them. If the original has a digital signature, it is not valid in the exported copy.
 
+Annotations and form fields that the PDF had before stay in the exported copy and can cover one of
+your marks. Links and scripts in a PDF do nothing in this application, but they are still in every
+copy, and another program may run them.
+
 ## Share a document
 
 1. Open the document and choose **Share**. If you are not signed in, choose **Sign in**. If you

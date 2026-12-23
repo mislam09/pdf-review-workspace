@@ -1,4 +1,5 @@
-import { PDFDocument } from 'pdf-lib';
+import { deflateSync } from 'node:zlib';
+import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 import { LIMITS } from '../../src/domain/model';
 import { inspectPdf, openPdf, sha256Hex } from '../../src/pdf/engine';
@@ -21,6 +22,9 @@ describe('inspectPdf', () => {
     ['pages-250.pdf', 250, '250 pages'],
     ['active-content.pdf', 1, 'Active content'],
     ['signature-field.pdf', 1, 'Signature field'],
+    ['unfinished-content.pdf', 5, 'Unfinished page content'],
+    ['right-to-left.pdf', 1, 'Right-to-left text'],
+    ['dense-lines.pdf', 1, 'Dense lines'],
   ])('accepts %s', async (name, pageCount, title) => {
     expect(await inspectPdf(fixture(name))).toEqual({ ok: true, pageCount, title });
   });
@@ -32,6 +36,7 @@ describe('inspectPdf', () => {
     ['corrupt.pdf', 'pdf_invalid'],
     ['not-a-pdf.pdf', 'pdf_invalid'],
     ['empty.pdf', 'pdf_invalid'],
+    ['stale-revision.pdf', 'pdf_unsupported'],
   ])('refuses %s as %s', async (name, code) => {
     const result = await inspectPdf(fixture(name));
     expect(result).toMatchObject({ ok: false, code });
@@ -39,7 +44,7 @@ describe('inspectPdf', () => {
   });
 
   it('covers every fixture', () => {
-    expect(Object.keys(manifest)).toHaveLength(12);
+    expect(Object.keys(manifest)).toHaveLength(16);
   });
 
   it('accepts a file of exactly the size limit and refuses one byte more', async () => {
@@ -62,6 +67,32 @@ describe('inspectPdf', () => {
     expect(await inspectPdf(bytes)).toMatchObject({ code: 'pdf_unsupported' });
   });
 
+  it.each([
+    ['an unknown encoding', { Filter: 'Unknown' }],
+    ['one encoding after another that is unknown', { Filter: ['ASCIIHexDecode', 'Unknown'] }],
+    ['a predictor', { Filter: 'FlateDecode', DecodeParms: { Predictor: 12, Columns: 4 } }],
+  ])('refuses page content with %s, which the exporter could not check', async (_, entries) => {
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    const { node } = pdf.addPage();
+    const content = PDFRawStream.of(pdf.context.obj({ ...entries, Length: 0 }), new Uint8Array());
+    node.set(PDFName.Contents, pdf.context.register(content));
+    expect(await inspectPdf(await pdf.save())).toMatchObject({ code: 'pdf_unsupported' });
+  });
+
+  it('refuses content that is cut off inside another encoding, and accepts it when complete', async () => {
+    const compressed = deflateSync('0 g 10 10 50 50 re f '.repeat(3));
+    const result = async (data: Uint8Array) => {
+      const pdf = await PDFDocument.create();
+      const content = new TextEncoder().encode(`${Buffer.from(data).toString('hex')}>`);
+      const entries = { Filter: ['ASCIIHexDecode', 'FlateDecode'], Length: content.length };
+      pdf.addPage().node.set(PDFName.Contents, pdf.context.register(PDFRawStream.of(pdf.context.obj(entries), content)));
+      return inspectPdf(await pdf.save());
+    };
+    expect(await result(compressed)).toMatchObject({ ok: true });
+    expect(await result(compressed.subarray(0, 12))).toMatchObject({ code: 'pdf_unsupported' });
+  });
+
   it('leaves the bytes usable and stops when aborted', async () => {
     const bytes = fixture('text-mixed-sizes.pdf');
     await inspectPdf(bytes);
@@ -80,6 +111,14 @@ describe('openPdf', () => {
     const { items } = await pdf.getTextContent(1);
     expect(items.map((item) => ('str' in item ? item.str : ''))).toContain('Unique marker bravo');
     expect(await sha256Hex(bytes)).toBe(manifest['text-mixed-sizes.pdf']?.sha256);
+    await pdf.destroy();
+  });
+
+  it('returns right-to-left text in reading order, whichever way the file lists it', async () => {
+    const pdf = await openPdf(fixture('right-to-left.pdf'));
+    const { items } = await pdf.getTextContent(0);
+    const text = items.map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : '')).join('');
+    expect(text.trim()).toBe('המסמך נבדק בשנת 2026 עם PDF viewer חדש\nשורה שנייה בעמוד');
     await pdf.destroy();
   });
 

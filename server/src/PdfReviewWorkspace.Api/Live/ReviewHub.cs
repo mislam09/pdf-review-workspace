@@ -19,12 +19,19 @@ public interface IReviewClient
 
 /// <summary>Lets a signed-in client follow the documents it has open.</summary>
 [Authorize]
-public sealed class ReviewHub(LiveConnections connections, DocumentAccess access) : Hub<IReviewClient>
+public sealed class ReviewHub(LiveConnections connections, UserSessions sessions, DocumentAccess access) : Hub<IReviewClient>
 {
-    public override Task OnConnectedAsync()
+    public override async Task OnConnectedAsync()
     {
         connections.Add(Context.ConnectionId, Context.User!.GetUserId(), Context.Abort);
-        return base.OnConnectedAsync();
+        // Signing out closes the connections in the list. One that was not in it yet notices here.
+        // Not cancelled when the connection closes, because SignalR would log that as an error.
+        if (!await sessions.ContinueAsync(Context.User!, CancellationToken.None))
+        {
+            Context.Abort();
+        }
+
+        await base.OnConnectedAsync();
     }
 
     public override Task OnDisconnectedAsync(Exception? exception)

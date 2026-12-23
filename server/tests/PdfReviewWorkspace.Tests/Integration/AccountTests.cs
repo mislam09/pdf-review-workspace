@@ -18,7 +18,7 @@ public sealed class AccountTests(PostgresServer postgres, TestApp app) : IClassF
         Assert.Equal(25 * 1024 * 1024, before.Limits.MaxFileBytes);
 
         var username = $"New.User-{Guid.NewGuid():N}"[..20];
-        var registered = await client.PostAsync<SessionResponse>("/api/auth/register", new { username, displayName = "  Ana  ", password = ApiClient.Password });
+        var registered = await client.PostAsync<SessionResponse>("/api/auth/register", new { username, displayName = "\u202E  Ana  \u2066", password = ApiClient.Password });
 
         Assert.Equal((username, "Ana"), (registered.User!.Username, registered.User.DisplayName));
         Assert.Equal(registered, await client.GetAsync<SessionResponse>("/api/auth/session"));
@@ -88,6 +88,70 @@ public sealed class AccountTests(PostgresServer postgres, TestApp app) : IClassF
 
         Assert.Equal(HttpStatusCode.OK, (await client.LoginAsync(username.ToUpperInvariant(), ApiClient.Password)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/documents")).StatusCode);
+    }
+
+    [Fact]
+    public async Task SigningOutEndsEveryCopyOfTheCookieButNoOtherBrowser()
+    {
+        using var client = await app.CreateClient().RegisterAsync();
+        var document = await client.PublishAsync();
+        using var otherBrowser = app.CreateClient();
+        await otherBrowser.LoginAsync(client.User.Username, ApiClient.Password);
+        using var thief = app.CreateClient().WithStolenCookiesOf(client);
+        Assert.Equal(HttpStatusCode.OK, (await thief.SendOperationsAsync(document.Id, TestOperation.Note())).StatusCode);
+
+        await client.SendAsync(HttpMethod.Post, "/api/auth/logout");
+
+        await thief.GetAsync($"/api/documents/{document.Id}/snapshot").ShouldBeProblemAsync(401, "not_authenticated");
+        await thief.SendOperationsAsync(document.Id, TestOperation.Note()).ShouldBeProblemAsync(401, "not_authenticated");
+        Assert.False((await thief.GetAsync<SessionResponse>("/api/auth/session")).Authenticated);
+        Assert.Equal(1, (await otherBrowser.GetSnapshotAsync(document.Id)).Sequence);
+    }
+
+    [Fact]
+    public async Task SigningInAsSomeoneElseEndsTheFormerSession()
+    {
+        using var first = await app.CreateClient().RegisterAsync();
+        using var second = await app.CreateClient().RegisterAsync();
+        using var thief = app.CreateClient().WithStolenCookiesOf(first);
+
+        await first.LoginAsync(second.User.Username, ApiClient.Password);
+
+        Assert.Equal(second.User, (await first.GetAsync<SessionResponse>("/api/auth/session")).User);
+        // The copy belongs to neither account now. In particular it has not followed the browser to the new one.
+        Assert.Null((await thief.GetAsync<SessionResponse>("/api/auth/session")).User);
+    }
+
+    [Fact]
+    public async Task SignOutStillEndsASessionThatWasRenewed()
+    {
+        await using var ownClock = await TestApp.StartAsync(postgres);
+        using var client = await ownClock.CreateClient().RegisterAsync();
+        ownClock.Clock.Advance(TimeSpan.FromDays(10));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/documents")).StatusCode);
+        using var thief = ownClock.CreateClient().WithStolenCookiesOf(client);
+        Assert.Equal(HttpStatusCode.OK, (await thief.GetAsync("/api/documents")).StatusCode);
+
+        await client.SendAsync(HttpMethod.Post, "/api/auth/logout");
+
+        await thief.GetAsync("/api/documents").ShouldBeProblemAsync(401, "not_authenticated");
+    }
+
+    [Fact]
+    public async Task OnlySessionsNobodyUsesAnyMoreAreForgotten()
+    {
+        await using var ownClock = await TestApp.StartAsync(postgres);
+        using var abandoned = await ownClock.CreateClient().RegisterAsync();
+        using var active = await ownClock.CreateClient().RegisterAsync();
+        ownClock.Clock.Advance(TimeSpan.FromDays(10));
+        await active.GetAsync("/api/documents");
+        ownClock.Clock.Advance(TimeSpan.FromDays(10));
+
+        using var latest = await ownClock.CreateClient().RegisterAsync();
+
+        Assert.Equal(HttpStatusCode.OK, (await active.GetAsync("/api/documents")).StatusCode);
+        Assert.Equal(2, await ownClock.QuerySqlAsync<long>("SELECT count(*) FROM user_sessions"));
+        Assert.Equal(0, await ownClock.QuerySqlAsync<long>($"SELECT count(*) FROM user_sessions WHERE user_id = '{abandoned.User.Id}'"));
     }
 
     [Fact]

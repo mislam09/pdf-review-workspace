@@ -43,6 +43,10 @@ also records events, such as a new account, a shared or deleted document, an acc
 an account locked after wrong passwords. Accounts and documents appear there as IDs. Comments,
 titles, file names, names, passwords, cookies and invitation links are not logged.
 
+For every browser that is signed in, the server also stores a random ID and when it was last used,
+to within a day. Signing out deletes this entry. If nobody signs out, it is deleted after the
+session has expired, the next time anybody signs in.
+
 ## On your device
 
 - Offline copies are not encrypted by the application. Anybody who can use your browser profile

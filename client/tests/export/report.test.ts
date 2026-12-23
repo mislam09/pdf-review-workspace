@@ -3,6 +3,7 @@ import { PDFDocument, PDFName, type PDFObject } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { buildCommentsReport, encodeReport } from '../../src/export/commentsReport';
 import { exportAnnotatedPdf } from '../../src/export/annotatedPdf';
+import { LIMITS } from '../../src/domain/model';
 import { safeFileName } from '../../src/export/fileNames';
 import { numberMarks } from '../../src/export/numbering';
 import { buildReviewBundle, reviewBundleName, reviewedPdfName } from '../../src/export/reviewBundle';
@@ -138,6 +139,14 @@ No comment.
     const bytes = encodeReport(buildCommentsReport({ document, marks, exportedAt }));
     const decoded = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
     expect(indentedBlocks(decoded)).toEqual([text, text, text]);
+  });
+
+  it('says when a quote contains only the start of the marked text', () => {
+    const labelOf = (quote: string) =>
+      /^Marked text.*$/m.exec(buildCommentsReport({ document, exportedAt, marks: [noteAt('a', 0, 0, { quote })] }))?.[0];
+    expect(labelOf(`${'x'.repeat(LIMITS.maxQuoteLength - 1)}…`)).toBe('Marked text (only the first 2000 characters):');
+    expect(labelOf('x'.repeat(LIMITS.maxQuoteLength))).toBe('Marked text:');
+    expect(labelOf('And so on…')).toBe('Marked text:');
   });
 
   it('keeps comments from imitating other entries, with any kind of line break', () => {

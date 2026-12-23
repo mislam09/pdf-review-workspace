@@ -70,6 +70,7 @@ the bundle.
 
 ```mermaid
 erDiagram
+  users ||--o{ user_sessions : "is signed in with"
   users ||--o{ document_members : "has access through"
   users ||--o{ documents : owns
   users ||--o{ annotations : wrote
@@ -336,7 +337,8 @@ somebody without access, a document looks exactly like one that does not exist.
 
 - **Passwords** are hashed with PBKDF2 (HMAC-SHA-512, 210,000 iterations) by ASP.NET Core
   Identity. Ten wrong passwords in a row lock an account for five minutes.
-- **The session** is an encrypted cookie that scripts cannot read (`HttpOnly`,
+- **The session** is an entry in the database that signing out deletes, so that a copied cookie
+  stops working as well. The cookie that names it is encrypted and hidden from scripts (`HttpOnly`,
   `SameSite=Strict`). State-changing requests also need an antiforgery token in a header.
 - **Invitations** are single-use links that expire after seven days. The token consists of 32 random
   bytes, and the database stores only its SHA-256. The token is in the part of the address after
@@ -370,6 +372,14 @@ calculated from the marks that exist and never stored, so they change when marks
 Marks become part of the page. They are not PDF annotation objects that other programs could
 edit. A digital signature in the original is no longer valid in the exported copy, and the
 export dialog says so.
+
+Some PDFs contain pages that are never finished: a coordinate system is not restored, a hidden
+layer is not closed, or the data is cut off. `client/src/export/pageContent.ts` closes what is open
+or leaves out the unfinished part, so that marks are drawn where they were made. The export uses
+another PDF library than the display. When a PDF is added, the application therefore compares the
+size and rotation of every page in both and refuses a file that they read differently.
+Annotations and form fields of the original are kept. PDF readers draw them above the page, so they
+can cover a mark.
 
 ## HTTP API
 
@@ -422,11 +432,9 @@ server tests reproduce them, so a field that is renamed on one side only breaks 
 | One lock per document | Simple ordering that is easy to reason about | Writes to one document happen one after the other |
 | Live connections and request limits in memory | No additional service to run | The server has to be a single process |
 | Full state in every change instead of differences | Applying a change needs no earlier version | A few hundred bytes more per change |
+| Sessions are listed in the database | Signing out ends every copy of a cookie, but no other browser | One small query per request, and nobody can sign out while the database is down |
 | History and receipts are kept | A device can return after months and still synchronize safely | The database grows with every change |
 | Marks drawn into the exported page | They look the same in every reader | They cannot be edited in other programs |
-
-Signing out removes the session cookie from the browser. The cookie's content is not recorded on
-the server, so a copy that was stolen earlier would remain valid until it expires.
 
 Possible extensions that were deliberately left out of version 1: exporting real PDF
 annotations, a compacted change history, several server processes with a shared message bus, and

@@ -1,8 +1,9 @@
 import { createServer, request as httpRequest } from 'node:http';
-import type { IncomingMessage, Server } from 'node:http';
+import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import { connect } from 'node:net';
 import { APP_PORT } from './environment';
+import { NextRelease } from './next-release';
 
 export interface ProxiedExchange {
   method: string;
@@ -18,13 +19,15 @@ type Matcher = (request: IncomingMessage) => boolean;
 /**
  * Sits between one browser context and the real server. It never answers on the server's
  * behalf; its only powers are to lose a response after the server has finished producing
- * it, to refuse live-update connections, and to record how many bytes were sent.
+ * it, to refuse connections, to rename the files of the application the way an update of the
+ * server does, and to record how many bytes were sent.
  */
 export class FaultProxy {
   readonly exchanges: ProxiedExchange[] = [];
   private drops: { matches: Matcher; thenRefuse: boolean }[] = [];
   private refuseMatchers: Matcher[] = [];
   private readonly sockets = new Set<Socket>();
+  private release: NextRelease | null = null;
 
   private constructor(private readonly server: Server) {}
 
@@ -49,8 +52,13 @@ export class FaultProxy {
       };
       proxy.exchanges.push(exchange);
       // The Host header passes through unchanged, so the server sees the origin the browser sees.
+      const { release } = proxy;
+      const headers = { ...request.headers };
+      // The checksums of the server belong to the files as they were before.
+      if (release) for (const name of ['if-none-match', 'if-modified-since', 'accept-encoding']) delete headers[name];
       const upstream = httpRequest({
-        host: '127.0.0.1', port: APP_PORT, method: request.method, path: request.url, headers: request.headers,
+        host: '127.0.0.1', port: APP_PORT, method: request.method, headers,
+        path: release ? release.pathOnServer(request.url ?? '/') : request.url,
       });
       request.on('data', (chunk: Buffer) => { exchange.requestBytes += chunk.length; });
       request.pipe(upstream);
@@ -69,6 +77,7 @@ export class FaultProxy {
           });
           return;
         }
+        if (release?.isRewritten(answer.headers['content-type'])) return void sendRewritten(release, answer, response);
         response.writeHead(answer.statusCode ?? 502, answer.rawHeaders);
         answer.pipe(response);
       });
@@ -110,6 +119,11 @@ export class FaultProxy {
     this.refuseMatchers.push(matches);
   }
 
+  /** From now on the application comes from the next release, as after an update of the server. */
+  async updateApplication(): Promise<void> {
+    this.release = await NextRelease.read();
+  }
+
   allowAll(): void {
     this.drops = [];
     this.refuseMatchers = [];
@@ -119,4 +133,15 @@ export class FaultProxy {
     for (const socket of this.sockets) socket.destroy();
     await new Promise<void>((resolve, reject) => this.server.close((error) => (error ? reject(error) : resolve())));
   }
+}
+
+async function sendRewritten(release: NextRelease, answer: IncomingMessage, response: ServerResponse): Promise<void> {
+  answer.setEncoding('utf8');
+  let text = '';
+  for await (const part of answer) text += part;
+  const body = Buffer.from(release.rewrite(text));
+  const headers = { ...answer.headers, 'content-length': String(body.length) };
+  delete headers.etag;
+  delete headers['last-modified'];
+  response.writeHead(answer.statusCode ?? 502, headers).end(body);
 }

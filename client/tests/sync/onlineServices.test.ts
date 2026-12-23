@@ -138,6 +138,26 @@ describe('synchronizing in the background', () => {
     expect(server.state(documentId).annotations).toHaveLength(1);
   });
 
+  it('does not wait for the next poll when the live connection cannot be restored', async () => {
+    const tab = await openDocument({ live: true });
+    browser.offline = true;
+    tab.live.attempt('failed');
+    await becomes(tab, 'Offline');
+    await tab.commands.createMark(documentId, note('written meanwhile'));
+
+    // No clock moves here: the server answers again, so nothing waits for its next attempt.
+    browser.offline = false;
+    tab.live.attempt('connected');
+    await becomes(tab, 'Up to date');
+    expect(server.state(documentId).annotations).toMatchObject([{ body: 'written meanwhile' }]);
+
+    tab.page.emit('hidden');
+    const pulls = browser.count(isPull);
+    tab.live.attempt('failed');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(browser.count(isPull)).toBe(pulls);
+  });
+
   it('sends what a tab left behind that was closed right after an edit', async () => {
     const tab = await openDocument();
     tab.services.sync.setActiveDocument(null);

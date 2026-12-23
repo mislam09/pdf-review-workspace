@@ -1,5 +1,5 @@
 import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr';
-import { z } from 'zod';
+import { z } from '../api/zod';
 import { backoffDelay, systemClock, type Clock } from './timing';
 
 export interface LiveListener {
@@ -9,6 +9,8 @@ export interface LiveListener {
   onAccessChange(documentId: string): void;
   /** (Re)connected: anything may have happened in between. */
   onConnected(): void;
+  /** An attempt to connect failed: the server may be gone, or the session may have ended. */
+  onAttemptFailed(): void;
 }
 
 /**
@@ -32,7 +34,8 @@ export type LiveHub = Pick<
 export interface SignalRChannelOptions {
   readonly baseUrl?: string;
   readonly clock?: Clock;
-  readonly createHub?: () => LiveHub;
+  /** The hub calls `attemptFailed` whenever it has tried to restore its connection in vain. */
+  readonly createHub?: (attemptFailed: () => void) => LiveHub;
 }
 
 const changeMessage = z.object({ documentId: z.string(), sequence: z.number().int() });
@@ -40,7 +43,7 @@ const accessMessage = z.object({ documentId: z.string() });
 
 export class SignalRChannel implements LiveChannel {
   private readonly clock: Clock;
-  private readonly createHub: () => LiveHub;
+  private readonly createHub: (attemptFailed: () => void) => LiveHub;
   private readonly documents = new Set<string>();
   private listener: LiveListener | null = null;
   private hub: LiveHub | null = null;
@@ -50,7 +53,7 @@ export class SignalRChannel implements LiveChannel {
   constructor(options: SignalRChannelOptions = {}) {
     const { baseUrl = import.meta.env.BASE_URL, clock = systemClock } = options;
     this.clock = clock;
-    this.createHub = options.createHub ?? (() => buildHub(`${baseUrl}hubs/review`, clock));
+    this.createHub = options.createHub ?? ((attemptFailed) => buildHub(`${baseUrl}hubs/review`, clock, attemptFailed));
   }
 
   start(listener: LiveListener): void {
@@ -92,7 +95,7 @@ export class SignalRChannel implements LiveChannel {
   }
 
   private async connect(): Promise<void> {
-    const hub = this.createHub();
+    const hub = this.createHub(() => this.listener?.onAttemptFailed());
     this.hub = hub;
     hub.on('DocumentChanged', (message: unknown) => {
       const parsed = changeMessage.safeParse(message);
@@ -108,6 +111,7 @@ export class SignalRChannel implements LiveChannel {
       await hub.start();
     } catch {
       // The server may not be reachable, or a proxy may not allow any of the transports.
+      if (this.hub === hub) this.listener?.onAttemptFailed();
       this.retryLater(hub);
       return;
     }
@@ -143,12 +147,15 @@ function ignoreLostConnection(): undefined {
   return undefined;
 }
 
-function buildHub(url: string, clock: Clock): HubConnection {
+function buildHub(url: string, clock: Clock, attemptFailed: () => void): HubConnection {
   return new HubConnectionBuilder()
     .withUrl(url)
     .withAutomaticReconnect({
       // Never null: a laptop that slept for a day should reconnect like any other.
-      nextRetryDelayInMilliseconds: ({ previousRetryCount }) => backoffDelay(previousRetryCount + 1, clock.random()),
+      nextRetryDelayInMilliseconds: ({ previousRetryCount }) => {
+        if (previousRetryCount > 0) attemptFailed();
+        return backoffDelay(previousRetryCount + 1, clock.random());
+      },
     })
     // Failed attempts are expected while offline and would fill the console.
     .configureLogging(LogLevel.None)

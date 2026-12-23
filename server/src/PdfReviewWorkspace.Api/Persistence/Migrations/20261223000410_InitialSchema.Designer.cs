@@ -12,7 +12,7 @@ using PdfReviewWorkspace.Api.Persistence;
 namespace PdfReviewWorkspace.Api.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261222183530_InitialSchema")]
+    [Migration("20261223000410_InitialSchema")]
     partial class InitialSchema
     {
         /// <inheritdoc />
@@ -169,6 +169,29 @@ namespace PdfReviewWorkspace.Api.Persistence.Migrations
                         .HasDatabaseName("ix_users_normalized_user_name");
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("PdfReviewWorkspace.Api.Auth.UserSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_sessions");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_user_sessions_user_id");
+
+                    b.ToTable("user_sessions", (string)null);
                 });
 
             modelBuilder.Entity("PdfReviewWorkspace.Api.Documents.Document", b =>
@@ -633,6 +656,16 @@ namespace PdfReviewWorkspace.Api.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_tokens_users_user_id");
+                });
+
+            modelBuilder.Entity("PdfReviewWorkspace.Api.Auth.UserSession", b =>
+                {
+                    b.HasOne("PdfReviewWorkspace.Api.Auth.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_sessions_users_user_id");
                 });
 
             modelBuilder.Entity("PdfReviewWorkspace.Api.Documents.Document", b =>

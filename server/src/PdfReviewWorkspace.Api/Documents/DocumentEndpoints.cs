@@ -25,7 +25,7 @@ public static class DocumentEndpoints
         documents.MapPatch("/{documentId:guid}", RenameAsync);
         documents.MapDelete("/{documentId:guid}", DeleteAsync);
         documents.MapPost("/{documentId:guid}/publish/complete", CompletePublicationAsync);
-        documents.MapGet("/{documentId:guid}/file", DownloadAsync);
+        documents.MapGet("/{documentId:guid}/file", DownloadAsync).RequireRateLimiting(RateLimits.Reads);
     }
 
     private static async Task<DocumentListResponse> ListAsync(ClaimsPrincipal user, DocumentQueries queries, CancellationToken cancellationToken) =>

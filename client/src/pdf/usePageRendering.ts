@@ -5,7 +5,7 @@ import {
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFPageProxy, PageViewport, RenderTask } from 'pdfjs-dist';
 import { useEffect, useEffectEvent, useState, useSyncExternalStore, type RefObject } from 'react';
-import type { PdfTextContent } from './engine';
+import { readPageText } from './engine';
 
 /** The text layer of a page once it is in the document. */
 export interface RenderedTextLayer {
@@ -158,7 +158,7 @@ export function useTextLayer(
     let textLayer: TextLayer | null = null;
 
     const build = async () => {
-      const textContentSource: PdfTextContent = await page.getTextContent();
+      const textContentSource = await readPageText(page);
       if (!isCurrent) return;
       const element = document.createElement('div');
       element.className = className;

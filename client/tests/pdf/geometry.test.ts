@@ -202,9 +202,9 @@ describe('textBoxesToQuads', () => {
     expectClose(bottomLeft, [100 + 20 / Math.SQRT2, 500 - 20 / Math.SQRT2], 0.001);
   });
 
-  it('never returns more quads than a highlight may have', () => {
+  it('returns every line, also when there are more than a highlight may have', () => {
     const boxes = Array.from({ length: LIMITS.maxQuadsPerHighlight + 50 }, (_, line) => box(10, line * 3, 100, 2));
-    expect(merge(...boxes)).toHaveLength(LIMITS.maxQuadsPerHighlight);
+    expect(merge(...boxes)).toHaveLength(LIMITS.maxQuadsPerHighlight + 50);
   });
 });
 

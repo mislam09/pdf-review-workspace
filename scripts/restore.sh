@@ -138,6 +138,14 @@ compose exec --no-TTY db pg_restore --username "$DATABASE_USER" --dbname "$INCOM
 sql "$INCOMING" "UPDATE documents
   SET latest_sequence = GREATEST(latest_sequence + 1, (extract(epoch FROM clock_timestamp()) * 1000)::bigint)"
 
+# Marks and replies count their own changes, and an unsent change says on which number it is based.
+# If that number were given out a second time, the change would replace a text that its author has
+# never seen. Seconds since the beginning of 2026 are above every number used before.
+for table in annotations replies; do
+  sql "$INCOMING" "UPDATE $table
+    SET revision = GREATEST(revision + 1, (extract(epoch FROM clock_timestamp() - '2026-01-01Z'::timestamptz))::int)"
+done
+
 # Left over if an earlier restore was interrupted during the exchange.
 sql postgres "DROP DATABASE IF EXISTS $OUTGOING WITH (FORCE)"
 

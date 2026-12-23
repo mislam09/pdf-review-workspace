@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import { ANNOTATION_COLORS } from '../domain/model';
+import { z } from './zod';
 
 /**
  * Version 1 of the HTTP contract. These schemas validate every response at runtime.
