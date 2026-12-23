@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { Person } from '../support/people';
 import { firstPage, SHARED_FILE } from '../support/scenario';
+import { clientReview } from '../support/storage';
 import { openPdf, Viewer } from '../support/viewer';
 
 const SIZES = [
@@ -8,6 +9,7 @@ const SIZES = [
   { name: 'small laptop', width: 1024, height: 768 },
   { name: 'tablet', width: 768, height: 1024 },
   { name: 'phone', width: 375, height: 740 },
+  { name: 'small phone', width: 360, height: 640 },
 ];
 
 async function expectUsableLayout(page: Page): Promise<void> {
@@ -22,6 +24,21 @@ async function expectUsableLayout(page: Page): Promise<void> {
       const name = control.getAttribute('aria-label') ?? control.textContent?.trim() ?? control.tagName;
       if (box.left < -1 || box.right > innerWidth + 1) found.push(`"${name}" reaches outside the window`);
       if (control.matches('button, a') && !name && !control.title) found.push(`${control.outerHTML.slice(0, 80)} has no name`);
+      // The whole option belongs to a radio button. Links are as high as their line of text.
+      const target = (control.closest('label') ?? control).getBoundingClientRect();
+      if (!control.matches('a') && Math.min(target.width, target.height) < 24) found.push(`"${name}" is only ${target.width} by ${target.height}`);
+    }
+    // Controls that are higher than their bar cover what is above or below it.
+    for (const bar of document.querySelectorAll('header, [aria-label="Toolbar"], [aria-label="Marking tools"]')) {
+      const { top, bottom } = bar.getBoundingClientRect();
+      for (const control of bar.querySelectorAll('button')) {
+        const box = control.getBoundingClientRect();
+        const isInPanel = control.parentElement?.closest('[aria-expanded] + *') != null;
+        if (!isInPanel && box.height > 0 && (box.top < top - 1 || box.bottom > bottom + 1)) found.push(`"${control.textContent}" is higher than its bar`);
+      }
+    }
+    for (const fact of document.querySelectorAll('[data-document-id] :is(span, small, time)')) {
+      if (fact.scrollWidth > fact.clientWidth + 1 && getComputedStyle(fact).display !== 'inline') found.push(`"${fact.textContent}" is cut off`);
     }
     return found;
   });
@@ -72,35 +89,61 @@ for (const { name, width, height } of SIZES) {
 test('E14 a mark can be made, discussed and removed with the keyboard alone', async ({ page }) => {
   await page.goto('/');
   const viewer = await openPdf(page, SHARED_FILE);
-  /** Presses Tab until the element with this name has focus, the way a keyboard user gets there. */
-  const tabTo = async (role: 'button' | 'radio' | 'link' | 'application', name: string | RegExp) => {
-    const target = page.getByRole(role, { name }).first();
+  /** Presses Tab until this element has the focus, and expects to see on the way where the focus is. */
+  const tabTo = async (target: Locator, key: 'Tab' | 'Shift+Tab' = 'Tab') => {
     for (let presses = 0; presses < 80; presses += 1) {
-      if (await target.evaluate((element) => element === document.activeElement)) return target;
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(key);
+      const focused = await page.evaluate(describeFocus);
+      expect(focused.isShown, `focus on ${focused.name} can be seen`).toBe(true);
+      if (await target.evaluate((element) => element === document.activeElement)) return;
     }
-    throw new Error(`Tab never reached ${role} "${name}"`);
+    throw new Error(`Tab never reached ${target}`);
   };
-  const tools = page.getByRole('radio', { name: 'Select' });
-  await tools.focus();
+  await tabTo(page.getByRole('radio', { name: 'Select' }));
   for (let steps = 0; steps < 3; steps += 1) await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Add note' })).toBeChecked();
-  await page.getByTestId('drawing-layer').focus();
+  await tabTo(page.getByTestId('drawing-layer'));
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Comment', { exact: true })).toBeFocused();
   await page.keyboard.type('Typed without a mouse');
-  await tabTo('button', 'Save note');
+  await tabTo(page.getByRole('button', { name: 'Save note' }));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('article')).toContainText('Typed without a mouse');
 
-  await tabTo('button', 'Delete mark');
+  await tabTo(page.getByRole('button', { name: 'Reply', exact: true }));
   await page.keyboard.press('Enter');
-  const confirmation = page.getByRole('dialog');
-  if (await confirmation.isVisible()) await confirmation.getByRole('button', { name: 'Delete' }).press('Enter');
+  await page.keyboard.type('Answered without a mouse');
+  await tabTo(page.getByRole('button', { name: 'Send reply' }));
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Delete reply' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reply', exact: true })).toBeFocused();
+  await tabTo(page.getByRole('button', { name: 'Delete mark' }), 'Shift+Tab');
+  await page.keyboard.press('Enter');
+  // The reply would be lost as well, so there is a question.
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await tabTo(page.getByRole('dialog').getByRole('button', { name: 'Delete mark' }));
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('article')).toHaveCount(0);
   await expect(viewer.paper).toBeVisible();
 });
+
+/** The element with the focus, and whether something in the accent color shows that it has it. */
+function describeFocus(): { name: string; isShown: boolean } {
+  const element = document.activeElement ?? document.body;
+  const sample = document.body.appendChild(document.createElement('i'));
+  sample.style.color = 'var(--accent)';
+  const accent = getComputedStyle(sample).color;
+  sample.remove();
+  // The option around a radio button and the box around the search field show it for the control in them.
+  const around = [element, element.parentElement, element.parentElement?.parentElement].filter((shown) => shown != null);
+  const isShown =
+    around.map((shown) => getComputedStyle(shown)).some(({ outlineStyle, outlineColor, boxShadow }) =>
+      (outlineStyle !== 'none' && outlineColor === accent) || boxShadow.includes(accent)) ||
+    // A mark on the page is a drawing, which shows it with a frame.
+    [...element.querySelectorAll('polygon, circle')].some((frame) => getComputedStyle(frame).stroke === accent);
+  return { name: element.getAttribute('aria-label') ?? element.textContent?.trim() ?? element.tagName, isShown };
+}
 
 /** Writes a note in a window that is too narrow to show the comments next to the page. */
 async function addNoteInNarrowWindow(viewer: Viewer, text: string): Promise<void> {
@@ -178,6 +221,46 @@ test('E14 a phone shows the actions of a long comment, and opening a menu does n
     return control.contains(above) ? null : above?.textContent;
   });
   expect(coveredBy).toBeNull();
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.getByRole('button', { name: 'Reply', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Send reply' })).toBeInViewport({ ratio: 0.95 });
+  // One row for all the tools and the button for the comments.
+  expect((await page.getByRole('region', { name: 'Marking tools' }).boundingBox())?.height).toBeLessThan(60);
+  await context.close();
+});
+
+test('E14 an area and a note can be made by touch', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const touch = await context.newCDPSession(page);
+  await page.goto('/');
+  const viewer = await openPdf(page, SHARED_FILE);
+  const saved = async () => (await clientReview(page, viewer.documentId)).marks.map(({ kind, geometry }) => ({ kind, geometry }));
+  const near = (value: number) => expect.closeTo(value, 0);
+
+  await page.getByRole('radio', { name: 'Highlight area' }).tap();
+  const [from, to] = [await viewer.locate(firstPage(), [120, 560]), await viewer.locate(firstPage(), [320, 440])];
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: { x: number; y: number }[]) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', from);
+  for (const part of [0.25, 0.5, 0.75, 1]) {
+    await send('touchMove', { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part });
+  }
+  await send('touchEnd');
+  await expect.poll(saved).toHaveLength(1);
+
+  await page.getByRole('radio', { name: 'Add note' }).tap();
+  const spot = await viewer.locate(firstPage(), [300, 300]);
+  await page.touchscreen.tap(spot.x, spot.y);
+  await page.getByLabel('Comment', { exact: true }).fill('Placed with a finger');
+  await page.getByRole('button', { name: 'Save note' }).tap();
+  await expect.poll(saved).toHaveLength(2);
+  expect(await saved()).toEqual(
+    expect.arrayContaining([
+      { kind: 'area', geometry: { quad: [120, 560, 320, 560, 320, 440, 120, 440].map(near) } },
+      { kind: 'note', geometry: { point: [300, 300].map(near) } },
+    ]),
+  );
   await context.close();
 });
 
@@ -192,9 +275,28 @@ test('E14 comments can be answered at 400% zoom', async ({ page }) => {
   await page.keyboard.type('And answered');
   await page.getByRole('button', { name: 'Send reply' }).click();
   await expect(page.getByRole('article').getByText('And answered')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Library' }).click();
+  await page.getByRole('button', { name: /^Actions for/ }).click();
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  // The text scrolls in most of the window, not in what is left between a title and buttons that stay.
+  const room = await page.getByLabel('Title').evaluate((field) => {
+    let around = field.parentElement;
+    while (around && getComputedStyle(around).overflowY !== 'auto') around = around.parentElement;
+    return around?.clientHeight;
+  });
+  expect(room).toBeGreaterThan(180);
 });
 
-for (const { name, width, height } of SIZES) {
+test('E14 a note can be saved in the low window of a phone on its side', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await page.goto('/');
+  const viewer = await openPdf(page, SHARED_FILE);
+  await addNoteInNarrowWindow(viewer, 'A note that is long enough for several lines in its field. '.repeat(4));
+  await expect(page.getByRole('article')).toContainText('A note that is long enough');
+});
+
+for (const { name, width, height } of [...SIZES, { name: 'narrow tablet', width: 600, height: 900 }]) {
   test(`E14 text of twice the size stays usable in a ${name} window`, async ({ playwright, baseURL }) => {
     // The font size that people choose in the settings of their browser.
     const browser = await playwright.chromium.launch({ args: ['--blink-settings=defaultFontSize=32'] });

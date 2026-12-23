@@ -3,6 +3,8 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  /* The list below scrolls by itself. This is for a new note that is higher than a low window. */
+  overflow-y: auto;
   border-left: 1px solid var(--line);
   background: var(--surface);
 }
@@ -68,10 +70,6 @@
   .sidebar {
     border-top: 1px solid var(--line);
     border-left: 0;
-  }
-
-  .sidebar[data-composer-only] {
-    overflow-y: auto;
   }
 }
 

@@ -56,7 +56,8 @@
   font-size: var(--text-s);
 }
 
-.origin > span {
+.origin > span,
+.facts > :not(time) {
   min-width: 0;
   padding-left: var(--separator);
 }
@@ -65,13 +66,10 @@
 .facts > :not(time)::before {
   display: inline-block;
   width: var(--separator);
+  margin-left: calc(-1 * var(--separator));
   color: var(--ink-3);
   content: '·';
   text-align: center;
-}
-
-.origin > span::before {
-  margin-left: calc(-1 * var(--separator));
 }
 
 .facts {
@@ -133,6 +131,7 @@
   }
 
   .details {
+    --separator: 0px;
     display: contents;
   }
 

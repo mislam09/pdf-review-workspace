@@ -29,10 +29,9 @@
 
 .bottomBar {
   display: flex;
-  /* Very narrow windows and large text sizes need a second row. */
+  /* Very narrow windows and large text sizes need a second row. Without gaps, 360 pixels do not. */
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s1);
   min-height: 52px;
   padding: 0 var(--s1) env(safe-area-inset-bottom);
   border-top: 1px solid var(--line);

@@ -52,8 +52,8 @@
   }
 }
 
-/* The labels stay in the accessible names. */
-@media (max-width: 599px) {
+/* The labels stay in the accessible names. Large text needs their place in wider windows too. */
+@media (max-width: 37.4375em) {
   .library,
   .action {
     width: 40px;
