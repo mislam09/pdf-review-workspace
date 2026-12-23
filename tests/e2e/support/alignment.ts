@@ -32,14 +32,23 @@ const isYellowish = ([red, green, blue]: Rgb) => red - blue > 25 && green - blue
 const isWhite = (color: Rgb) => color.every((component) => component > 245);
 
 /**
- * Checks a yellow highlight against the known position of the text. Samples lie on the
- * baseline-to-ascender band of each line, where most of the area is paper rather than ink.
+ * Heights over the baseline, in font sizes: just below it, and just above the lowercase letters.
+ * Both are mostly paper. A pixel is almost as high as a band, so each has several samples.
+ */
+const BANDS = { 'below the letters': [-0.15, -0.1, -0.05], 'above the letters': [0.65, 0.7, 0.75] };
+
+/**
+ * Checks a yellow highlight against the known position of the text. A mark that is a few
+ * points too high or too low misses one of the bands. Samples through the letters would
+ * instead depend on how each platform draws them.
  */
 export function expectYellowOver(colorAt: Colorful, items: readonly TextItem[]): void {
   for (const item of items) {
-    const samples = Array.from({ length: 60 }, (_, index) => colorAt(onText(item, (index + 0.5) / 60, 0.25)));
-    const tinted = samples.filter(isYellowish).length;
-    expect(tinted, `tinted samples on "${item.text}"`).toBeGreaterThan(30);
+    for (const [band, heights] of Object.entries(BANDS)) {
+      const columns = Array.from({ length: 60 }, (_, index) => (index + 0.5) / 60);
+      const tinted = columns.filter((along) => heights.some((above) => isYellowish(colorAt(onText(item, along, above)))));
+      expect(tinted.length, `tinted samples ${band} of "${item.text}"`).toBeGreaterThan(48);
+    }
     // Under the first letter, inside the tolerance. Single points can hit ink or the blended edge.
     const start = [0.5, 1, 1.5, 2].map((points) => colorAt(besideText(item, points, -0.1)));
     expect(start.some(isYellowish), `tint at the start of "${item.text}"`).toBe(true);
