@@ -6,8 +6,9 @@ import { toSvgPath, toSvgPoints, type MarkPlacement, type PageMark } from './ove
 import styles from './PdfPageView.module.css';
 
 const KIND_NAMES: Record<AnnotationKind, string> = { highlight: 'highlight', area: 'area', note: 'note' };
-/** Resolved marks step back, but stay visible. */
+/** Resolved marks step back, but stay visible. A thin outline needs more of its color for that than a fill. */
 const RESOLVED_FADE = 0.45;
+const RESOLVED_OUTLINE_FADE = 0.75;
 /** Distance between a mark and the frame that shows it is selected, hovered or focused. */
 const FRAME_OFFSET = 3;
 /** Font size at which system fonts draw digits one unit high. */
@@ -132,7 +133,7 @@ export function MarkOverlay({
                   fill="none"
                   stroke={MARK_COLORS[mark.color].edge}
                   strokeWidth={AREA_OUTLINE_WIDTH}
-                  strokeOpacity={mark.resolved ? RESOLVED_FADE : 1}
+                  strokeOpacity={mark.resolved ? RESOLVED_OUTLINE_FADE : 1}
                 />
               ))}
             <Frame placement={placement} />
