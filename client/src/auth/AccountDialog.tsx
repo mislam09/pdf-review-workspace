@@ -1,8 +1,7 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { ApiError } from '../api/errors';
 import type { AccountDialogMode } from '../app/accountActions';
 import { requestMessage } from '../app/requestMessage';
-import { useInitialFocus } from '../app/useInitialFocus';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/Field';
@@ -26,12 +25,12 @@ export function AccountDialog({ session, initialMode, onClose }: AccountDialogPr
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const fields = useInitialFocus<HTMLDivElement>();
+  const fields = useRef<HTMLDivElement>(null);
   const isCreating = mode === 'create';
 
   useEffect(() => {
     fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [errors, fields]);
+  }, [errors]);
 
   const field = (name: FieldName) => ({
     name,
@@ -79,7 +78,7 @@ export function AccountDialog({ session, initialMode, onClose }: AccountDialogPr
           <Button variant="quiet" className={styles.switch} onClick={switchMode} disabled={isSending}>
             {isCreating ? 'Use an existing account' : 'Create account'}
           </Button>
-          <Button type="submit" variant="primary" disabled={isSending}>
+          <Button type="submit" variant="primary" busy={isSending}>
             {isCreating ? 'Create account' : 'Sign in'}
           </Button>
         </>

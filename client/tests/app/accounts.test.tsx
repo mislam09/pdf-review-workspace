@@ -45,6 +45,24 @@ describe('signing in', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('leaves the keyboard on the button that sent a wrong password', async () => {
+    const browser = await TestBrowser.create(server);
+    const dialog = await openSignIn(browser);
+    const answer = browser.network.holdNext(isLogin);
+    await user.type(field('Username'), 'ana');
+    await user.type(field('Password'), 'not this one');
+    const submit = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Sign in' });
+    await user.click(submit);
+    await answer.waiting;
+    // A disabled button would lose the focus.
+    expect([submit.disabled, submit.ariaDisabled]).toEqual([false, 'true']);
+    await user.click(submit);
+    answer.release();
+    await within(dialog).findByRole('alert');
+    expect(browser.network.count(isLogin)).toBe(1);
+    expect(document.activeElement).toBe(submit);
+  });
+
   it('ignores the space that phone keyboards add after a name', async () => {
     await openSignIn(await TestBrowser.create(server));
     await user.type(field('Username'), 'ana ');
@@ -142,6 +160,8 @@ describe('signing out', () => {
     await chooseSignOut();
     const dialog = await screen.findByRole('dialog', { name: 'Sign out and lose changes?' });
     await within(dialog).findByText(/1 change has not reached the server and would be lost/);
+    // Read out together with the title.
+    expect(screen.getByRole('dialog', { description: /would be lost/ })).toBe(dialog);
     expect(within(dialog).getByRole('button', { name: 'Export review' })).toBeTruthy();
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -161,8 +181,7 @@ describe('signing out', () => {
     await openWithDocument({ pending: false });
     browser.network.offline = true;
     await chooseSignOut();
-    const dialog = await screen.findByRole('dialog', { name: 'Sign out' });
-    expect(dialog.textContent).toContain('you are still signed in');
+    const dialog = await screen.findByRole('dialog', { name: 'Sign out', description: /you are still signed in/ });
 
     browser.network.offline = false;
     await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
