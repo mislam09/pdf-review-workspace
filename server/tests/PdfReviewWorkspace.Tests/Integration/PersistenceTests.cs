@@ -20,7 +20,7 @@ public sealed class PersistenceTests(PostgresServer postgres)
 
         await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => DatabaseMigrator.MigrateAsync(app.Services, TestContext.Current.CancellationToken)));
 
-        Assert.Equal(12, await CountTablesAsync());
+        Assert.Equal(13, await CountTablesAsync());
         Assert.Single(app.Log.Lines, line => line.Contains("Applied", StringComparison.Ordinal));
         using var client = await app.CreateClient().RegisterAsync();
         await client.PublishAsync();
