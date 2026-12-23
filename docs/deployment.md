@@ -199,8 +199,9 @@ What to expect afterwards:
 - Passwords, roles and open invitations are as they were at the time of the backup.
 - People who were signed in at that time and use the same address stay signed in.
 - Edits that reached the server after the backup are lost. Browsers that have seen them notice
-  that the server was restored and load its state. Edits they had not sent yet are kept and sent.
-  If such an edit builds on a lost one, it is listed under "Changes need attention" instead.
+  that the server was restored and load its state. New marks and replies they had not sent yet are
+  sent. Unsent changes to marks and replies from before the restore are listed under "Changes need
+  attention", because the text they were based on may be a different one now.
 - The application has to be the version that made the backup or a newer one. The script refuses
   a backup of a newer version.
 

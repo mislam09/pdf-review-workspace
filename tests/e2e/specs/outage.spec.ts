@@ -48,12 +48,14 @@ test('E11 a browser that was ahead of a restored backup takes over its state and
   const { alex, sam, documentId } = await shareDocument(browser);
   const kept = await alex.viewer.addNote(firstPage(), [450, 300], 'In the backup');
   await alex.viewer.reply(kept, 'Reply in the backup');
+  const reworded = await sam.viewer.addNote(firstPage(), [300, 600], 'First wording');
   await expectConverged(documentId, [alex, sam]);
   const saved = await serverReview(documentId);
   const archive = await backUp(testInfo.outputPath('backup'));
 
   // Everybody goes on working, so both browsers know more than the backup does.
   await alex.viewer.comment(kept, 'Changed after the backup');
+  await sam.viewer.comment(reworded, 'Second wording');
   const lost = await sam.viewer.addNote(firstPage(), [300, 420], 'Made after the backup');
   await retryNow(alex);
   await retryNow(sam);
@@ -61,11 +63,19 @@ test('E11 a browser that was ahead of a restored backup takes over its state and
   await sam.context.setOffline(true);
   await sam.viewer.expectState('offline');
   await sam.viewer.comment(lost, 'Unsent wording for a mark the backup lacks');
+  await sam.viewer.comment(reworded, 'Unsent third wording');
   await sam.viewer.reply(kept, 'Unsent reply');
   const unsent = await sam.viewer.addNote(firstPage(), [200, 200], 'Unsent note');
 
   await restore(archive);
-  expect(await serverReview(documentId)).toEqual(saved);
+  const restored = await serverReview(documentId);
+  const withoutRevisions = ({ marks, replies }: typeof saved) => [...marks, ...replies].map((entry) => ({ ...entry, revision: 0 }));
+  expect(withoutRevisions(restored)).toEqual(withoutRevisions(saved));
+  // The same author has a second device, which goes on from what the backup contained.
+  const { revision = 0 } = restored.marks.find(({ id }) => id === reworded) ?? {};
+  const elsewhere = { color: 'yellow', body: 'Written after the restore' };
+  const answer = await sam.api.operation(documentId, 'annotation.update', reworded, revision, elsewhere);
+  expect(answer.body.results?.[0]).toMatchObject({ status: 'accepted' });
 
   // A browser without unsent work simply shows what the server has now, without a reload.
   await retryNow(alex);
@@ -79,8 +89,12 @@ test('E11 a browser that was ahead of a restored backup takes over its state and
   await expect(sam.viewer.attention).toContainText('Unsent wording for a mark the backup lacks');
   await expect(alex.viewer.thread(unsent)).toContainText('Unsent note');
   await expect(alex.viewer.thread(kept)).toContainText('Unsent reply');
-  expect((await serverReview(documentId)).marks.map(({ id }) => id).sort()).toEqual([kept, unsent].sort());
+  expect((await serverReview(documentId)).marks.map(({ id }) => id).sort()).toEqual([kept, reworded, unsent].sort());
   await sam.viewer.attention.getByRole('button', { name: 'Restore as a new mark' }).click();
+  // The unsent wording was based on one that is lost, so it must not replace what is there now.
+  await expect(sam.viewer.attention).toContainText('Unsent third wording');
+  await expect(sam.viewer.attention).toContainText('Written after the restore');
+  await sam.viewer.attention.getByRole('button', { name: 'Keep the server version' }).click();
   await expectConverged(documentId, [alex, sam]);
 
   // New work travels as before, and nobody had to sign in again.
@@ -92,6 +106,7 @@ test('E11 a browser that was ahead of a restored backup takes over its state and
     'Changed after the restore',
     'Unsent note',
     'Unsent wording for a mark the backup lacks',
+    'Written after the restore',
   ]);
   expect(replies.map(({ body }) => body).sort()).toEqual(['Reply in the backup', 'Unsent reply']);
   expect(await readTable(sam.page, 'outbox')).toEqual([]);
