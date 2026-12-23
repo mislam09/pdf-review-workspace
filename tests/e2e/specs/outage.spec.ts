@@ -5,12 +5,18 @@ import { expectConverged, firstPage, SHARED_FILE, shareDocument } from '../suppo
 import { backUp, restore, startApp, stopApp, storedFileHash } from '../support/stack';
 import { outbox, readTable, serverReview } from '../support/storage';
 
-/** Waiting for the next attempt would take up to half a minute. */
-async function retryNow(person: Person): Promise<void> {
-  if ((await person.viewer.status.getAttribute('data-state')) !== 'offline') return;
-  await person.viewer.status.getByRole('button').click();
-  await person.page.getByRole('button', { name: 'Retry now' }).click();
-  await person.page.keyboard.press('Escape');
+/**
+ * Waiting for the next attempt could take up to half a minute. The application may also be back by
+ * itself at any moment, and then the button is gone.
+ */
+async function retryNow({ page, viewer }: Person): Promise<void> {
+  const isOffline = async () => (await viewer.status.getAttribute('data-state')) === 'offline';
+  if (!(await isOffline())) return;
+  await viewer.status.getByRole('button').click();
+  await expect(async () => {
+    if (await isOffline()) await page.getByRole('button', { name: 'Retry now' }).click({ timeout: 1_000 });
+  }).toPass();
+  await page.keyboard.press('Escape');
 }
 
 test('E11 a server restart loses neither stored data, sessions nor drafts', async ({ browser }) => {
