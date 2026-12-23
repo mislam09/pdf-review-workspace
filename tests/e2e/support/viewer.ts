@@ -22,8 +22,11 @@ export class Viewer {
   }
 
   async ready(pageNumber?: number): Promise<void> {
+    // The page before stays "ready" until the new one takes its place, so the number is checked first.
+    if (pageNumber !== undefined) {
+      await expect(this.paper).toHaveAttribute('data-page-index', String(pageNumber - 1), { timeout: 20_000 });
+    }
     await expect(this.paper).toHaveAttribute('data-render-state', 'ready', { timeout: 20_000 });
-    if (pageNumber !== undefined) await expect(this.paper).toHaveAttribute('data-page-index', String(pageNumber - 1));
   }
 
   get documentId(): string {
