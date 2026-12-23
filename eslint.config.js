@@ -13,7 +13,6 @@ export default tseslint.config(
       '**/test-results/**',
       'server/**',
       '.work/**',
-      '.claude/**',
       'data/**',
     ],
   },
