@@ -94,7 +94,7 @@ The server checks its settings when it starts. If a value is invalid, this comma
 ### Requests per client
 
 Whoever exceeds a limit gets an answer that says when to try again, and the application does so by
-itself for edits. The counters are kept in memory and start again with the server.
+itself for synchronization. The counters are kept in memory and start again with the server.
 
 | Setting | Default | Counted per |
 | --- | --- | --- |
@@ -102,6 +102,7 @@ itself for edits. The counters are kept in memory and start again with the serve
 | `RateLimits__Uploads__Requests` in `RateLimits__Uploads__WindowSeconds` | `30` in `600` | Account |
 | `RateLimits__ConcurrentUploads` | `3` | Account, at the same time |
 | `RateLimits__Operations__Requests` in `RateLimits__Operations__WindowSeconds` | `300` in `60` | Account: requests with edits |
+| `RateLimits__Reads__Requests` in `RateLimits__Reads__WindowSeconds` | `600` in `60` | Account: requests for marks, changes and PDFs |
 | `RateLimits__Invitations__Requests` in `RateLimits__Invitations__WindowSeconds` | `60` in `600` | Account |
 
 ### Accounts, files and hosting

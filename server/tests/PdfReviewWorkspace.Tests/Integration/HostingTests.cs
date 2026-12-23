@@ -194,6 +194,7 @@ public sealed class HostingTests(PostgresServer postgres)
     [InlineData("RateLimits:ConcurrentUploads", "0")]
     [InlineData("Secrets:Directory", "/does/not/exist")]
     [InlineData("RateLimits:Auth:Requests", "0")]
+    [InlineData("RateLimits:Reads:WindowSeconds", "0")]
     [InlineData("Hosting:KnownProxies:0", "proxy.internal")]
     [InlineData("Accounts:SessionLifetime", "00:00:00")]
     [InlineData("PdfInspection:MaxConcurrent", "0")]
