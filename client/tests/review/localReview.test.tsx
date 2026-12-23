@@ -24,9 +24,9 @@ function controlTime() {
   onTestFinished(() => void vi.useRealTimers());
   return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
 }
-function letPass(ms: number): void {
-  // What was just drawn sets its timers first.
-  act(() => undefined);
+async function letPass(ms: number): Promise<void> {
+  // What was just drawn sets its timers first, which React does in a task of its own.
+  await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
   act(() => void vi.advanceTimersByTime(ms));
 }
 const storedMarks = async () => (await local.store.readReview(local.documentId))?.marks ?? [];
@@ -141,10 +141,10 @@ describe('making marks', () => {
     await screen.findByText('Mark 1 saved on this device.');
 
     act(() => button('Close message').focus());
-    letPass(60_000);
+    await letPass(60_000);
     expect(document.activeElement).toBe(button('Close message'));
     act(() => tool('Select').focus());
-    letPass(10_000);
+    await letPass(10_000);
     expect(screen.queryByText('Mark 1 saved on this device.')).toBeNull();
   });
 
@@ -376,7 +376,7 @@ describe('narrow screens', () => {
     await user.click(tool('Highlight area'));
     await user.click(await useToolOnPage());
     await screen.findByRole('button', { name: 'Add comment' });
-    letPass(60_000);
+    await letPass(60_000);
     expect(screen.getByRole('button', { name: 'Add comment' })).toBeDefined();
   });
 
