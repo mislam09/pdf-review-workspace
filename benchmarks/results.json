@@ -1,13 +1,13 @@
 {
-  "measuredAt": "2026-12-23T01:48:18.346Z",
+  "measuredAt": "2026-12-23T02:17:31.704Z",
   "command": "npm run benchmark",
   "seed": 20260101,
   "environment": {
-    "commit": "2521ac8e10a6",
+    "commit": "90914f85f336",
     "host": "Darwin 27.2.0 arm64",
     "processor": "Apple M6, 12 cores",
     "memoryGiB": 32,
-    "loadAverage": 9.7,
+    "loadAverage": 4.3,
     "docker": "29.5.2 on Ubuntu 24.04.4 LTS, 4 CPUs, 4.8 GiB memory",
     "node": "22.23.5",
     "aspNetCore": "10.0.16",
@@ -80,10 +80,10 @@
         },
         "fullStateGzip": {
           "count": 100,
-          "min": 12276,
-          "median": 14683,
-          "max": 16686,
-          "total": 1471844
+          "min": 12265,
+          "median": 14646.5,
+          "max": 16641,
+          "total": 1467958
         }
       },
       "batch": {
@@ -148,10 +148,10 @@
         },
         "fullStateGzip": {
           "count": 1,
-          "min": 21315,
-          "median": 21315,
-          "max": 21315,
-          "total": 21315
+          "min": 21289,
+          "median": 21289,
+          "max": 21289,
+          "total": 21289
         }
       }
     },
@@ -221,10 +221,10 @@
         },
         "fullStateGzip": {
           "count": 100,
-          "min": 34390,
-          "median": 36944,
-          "max": 38988,
-          "total": 3690351
+          "min": 34347,
+          "median": 36882.5,
+          "max": 38912,
+          "total": 3684395
         }
       },
       "batch": {
@@ -289,10 +289,10 @@
         },
         "fullStateGzip": {
           "count": 1,
-          "min": 42151,
-          "median": 42151,
-          "max": 42151,
-          "total": 42151
+          "min": 42090,
+          "median": 42090,
+          "max": 42090,
+          "total": 42090
         }
       }
     },
@@ -362,10 +362,10 @@
         },
         "fullStateGzip": {
           "count": 100,
-          "min": 68929,
-          "median": 70520.5,
-          "max": 72654,
-          "total": 7070638
+          "min": 68880,
+          "median": 70414,
+          "max": 72546,
+          "total": 7061112
         }
       },
       "batch": {
@@ -430,10 +430,10 @@
         },
         "fullStateGzip": {
           "count": 1,
-          "min": 77776,
-          "median": 77776,
-          "max": 77776,
-          "total": 77776
+          "min": 77685,
+          "median": 77685,
+          "max": 77685,
+          "total": 77685
         }
       }
     }
@@ -456,27 +456,27 @@
     },
     "applyMs": {
       "count": 20,
-      "min": 26.234,
-      "median": 41.273,
-      "max": 46.756,
-      "total": 805.31
+      "min": 37.337,
+      "median": 40.573,
+      "max": 56.121,
+      "total": 827.194
     }
   },
   "pullTiming": {
     "changesMs": {
       "count": 20,
-      "min": 2.75,
-      "median": 3.966,
-      "max": 5.554,
-      "total": 77.912
+      "min": 3.599,
+      "median": 3.758,
+      "max": 5.663,
+      "total": 80.641
     },
     "changesBytes": 133806,
     "snapshotMs": {
       "count": 20,
-      "min": 5.583,
-      "median": 6.304,
-      "max": 8.084,
-      "total": 128.855
+      "min": 6.067,
+      "median": 7.22,
+      "max": 8.964,
+      "total": 146.109
     },
     "snapshotBytes": 853274,
     "emptyBytes": 52
