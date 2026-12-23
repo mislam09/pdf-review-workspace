@@ -5,18 +5,25 @@ people you invite.
 
 ![Page 2 of the quickstart guide with a highlight, a marked area and a note, and the comments of two people beside it](docs/images/review.png)
 
-## Start it
+## Try it
 
-You need [Docker](https://docs.docker.com/get-started/get-docker/) with Docker Compose. Download
-this repository, open a terminal in its folder and run:
+**[Open the local edition](https://mislam09.github.io/pdf-review-workspace/)** in your browser. It is
+the same reader for one person on one device, without accounts and sharing. Nothing you open is
+uploaded. Choose **Open the quickstart guide** if you have no PDF at hand.
+
+## Run your own server
+
+The complete application adds accounts, sharing and synchronization. You need
+[Docker](https://docs.docker.com/get-started/get-docker/) with Docker Compose. Download this
+repository, open a terminal in its folder and run:
 
 ```bash
 docker compose up --detach --build --wait
 ```
 
 The first start downloads and builds everything, which can take several minutes. When the command
-has finished, open <http://localhost:8090>. You can open a PDF right away, without an account. If
-you have none at hand, **Open the quickstart guide** gives you one to try things on.
+has finished, open <http://localhost:8090>. You can open a PDF right away. An account is needed only
+for sharing.
 
 To stop the application:
 
@@ -30,10 +37,7 @@ At first, only the computer it runs on can reach the application. To review with
 devices, it needs a host name and HTTPS. [Running your own server](docs/deployment.md) explains
 this, along with updates and backups.
 
-### Without a server
-
-The same reader is also available as a **local edition**: a set of static files for any web server,
-for one person on one device. It has no accounts and no sharing. Everything stays in the browser.
+The local edition is a set of static files that any web server can deliver.
 [Development and testing](docs/development.md#the-local-edition) describes how to build it.
 
 ## What it does
