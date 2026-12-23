@@ -85,26 +85,6 @@ test('E08 competing edits are both kept until the author decides', async ({ brow
   expect((await serverReview(documentId)).marks[0]?.body).toBe('Laptop wording 2');
 });
 
-test('E08 a mark that was changed meanwhile is not deleted without asking again', async ({ browser }) => {
-  const { alex, sam, documentId } = await shareDocument(browser);
-  const mark = await sam.viewer.addNote(firstPage(), [300, 420], 'Not needed any more');
-  await sam.viewer.expectState('current');
-  const laptop = await secondDevice(browser, sam, documentId);
-  await laptop.context.setOffline(true);
-  await laptop.viewer.expectState('offline');
-  await laptop.viewer.deleteMark(mark);
-  await sam.viewer.comment(mark, 'Needed after all');
-  await sam.viewer.expectState('current');
-
-  await laptop.context.setOffline(false);
-  await laptop.viewer.expectState('attention');
-  await expect(laptop.viewer.attention).toContainText('Needed after all');
-  expect((await serverReview(documentId)).marks.map(({ body }) => body)).toEqual(['Needed after all']);
-  await laptop.viewer.attention.getByRole('button', { name: 'Keep the server version' }).click();
-  await expect(laptop.viewer.thread(mark)).toContainText('Needed after all');
-  await expectConverged(documentId, [alex, sam, laptop]);
-});
-
 test('E08 an old edit never brings a deleted mark back', async ({ browser }) => {
   const { alex, sam, documentId } = await shareDocument(browser);
   const mark = await sam.viewer.addNote(firstPage(), [300, 420], 'To be deleted');
@@ -135,6 +115,26 @@ test('E08 an old edit never brings a deleted mark back', async ({ browser }) => 
   }
   expect(await countRows('annotations', `id = '${mark}' and deleted and body = ''`)).toBe(1);
   expect((await serverReview(documentId)).marks).toEqual(marks);
+});
+
+test('E08 a mark that was changed meanwhile is not deleted without asking again', async ({ browser }) => {
+  const { alex, sam, documentId } = await shareDocument(browser);
+  const mark = await sam.viewer.addNote(firstPage(), [300, 420], 'Not needed any more');
+  await sam.viewer.expectState('current');
+  const laptop = await secondDevice(browser, sam, documentId);
+  await laptop.context.setOffline(true);
+  await laptop.viewer.expectState('offline');
+  await laptop.viewer.deleteMark(mark);
+  await sam.viewer.comment(mark, 'Needed after all');
+  await sam.viewer.expectState('current');
+
+  await laptop.context.setOffline(false);
+  await laptop.viewer.expectState('attention');
+  await expect(laptop.viewer.attention).toContainText('Needed after all');
+  expect((await serverReview(documentId)).marks.map(({ body }) => body)).toEqual(['Needed after all']);
+  await laptop.viewer.attention.getByRole('button', { name: 'Keep the server version' }).click();
+  await expect(laptop.viewer.thread(mark)).toContainText('Needed after all');
+  await expectConverged(documentId, [alex, sam, laptop]);
 });
 
 test('E09 a mark whose confirmation was lost is stored exactly once', async ({ browser }) => {

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { APP_PORT, APP_URL, repositoryRoot } from './environment';
+import { APP_PORT, repositoryRoot } from './environment';
 
 const run = promisify(execFile);
 /** Another name lets a second checkout run the tests at the same time, together with E2E_APP_PORT. */
@@ -41,11 +41,6 @@ export async function startApp(): Promise<void> {
   await compose('up', '--detach', '--no-deps', '--wait', '--wait-timeout', '120', 'app');
 }
 
-export async function restartApp(): Promise<void> {
-  await stopApp();
-  await startApp();
-}
-
 /** Runs one SQL statement and returns its rows as arrays of text. */
 export async function sql(statement: string): Promise<string[][]> {
   const output = await compose(
@@ -64,16 +59,4 @@ export async function storedFileHash(documentId: string): Promise<string | null>
     'sh', '-c', `sha256sum /data/documents/${documentId}.pdf 2>/dev/null || true`,
   );
   return output.trim().split(/\s+/)[0] || null;
-}
-
-export async function appLogs(): Promise<string> {
-  return compose('logs', '--no-color', 'app');
-}
-
-export async function appIsHealthy(): Promise<boolean> {
-  try {
-    return (await fetch(new URL('health/ready', APP_URL))).ok;
-  } catch {
-    return false;
-  }
 }

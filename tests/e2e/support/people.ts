@@ -95,10 +95,6 @@ export class Person {
     await this.viewer.ready(1);
     await this.viewer.expectState('current');
   }
-
-  async close(): Promise<void> {
-    await this.context.close();
-  }
 }
 
 /** The installed application is only offline-capable once its service worker controls the page. */
