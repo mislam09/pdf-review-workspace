@@ -124,6 +124,25 @@ test('E02 a scanned page takes area marks and notes, and mixed page sizes keep t
   await expect(page.getByRole('article')).toHaveCount(3);
 });
 
+test('E02 a highlight that is begun at the very edge of a line contains that line', async ({ page }) => {
+  await page.goto('/');
+  const viewer = await openPdf(page, 'text-mixed-sizes.pdf');
+  const fixture = fixturePage(fixtures['text-mixed-sizes.pdf'], 0);
+  const [first, last] = [textItem(fixture, 1), textItem(fixture, 3)];
+  const quotes = async () => (await clientReview(page, viewer.documentId)).marks.map(({ quote }) => quote ?? '');
+  await viewer.chooseTool('Highlight text');
+  for (const [index, pixels] of [0.3, 0.6, 0.9].entries()) {
+    const from = await viewer.locate(fixture, onText(first, 0));
+    const to = await viewer.locate(fixture, onText(last, 0.5));
+    await page.mouse.move(from.x - pixels, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await quotes()).length).toBe(index + 1);
+  }
+  for (const quote of await quotes()) expect(quote.startsWith(first.text.trim()), quote).toBe(true);
+});
+
 test('E02 threads can be edited, resolved, filtered and deleted', async ({ page }) => {
   await page.goto('/');
   const viewer = await openPdf(page, 'text-mixed-sizes.pdf');

@@ -237,6 +237,16 @@ describe('selecting text with a mouse', () => {
     expect(onCreate.mock.calls[0]?.[1]).toBe('review mark');
   });
 
+  it('keeps the start of a selection that begins at the very edge of a line', async () => {
+    const { onCreate } = await showReady();
+    // Less than a pixel beside the text, browsers report the text as the target.
+    send('pointerDown', spanOf(LINES[0]), TEXT_LEFT - 0.5, lineY(0));
+    // What Chrome then does by itself: it moves the start to a line further down.
+    document.getSelection()?.setBaseAndExtent(textOf(LINES[1]), 2, textOf(LINES[1]), 8);
+    send('pointerUp', spanOf(LINES[1]), TEXT_LEFT + 8 * CHARACTER, lineY(1));
+    expect(onCreate.mock.calls[0]?.[1]).toBe(`${LINES[0]} ${LINES[1].slice(0, 8)}`.trim());
+  });
+
   it.each([
     ['Escape is pressed', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
     // macOS opens the menu for a click with Control held, and sends no release.
