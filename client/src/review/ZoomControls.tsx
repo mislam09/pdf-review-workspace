@@ -22,7 +22,6 @@ export function ZoomControls({ zoom, compact }: ZoomControlsProps) {
   }
   return (
     <Popover
-      align="start"
       trigger={(props) => (
         <Button className={styles.trigger} aria-label={`Zoom, ${percent}`} {...props}>
           {percent}

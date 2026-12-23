@@ -27,6 +27,11 @@
   border-top: 1px solid var(--line);
 }
 
+/* The page number that stays in place would also cover a control that is scrolled to. */
+.thread :is(button, textarea) {
+  scroll-margin-top: 36px;
+}
+
 /* An open menu or dialog has to be able to leave the thread's box. */
 .thread[data-selected],
 .thread:focus-within {
@@ -41,7 +46,7 @@
 
 .heading > p {
   flex: 1;
-  padding-top: 1px;
+  padding-top: 2px;
 }
 
 .goTo {
@@ -49,10 +54,11 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  min-height: 22px;
+  min-width: 24px;
+  min-height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 11px;
+  border-radius: 12px;
   background: none;
 }
 
@@ -66,7 +72,8 @@
 }
 
 .content {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--s2);
   min-width: 0;
 }
@@ -151,5 +158,34 @@
 
   .markActions {
     margin: -6px -10px -6px 0;
+  }
+}
+
+/*
+ * A long discussion is higher than the drawer of a phone. Its actions stay at the lower edge,
+ * unless a small window or large text leaves too little room for the text itself.
+ */
+@media (max-width: 599px) and (min-height: 37.5em) {
+  .thread[data-selected] .actions {
+    position: sticky;
+    bottom: 0;
+    margin-bottom: -12px;
+    padding-bottom: 12px;
+    background: var(--surface-2);
+  }
+
+  .thread[data-selected] .replies button {
+    scroll-margin-bottom: 64px;
+  }
+}
+
+/* Forced colors show the transparent edge of every thread. */
+@media (forced-colors: active) {
+  .thread:not([data-selected]) {
+    border-left-color: Canvas;
+  }
+
+  .thread[data-selected] {
+    border-left-color: Highlight;
   }
 }
