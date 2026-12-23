@@ -42,6 +42,7 @@ export class FakePage implements PageEnvironment {
 export class FakeLive implements LiveChannel {
   readonly watched = new Set<string>();
   private disconnect: (() => void) | null = null;
+  private listener: LiveListener | null = null;
 
   constructor(
     private readonly server: FakeServer,
@@ -54,10 +55,18 @@ export class FakeLive implements LiveChannel {
       if (message.type === 'access') listener.onAccessChange(message.documentId);
       else if (this.watched.has(message.documentId)) listener.onChange(message.documentId, message.sequence);
     });
+    this.listener = listener;
     listener.onConnected();
   }
 
+  /** An attempt to restore the connection ends. */
+  attempt(outcome: 'connected' | 'failed'): void {
+    if (outcome === 'connected') this.listener?.onConnected();
+    else this.listener?.onAttemptFailed();
+  }
+
   async stop(): Promise<void> {
+    this.listener = null;
     this.disconnect?.();
     this.watched.clear();
   }

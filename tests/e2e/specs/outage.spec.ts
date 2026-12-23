@@ -22,6 +22,8 @@ test('E11 a server restart loses neither stored data, sessions nor drafts', asyn
 
   await stopApp();
   try {
+    // Nobody does anything at this browser, and still it does not go on claiming to be up to date.
+    await alex.viewer.expectState('offline', 5_000);
     const during = await sam.viewer.addNote(firstPage(), [300, 420], 'While the server was away');
     await sam.viewer.expectState('offline');
     await sam.viewer.comment(during, 'While the server was away, edited');
