@@ -81,6 +81,14 @@ test('E04 the export keeps the original pages and puts numbered marks where they
   expect(sha256((await viewer.downloadOriginal()).bytes)).toBe(document?.sha256);
 });
 
+test('E04 exporting a file that declares a signature says what happens to it', async ({ page }) => {
+  await page.goto('/');
+  await openPdf(page, 'signature-field.pdf');
+  await page.getByRole('button', { name: 'Download', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Export review' }).click();
+  await expect(page.getByRole('dialog').getByText(/signature will not be valid/)).toBeVisible();
+});
+
 test('E04 a scanned page keeps its picture and gets the area where it was drawn', async ({ page }) => {
   await page.goto('/');
   const viewer = await openPdf(page, 'image-only.pdf');
@@ -92,12 +100,4 @@ test('E04 a scanned page keeps its picture and gets the area where it was drawn'
   const [after] = await readWithPdfium(bytes);
   expect([after?.width, after?.height, after?.text]).toEqual([before?.width, before?.height, before?.text]);
   expectAreaBetween(onRenderedPage(scan, before!), onRenderedPage(scan, after!), [200, 600], [400, 450]);
-});
-
-test('E04 exporting a file that declares a signature says what happens to it', async ({ page }) => {
-  await page.goto('/');
-  await openPdf(page, 'signature-field.pdf');
-  await page.getByRole('button', { name: 'Download', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Export review' }).click();
-  await expect(page.getByRole('dialog').getByText(/signature will not be valid/)).toBeVisible();
 });
