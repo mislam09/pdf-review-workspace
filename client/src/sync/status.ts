@@ -74,8 +74,16 @@ export function deriveStatus(input: StatusInput): SyncStatus {
     const saved = unsent > 0 ? ` ${changes(unsent)} saved on this device will be sent after you sign in.` : '';
     return status('signin', `You are not signed in to the server.${saved}`);
   }
+  const isSendable = unsent > 0 && document.role !== 'viewer';
+  const saved = isSendable ? ` ${changes(unsent)} saved on this device will be sent later.` : '';
+  const isCutOff = !online || session === 'offline';
   if (refused > 0) {
-    return status('attention', `The server did not accept ${changes(refused)}. Decide what should happen with your version.`);
+    // The decision comes first, but it must not hide that other changes are still waiting.
+    const connection = isCutOff || failure?.kind === 'network' ? ' There is no connection to the server.' : '';
+    return status(
+      'attention',
+      `The server did not accept ${changes(refused)}. Decide what should happen with your version.${connection}${saved}`,
+    );
   }
   if (document.role === 'viewer' && unsent > 0) {
     return status('attention', `You can now only read this document, so ${changes(unsent)} made on this device cannot be sent.`);
@@ -83,8 +91,7 @@ export function deriveStatus(input: StatusInput): SyncStatus {
   if (failure && (failure.kind === 'contract' || failure.kind === 'storage' || failure.kind === 'unexpected')) {
     return status('attention', failure.message);
   }
-  const saved = unsent > 0 ? ` ${changes(unsent)} saved on this device will be sent later.` : '';
-  if (!online || session === 'offline') return status('offline', `There is no connection to the server.${saved}`);
+  if (isCutOff) return status('offline', `There is no connection to the server.${saved}`);
   if (failure?.kind === 'network' || failure?.kind === 'server') return status('offline', `${failure.message}${saved}`);
 
   const proven = engine?.phase === 'idle' && engine.connected && document.cursor >= document.serverSequence;

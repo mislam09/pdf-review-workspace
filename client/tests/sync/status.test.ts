@@ -53,4 +53,15 @@ describe('status', () => {
       pendingCount: 2, nextRetryAt: 5000, detail: 'Reason. 2 changes saved on this device will be sent later.',
     });
   });
+
+  it('tells about waiting changes and a lost connection also while another change needs a decision', () => {
+    const decide = 'The server did not accept 1 change. Decide what should happen with your version.';
+    const detail = (change: Partial<StatusInput>) => status({ counts: { unsent: 2, acknowledged: 0, refused: 1 }, ...change }).detail;
+    expect(detail({})).toBe(`${decide} 2 changes saved on this device will be sent later.`);
+    for (const offline of [{ online: false }, { session: 'offline', engine: null }, { engine: waiting('network') }] as const) {
+      expect(detail(offline)).toBe(`${decide} There is no connection to the server. 2 changes saved on this device will be sent later.`);
+    }
+    // A viewer cannot send anything, so nothing of the kind may be promised.
+    expect(detail({ document: { ...base.document, role: 'viewer' } })).toBe(decide);
+  });
 });
