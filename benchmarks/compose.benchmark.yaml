@@ -5,3 +5,4 @@ services:
     image: pdf-review-workspace:benchmark
     environment:
       RateLimits__Operations__Requests: "100000"
+      RateLimits__Reads__Requests: "100000"

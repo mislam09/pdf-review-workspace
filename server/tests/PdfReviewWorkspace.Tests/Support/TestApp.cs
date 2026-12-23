@@ -19,6 +19,7 @@ public class TestApp(PostgresServer postgres) : IAsyncLifetime
         ["RateLimits:Auth:Requests"] = "100000",
         ["RateLimits:Uploads:Requests"] = "100000",
         ["RateLimits:Operations:Requests"] = "100000",
+        ["RateLimits:Reads:Requests"] = "100000",
         ["RateLimits:Invitations:Requests"] = "100000",
         ["RateLimits:ConcurrentUploads"] = "100",
         ["PdfInspection:MaxConcurrent"] = "4",
