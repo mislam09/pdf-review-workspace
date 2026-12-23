@@ -25,8 +25,10 @@ export default defineConfig({
   },
   projects: [
     { name: 'full', testIgnore: [/local-edition/, /outage/], use: { baseURL: APP_URL } },
+    // The positions of marks once more on a screen with twice as many pixels.
+    { name: 'high-density', testMatch: /(local-review|export)\.spec/, use: { baseURL: APP_URL, deviceScaleFactor: 2 } },
     // These specs stop and restart the shared server, so they run alone after everything else.
-    { name: 'outage', testMatch: /outage/, dependencies: ['full'], workers: 1, use: { baseURL: APP_URL } },
+    { name: 'outage', testMatch: /outage/, dependencies: ['full', 'high-density'], workers: 1, use: { baseURL: APP_URL } },
     { name: 'local-edition', testMatch: /local-edition/ },
   ],
 });

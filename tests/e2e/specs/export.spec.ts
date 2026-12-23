@@ -3,6 +3,7 @@ import { unzipSync } from 'fflate';
 import { expect, test } from '@playwright/test';
 import { expectAreaBetween, expectNoTintAround, expectYellowOver, onRenderedPage, onScreen } from '../support/alignment';
 import { fixturePage, onText, textItem, toDisplayed, type TextItem } from '../support/geometry';
+import { readNumber } from '../support/numbers';
 import { fixturePath, fixtures, readWithPdfium, sha256 } from '../support/pdf';
 import { clientReview } from '../support/storage';
 import { openPdf } from '../support/viewer';
@@ -80,6 +81,34 @@ test('E04 the export keeps the original pages and puts numbered marks where they
   await expect(viewer.thread(note)).toHaveAttribute('data-number', '3');
 
   expect(sha256((await viewer.downloadOriginal()).bytes)).toBe(document?.sha256);
+});
+
+test('E04 every pin shows the number under which the report describes it', async ({ page }) => {
+  await page.goto('/');
+  const viewer = await openPdf(page, 'rotated-cropped.pdf');
+  const document = fixtures['rotated-cropped.pdf'];
+  const spots = [0, 1].flatMap((pageIndex) =>
+    [360, 440, 520].flatMap((y) => [260, 420].map((x) => ({ pageIndex, at: [x, y] as const, text: `Page ${pageIndex + 1}, ${x} by ${y}` }))),
+  );
+  for (const { pageIndex, at, text } of spots) {
+    await viewer.goToPage(pageIndex + 1);
+    await viewer.addNote(fixturePage(document, pageIndex), at, text);
+  }
+
+  const bundle = unzipSync((await viewer.exportAs('Review bundle (ZIP)')).bytes);
+  const report = new TextDecoder().decode(bundle['comments.txt']);
+  const reported = spots.map(({ text }) => Number(new RegExp(`^(\\d+)\\. Page (?:(?!^\\d+\\. )[^])*?${text}$`, 'm').exec(report)?.[1]));
+  expect(reported).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+
+  const [exported] = Object.entries(bundle).filter(([name]) => name.endsWith('.pdf'));
+  const scale = 4;
+  const rendered = await readWithPdfium(exported![1], scale);
+  const drawn = spots.map(({ pageIndex, at }) => {
+    const [across, down] = toDisplayed(fixturePage(document, pageIndex), at);
+    const paper = rendered[pageIndex]!;
+    return readNumber(paper, { x: across * paper.width, y: down * paper.height }, 7.5 * scale, 12);
+  });
+  expect(drawn).toEqual(reported);
 });
 
 test('E04 marks stay in place on pages whose content is damaged or never finished', async ({ page }) => {
