@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, StandardFonts, degrees } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { AnnotationColor, PdfPoint, Quad } from '../../src/domain/model';
 import { exportAnnotatedPdf } from '../../src/export/annotatedPdf';
@@ -27,6 +27,9 @@ const EXPORTABLE = [
   'pages-250.pdf',
   'active-content.pdf',
   'signature-field.pdf',
+  'unfinished-content.pdf',
+  'right-to-left.pdf',
+  'dense-lines.pdf',
 ];
 
 const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number];
@@ -323,6 +326,89 @@ describe('pages with unusual structure', () => {
     expect(xObjects(untouched)).toEqual([]);
     expect(untouched?.node.has(PDFName.Resources)).toBe(false);
     expect(untouched?.node.Contents()).not.toBeInstanceOf(PDFArray);
+  });
+});
+
+describe('pages whose content is damaged or never finished', () => {
+  const note = { id: 'note', x: 300, y: 100 };
+
+  /** Counts the pixels that differ between two renderings, apart from those of the note. */
+  function differencesBesideNote(before: RenderedPage, after: RenderedPage): number {
+    const reach = (NOTE_RADIUS + NOTE_OUTLINE_WIDTH) * SCALE;
+    let differences = 0;
+    for (let y = 0; y < before.height; y++) {
+      for (let x = 0; x < before.width; x++) {
+        // Measured from the center of the pixel.
+        if (Math.hypot(x + 0.5 - note.x * SCALE, y + 0.5 - (before.height - note.y * SCALE)) <= reach) continue;
+        if (before.pixel(x, y).join() !== after.pixel(x, y).join()) differences++;
+      }
+    }
+    return differences;
+  }
+
+  it.each([
+    ['restores a state it never saved', 0],
+    ['never ends a hidden layer', 1],
+    ['is cut off in its compressed data', 2],
+    ['stops in the middle of a string', 3],
+    ['stops in the middle of an image', 4],
+  ])('shows the marks in place and leaves the page as it was when the content %s', async (_, pageIndex) => {
+    const original = fixture('unfinished-content.pdf');
+    const page = knownPages('unfinished-content.pdf')[pageIndex] as KnownPage;
+    const lines = page.items.map((item) => boxAlong(item, 0, -2, item.width, item.size));
+    const noteMark = noteAt(note.id, note.x, note.y, { color: 'pink', pageIndex });
+    const highlight = makeMark({ id: 'lines', kind: 'highlight', geometry: { quads: lines }, pageIndex });
+    const [before, withNote, withBoth] = (await Promise.all(
+      [original, await exportAnnotatedPdf(original, [noteMark]), await exportAnnotatedPdf(original, [noteMark, highlight])].map(
+        async (file) => (await readWithPdfium(file, SCALE))[pageIndex],
+      ),
+    )) as [RenderedPage, RenderedPage, RenderedPage];
+
+    expect(before.text).toContain(`Third line of page ${pageIndex + 1}`);
+    expect(withNote.text).toBe(before.text);
+    expect(differencesBesideNote(before, withNote)).toBe(0);
+
+    const expected = lines.map((line) => expectedBounds(page, withBoth, line)) as [Edges, Edges, Edges];
+    expectEdges(boundsOfColor(withBoth, tintOnWhite('yellow')), {
+      left: expected[0].left,
+      top: expected[0].top,
+      right: Math.max(...expected.map(({ right }) => right)),
+      bottom: expected[2].bottom,
+    });
+    const pin = boundsOfColor(withBoth, rgb(MARK_COLORS.pink.fill));
+    expect(Math.abs((pin.left + pin.right) / 2 - note.x * SCALE)).toBeLessThanOrEqual(TOLERANCE);
+    expect(Math.abs((pin.top + pin.bottom) / 2 - (withBoth.height - note.y * SCALE))).toBeLessThanOrEqual(TOLERANCE);
+  });
+
+  it('does not touch content that other pages share', async () => {
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const content = pdf.context.register(pdf.context.stream('0.5 0 0 0.5 20 20 cm Q BT /F1 40 Tf 40 150 Td (shared) Tj ET'));
+    for (let count = 0; count < 2; count++) {
+      const { node } = pdf.addPage([400, 300]);
+      node.setFontDictionary(PDFName.of('F1'), font.ref);
+      node.set(PDFName.Contents, content);
+    }
+    const original = await pdf.save();
+    const exported = await exportAnnotatedPdf(original, [noteAt(note.id, note.x, note.y)]);
+    const [before, after] = await Promise.all([readWithPdfium(original, SCALE), readWithPdfium(exported, SCALE)]);
+    for (const pageIndex of [0, 1]) {
+      expect(after[pageIndex]?.text).toBe('shared');
+      expect(differencesBesideNote(before[pageIndex] as RenderedPage, after[pageIndex] as RenderedPage)).toBe(0);
+    }
+    expect((await PDFDocument.load(exported)).getPage(1).node.get(PDFName.Contents)).toEqual(content);
+  });
+
+  it('leaves out references to content that the file lacks, because of which some readers show nothing', async () => {
+    const pdf = await PDFDocument.create();
+    const { node } = pdf.addPage([300, 200]);
+    const content = pdf.context.register(pdf.context.stream('0 g 20 20 50 50 re f'));
+    node.set(PDFName.Contents, pdf.context.obj([PDFRef.of(998), content, PDFRef.of(999)]));
+    const exported = await PDFDocument.load(await exportAnnotatedPdf(await pdf.save(), [noteAt('a', 150, 100)]));
+    const streams = exported.getPage(0).node.lookup(PDFName.Contents, PDFArray).asArray();
+    expect(streams).toHaveLength(3);
+    expect(streams[1]).toEqual(content);
+    for (const stream of streams) expect(exported.context.lookup(stream)).toBeDefined();
   });
 });
 

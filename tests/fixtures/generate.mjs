@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
-import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFRawStream, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
 import { PDFDocument as EncryptablePDFDocument } from '@cantoo/pdf-lib';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -236,6 +236,144 @@ async function broken() {
   record('empty.pdf', Buffer.alloc(0), { invalid: true });
 }
 
+/**
+ * Pages whose content leaves something open or is damaged, as cut-off files and careless
+ * producers leave it. Readers show such pages without complaint, but would misplace or hide
+ * whatever is appended. Each page has three known lines.
+ */
+async function unfinishedContent() {
+  const pdf = await newDocument('Unfinished page content');
+  const { context } = pdf;
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const layer = context.register(context.obj({ Type: 'OCG', Name: PDFString.of('Hidden layer') }));
+  pdf.catalog.set(PDFName.of('OCProperties'), context.obj({ OCGs: [layer], D: { OFF: [layer] } }));
+  const pages = [];
+
+  /** `scale` and `offset` describe the coordinate system that is in effect for the text. */
+  const addPage = (write, { scale = 1, offset = 0, damage = (data) => data } = {}) => {
+    const page = pdf.addPage([400, 500]);
+    page.node.set(PDFName.Resources, context.obj({ Font: { F1: font.ref }, Properties: { L1: layer } }));
+    const number = pages.length + 1;
+    const items = ['First', 'Second', 'Third'].map((name, n) => {
+      const text = `${name} line of page ${number}`;
+      const [x, y, size] = [60, 420 - n * 26, 14];
+      return {
+        text, x: x * scale + offset, y: y * scale + offset, size: size * scale, rotate: 0,
+        width: Math.round(font.widthOfTextAtSize(text, size) * scale * 1000) / 1000,
+        source: `BT /F1 ${size} Tf ${x} ${y} Td (${text}) Tj ET\n`,
+      };
+    });
+    const content = deflateSync(Buffer.from(write(items.map(({ source }) => source)), 'latin1'), { level: 9 });
+    const data = damage(content);
+    page.node.set(PDFName.Contents, context.register(PDFRawStream.of(context.obj({ Filter: 'FlateDecode', Length: data.length }), data)));
+    pages.push({
+      rotate: 0, mediaBox: [0, 0, 400, 500], cropBox: [0, 0, 400, 500],
+      items: items.map(({ source: _, ...item }) => item),
+    });
+  };
+
+  const halved = { scale: 0.5, offset: 30 };
+  const HALVE = '0.5 0 0 0.5 30 30 cm\n';
+  // Readers ignore the second Q. It must not undo the scaling once the content is enclosed.
+  addPage(([first, ...rest]) => `${HALVE}${first}q Q Q\n${rest.join('')}`, halved);
+  addPage((lines) => `${lines.join('')}/OC /L1 BDC q\n`);
+  const filler = Array.from({ length: 400 }, (_, n) => `0.${(n * 7919) % 1009} g`).join('\n');
+  addPage((lines) => `q ${HALVE}q ${lines.join('')}${filler}`, { ...halved, damage: (data) => data.subarray(0, data.length * 0.6) });
+  addPage((lines) => `${lines.join('')}BT /F1 14 Tf 60 200 Td [(cut off`);
+  addPage((lines) => `${lines.join('')}q 40 0 0 40 60 100 cm BI /W 40 /H 40 /BPC 8 /CS /G ID \x00\x7f`);
+  record('unfinished-content.pdf', await pdf.save({ useObjectStreams: false }), { pageCount: pages.length, pages });
+}
+
+/**
+ * Hebrew text as producers write it: the runs of the first line from left to right, those of
+ * the second from right to left and without spaces. No Hebrew font is included, so the
+ * letters look Latin, but the file declares which Hebrew letters they stand for.
+ */
+async function rightToLeft() {
+  const pdf = await newDocument('Right-to-left text');
+  const { context } = pdf;
+  const latin = await pdf.embedFont(StandardFonts.Courier);
+  const FIRST_CODE = 0x41;
+  const ALEF = 0x5d0;
+  const hex = (value, length) => value.toString(16).padStart(length, '0');
+  const mappings = Array.from({ length: 27 }, (_, n) => `<${hex(FIRST_CODE + n, 2)}> <${hex(ALEF + n, 4)}>`);
+  const toUnicode = context.register(context.flateStream([
+    '/CIDInit /ProcSet findresource begin 12 dict begin begincmap',
+    '/CMapName /Hebrew def /CMapType 2 def',
+    '1 begincodespacerange <00> <FF> endcodespacerange',
+    `${mappings.length} beginbfchar ${mappings.join(' ')} endbfchar`,
+    'endcmap end end',
+  ].join('\n')));
+  const hebrew = context.register(context.obj({
+    Type: 'Font', Subtype: 'Type1', BaseFont: 'Courier', FirstChar: 32, LastChar: 127, Widths: Array(96).fill(600), ToUnicode: toUnicode,
+  }));
+  const page = pdf.addPage([400, 300]);
+  page.node.set(PDFName.Resources, context.obj({ Font: { F1: latin.ref, H: hebrew } }));
+
+  const size = 14;
+  const advance = size * 0.6;
+  const isHebrew = (word) => /[\u05d0-\u05ea]/.test(word);
+  /** Places the parts of a line, given in reading order, leftwards from the right margin. */
+  const layOut = (parts, y) => {
+    let right = 340;
+    return parts.flatMap((part) => {
+      let x = right - part.length * advance;
+      right = x - advance;
+      // The words of a phrase in Latin letters follow each other from left to right.
+      return part.split(' ').map((text) => {
+        const item = { text, x: Math.round(x * 1000) / 1000, y, size, rotate: 0, width: Math.round(text.length * advance * 1000) / 1000 };
+        x += (text.length + 1) * advance;
+        return item;
+      });
+    });
+  };
+  const write = ({ text, x, y }) => {
+    const shown = isHebrew(text)
+      ? [...text].reverse().map((letter) => String.fromCharCode(letter.charCodeAt(0) - ALEF + FIRST_CODE)).join('')
+      : text;
+    return `BT /${isHebrew(text) ? 'H' : 'F1'} ${size} Tf ${x} ${y} Td (${shown}) Tj ET`;
+  };
+  const first = layOut(['המסמך', 'נבדק', 'בשנת', '2026', 'עם', 'PDF viewer', 'חדש'], 220);
+  const second = layOut(['שורה', 'שנייה', 'בעמוד'], 190);
+  page.node.set(PDFName.Contents, context.register(context.flateStream([...first.toSorted((a, b) => a.x - b.x), ...second].map(write).join('\n'))));
+  record('right-to-left.pdf', await pdf.save({ useObjectStreams: false }), {
+    pageCount: 1,
+    pages: [{ rotate: 0, mediaBox: [0, 0, 400, 300], cropBox: [0, 0, 400, 300], items: [...first, ...second] }],
+  });
+}
+
+/**
+ * One page with more lines than one highlight can have, and more text than its quote can. The
+ * manifest lists its first, 150th and last line.
+ */
+async function denseLines() {
+  const pdf = await newDocument('Dense lines');
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const page = pdf.addPage([612, 792]);
+  const items = Array.from({ length: 210 }, (_, n) =>
+    drawKnownText(page, font, `Row ${n + 1} of a very long list`, 60, 760 - n * 3.5, 3));
+  record('dense-lines.pdf', await pdf.save({ useObjectStreams: false }), {
+    pageCount: 1,
+    pages: [{ rotate: 0, mediaBox: [0, 0, 612, 792], cropBox: [0, 0, 612, 792], items: [items[0], items[149], items.at(-1)] }],
+  });
+}
+
+/**
+ * A valid file followed by a second version of its page, as an interrupted save leaves it. The
+ * file's own index still names the first version, but a program that reads the file from start
+ * to end takes the last one.
+ */
+async function staleRevision() {
+  const pdf = await newDocument('Stale revision');
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const page = pdf.addPage([612, 792]);
+  page.drawText('This is the version of the page that counts.', { x: 60, y: 700, size: 13, font });
+  const bytes = Buffer.from(await pdf.save({ useObjectStreams: false }));
+  const { objectNumber } = page.ref;
+  const leftover = `${objectNumber} 0 obj\n<< /Type /Page /Parent ${pdf.catalog.get(PDFName.of('Pages'))} /MediaBox [0 0 300 300] >>\nendobj\n`;
+  record('stale-revision.pdf', Buffer.concat([bytes, Buffer.from(leftover, 'latin1')]), { pageCount: 1 });
+}
+
 await textMixedSizes();
 await rotatedCropped();
 await imageOnly();
@@ -243,6 +381,10 @@ await pageCountDocument(250);
 await pageCountDocument(251);
 await activeContent();
 await signatureField();
+await unfinishedContent();
+await rightToLeft();
+await denseLines();
+await staleRevision();
 await encrypted();
 await broken();
 writeFileSync(join(here, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

@@ -24,6 +24,7 @@ test('E12 files that cannot be used are refused one by one and nothing is stored
     ['not-a-pdf.pdf', /not a readable PDF/i],
     ['empty.pdf', /not a readable PDF|empty/i],
     ['pages-251.pdf', /more than 250 pages/i],
+    ['stale-revision.pdf', /cannot be displayed or exported reliably/i],
   ];
   for (const [name, message] of cases) {
     await page.getByTestId('file-input').setInputFiles(fixturePath(name));

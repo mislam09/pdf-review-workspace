@@ -90,6 +90,25 @@ export class Viewer {
     return this.newMark(() => this.drag(fixture, onText(first, 0.004), onText(last, 0.996)));
   }
 
+  /** Highlights along a path, resting after the press as an unhurried person does. */
+  async highlightAfterPause(fixture: FixturePage, path: readonly Point[]): Promise<string> {
+    await this.chooseTool('Highlight text');
+    return this.newMark(() => this.dragAfterPause(fixture, path));
+  }
+
+  async dragAfterPause(fixture: FixturePage, path: readonly Point[]): Promise<void> {
+    const { mouse } = this.page;
+    for (const [index, point] of path.entries()) {
+      const { x, y } = await this.locate(fixture, point);
+      await mouse.move(x, y);
+      if (index > 0) continue;
+      await mouse.down();
+      // After a press of this length browsers may drag the text instead of selecting it.
+      await this.page.waitForTimeout(250);
+    }
+    await mouse.up();
+  }
+
   async drawArea(fixture: FixturePage, from: Point, to: Point, color: Color = 'Yellow'): Promise<string> {
     await this.chooseTool('Highlight area');
     await this.chooseColor(color);

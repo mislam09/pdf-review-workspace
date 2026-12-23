@@ -9,6 +9,7 @@ import {
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { LIMITS } from '../domain/model';
 import { PDF_ASSET_URLS, PDF_WORKER_URL } from './pdfjsAssets';
+import { inReadingOrder } from './textFlow';
 
 GlobalWorkerOptions.workerSrc = PDF_WORKER_URL;
 
@@ -22,7 +23,6 @@ export interface PdfHandle {
   getPage(pageIndex: number): Promise<PDFPageProxy>;
   /** Displayed size in points, with the page's own rotation applied. Pages can differ. */
   getPageSize(pageIndex: number): Promise<{ readonly width: number; readonly height: number }>;
-  /** The text layer and the search index both use this, so their item numbers agree. */
   getTextContent(pageIndex: number): Promise<PdfTextContent>;
   destroy(): Promise<void>;
 }
@@ -59,6 +59,12 @@ function startLoading(bytes: Uint8Array) {
   });
 }
 
+/** The text of a page. The text layer and the search index both use this, so their item numbers agree. */
+export async function readPageText(page: PDFPageProxy): Promise<PdfTextContent> {
+  const content = await page.getTextContent();
+  return { ...content, items: inReadingOrder(content.items.filter((item) => 'str' in item)) };
+}
+
 async function readInfo(pdf: PDFDocumentProxy): Promise<{ title: string | null; encrypted: boolean }> {
   const info = (await pdf.getMetadata()).info as { Title?: unknown; EncryptFilterName?: unknown };
   const title = typeof info.Title === 'string' ? info.Title.trim() : '';
@@ -83,7 +89,7 @@ export async function openPdf(bytes: Uint8Array): Promise<PdfHandle> {
         const { width, height } = (await getPage(pageIndex)).getViewport({ scale: 1 });
         return { width, height };
       },
-      getTextContent: async (pageIndex) => (await getPage(pageIndex)).getTextContent(),
+      getTextContent: async (pageIndex) => readPageText(await getPage(pageIndex)),
       destroy: () => task.destroy(),
     };
   } catch (error) {
@@ -131,7 +137,10 @@ export async function inspectPdf(
   if (!hasPdfHeader(bytes)) return problem('pdf_invalid');
 
   // Loaded on demand: pdf-lib is large and nothing else at start-up needs it.
-  const { openForExport, EncryptedOriginalError } = await import('../export/original');
+  const [{ openForExport, EncryptedOriginalError }, { hasReadableContents, matchesViewer }] = await Promise.all([
+    import('../export/original'),
+    import('../export/pageStructure'),
+  ]);
 
   const task = startLoading(bytes);
   try {
@@ -155,14 +164,16 @@ export async function inspectPdf(
     if (pdf.numPages > LIMITS.maxPages) return problem('pdf_too_many_pages');
 
     try {
-      for (let number = 1; number <= pdf.numPages; number++) {
+      const exportPages = (await openForExport(bytes)).getPages();
+      if (exportPages.length !== pdf.numPages) return problem('pdf_unsupported');
+      for (const [pageIndex, exportPage] of exportPages.entries()) {
         signal?.throwIfAborted();
-        const page = await pdf.getPage(number);
+        const page = await pdf.getPage(pageIndex + 1);
         const { width, height } = page.getViewport({ scale: 1 });
         if (!(width > 0 && height > 0)) return problem('pdf_unsupported');
-        if (number === 1) await renderTrial(pdf, page);
+        if (!matchesViewer(exportPage, page) || !hasReadableContents(exportPage)) return problem('pdf_unsupported');
+        if (pageIndex === 0) await renderTrial(pdf, page);
       }
-      if ((await openForExport(bytes)).getPageCount() !== pdf.numPages) return problem('pdf_unsupported');
     } catch (error) {
       signal?.throwIfAborted();
       if (error instanceof EncryptedOriginalError) return problem('pdf_encrypted');
