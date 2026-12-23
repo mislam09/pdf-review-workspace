@@ -17,6 +17,17 @@ vi.mock('../../src/pdf/PdfPageView', () => import('./support/pageViewStandIn'));
 let local: Awaited<ReturnType<typeof importLocalDocument>>;
 const useToolOnPage = () => screen.findByRole('button', { name: 'Use the tool on the page' });
 const button = (name: string) => screen.getByRole('button', { name });
+/** Lets a test move the time of messages forward, together with the user who works in it. */
+function controlTime() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
+  onTestFinished(() => void vi.useRealTimers());
+  return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+}
+function letPass(ms: number): void {
+  // What was just drawn sets its timers first.
+  act(() => undefined);
+  act(() => void vi.advanceTimersByTime(ms));
+}
 const storedMarks = async () => (await local.store.readReview(local.documentId))?.marks ?? [];
 
 beforeEach(async () => {
@@ -123,18 +134,16 @@ describe('making marks', () => {
 
   it('takes the news about a saved mark away after a while, but not from under the keyboard', async () => {
     await showWorkspace(local);
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
-    onTestFinished(() => void vi.useRealTimers());
-    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    const user = controlTime();
     await user.click(tool('Highlight area'));
     await user.click(await useToolOnPage());
     await screen.findByText('Mark 1 saved on this device.');
 
     act(() => button('Close message').focus());
-    act(() => void vi.advanceTimersByTime(60_000));
+    letPass(60_000);
     expect(document.activeElement).toBe(button('Close message'));
     act(() => tool('Select').focus());
-    act(() => void vi.advanceTimersByTime(10_000));
+    letPass(10_000);
     expect(screen.queryByText('Mark 1 saved on this device.')).toBeNull();
   });
 
@@ -196,8 +205,7 @@ describe('comments', () => {
 
     await user.click(screen.getByText('Discussed'));
     await user.click(button('Delete mark'));
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('This also deletes 1 reply. It cannot be undone.')).toBeDefined();
+    const dialog = screen.getByRole('dialog', { description: 'This also deletes 1 reply. It cannot be undone.' });
     expect(await storedMarks()).toHaveLength(1);
     await user.click(within(dialog).getByRole('button', { name: 'Delete mark' }));
     await waitFor(async () => expect(await storedMarks()).toEqual([]));
@@ -345,6 +353,16 @@ describe('narrow screens', () => {
     expect(screen.getByLabelText('Comment')).toHaveProperty('value', 'About this area');
   });
 
+  it('offers a comment on a new area for as long as it takes', async () => {
+    await showWorkspace(local);
+    const user = controlTime();
+    await user.click(tool('Highlight area'));
+    await user.click(await useToolOnPage());
+    await screen.findByRole('button', { name: 'Add comment' });
+    letPass(60_000);
+    expect(screen.getByRole('button', { name: 'Add comment' })).toBeDefined();
+  });
+
   it('offers discarded text over the page while the comments are closed', async () => {
     const { user } = await showWorkspace(local);
     await user.click(tool('Add note'));
@@ -380,6 +398,19 @@ describe('states of the document', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Tool' })).toBeNull();
     await user.click(await screen.findByText('Frozen'));
     expect(screen.queryByRole('button', { name: 'Edit comment' })).toBeNull();
+  });
+
+  it('reads notices out once, with the open document', async () => {
+    let open = (): void => undefined;
+    opening.gate = new Promise((resolve) => (open = resolve));
+    onTestFinished(() => void (opening.gate = null));
+    const view = showWorkspace({ ...local, notices: <p role="status">Upload paused.</p> });
+    await screen.findByRole('heading', { level: 1, name: 'report' });
+    expect(screen.getByText('Opening the document')).toBeDefined();
+    expect(screen.queryByText('Upload paused.')).toBeNull();
+    open();
+    await view;
+    expect(screen.getByText('Upload paused.')).toBeDefined();
   });
 
   it('offers another attempt when the document cannot be opened', async () => {

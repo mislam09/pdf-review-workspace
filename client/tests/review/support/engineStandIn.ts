@@ -4,11 +4,12 @@ import type { PdfHandle } from '../../../src/pdf/engine';
 /** One string per page. */
 export const documentText = { pages: ['First page', 'Second page', 'Third page'] };
 
-/** Set to make the document fail to open. */
-export const opening: { error: Error | null } = { error: null };
+/** Set to make the document fail to open, or to make it wait. */
+export const opening: { error: Error | null; gate: Promise<void> | null } = { error: null, gate: null };
 
 export async function openPdf(): Promise<Partial<PdfHandle>> {
   if (opening.error) throw opening.error;
+  await opening.gate;
   return {
     pageCount: documentText.pages.length,
     title: null,
