@@ -46,6 +46,11 @@ export function TextForm({
     field?.setSelectionRange(field.value.length, field.value.length);
   }, [autoFocus]);
 
+  // The focus shows only the field. In a small drawer the buttons would stay below the edge.
+  useEffect(() => {
+    if (autoFocus || problem !== null) form.current?.scrollIntoView({ block: 'nearest' });
+  }, [autoFocus, problem]);
+
   const submit = async () => {
     if (isSaving) return;
     // With the focus on the field, a screen reader reads the problem, which describes it.
@@ -101,7 +106,7 @@ export function TextForm({
         }}
       />
       <div className={styles.actions}>
-        <Button type="submit" variant="primary" disabled={isSaving}>
+        <Button type="submit" variant="primary" busy={isSaving}>
           {submitLabel}
         </Button>
         <Button onClick={onCancel} disabled={isSaving}>

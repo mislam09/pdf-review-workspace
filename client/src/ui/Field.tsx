@@ -54,7 +54,7 @@ export function TextArea({
 function FieldNote({ id, hint, error }: { id: string; hint?: ReactNode; error?: string | null }) {
   if (error) {
     return (
-      <p id={id} className={styles.error}>
+      <p id={id} role="alert" className={styles.error}>
         {error}
       </p>
     );

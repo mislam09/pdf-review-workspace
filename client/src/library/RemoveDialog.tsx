@@ -44,12 +44,13 @@ export function RemoveDialog({ store, document, onClose, onRemoved }: RemoveDial
       title="Remove from this device"
       onClose={onClose}
       busy={isRemoving}
+      isQuestion
       footer={
         <>
           <Button onClick={onClose} disabled={isRemoving}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={() => void remove()} disabled={isRemoving}>
+          <Button variant="danger" onClick={() => void remove()} busy={isRemoving}>
             {unsynchronized > 0 ? 'Discard changes and remove' : 'Remove from this device'}
           </Button>
         </>

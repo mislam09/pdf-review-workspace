@@ -35,7 +35,7 @@ export function EmptyLibrary({ onOpenFile }: { readonly onOpenFile: (files: read
         is never changed.
       </p>
       <p>
-        <Button icon={BookOpen} onClick={() => void openQuickstart()} disabled={isLoading}>
+        <Button icon={BookOpen} onClick={() => void openQuickstart()} busy={isLoading}>
           Open the quickstart guide
         </Button>
       </p>
