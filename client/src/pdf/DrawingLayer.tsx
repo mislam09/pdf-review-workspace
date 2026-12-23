@@ -19,8 +19,12 @@ const ARROWS: Partial<Record<string, readonly [number, number]>> = {
 };
 
 const INSTRUCTIONS = {
-  area: 'Drag to mark an area. With the keyboard, move with the arrow keys and press Enter at two opposite corners.',
-  note: 'Click to place a note. With the keyboard, move with the arrow keys and press Enter.',
+  area:
+    'Drag to mark an area. With the keyboard, press Enter to start in the middle of the page, ' +
+    'move with the arrow keys and press Enter at two opposite corners.',
+  note:
+    'Click to place a note. With the keyboard, press Enter to start in the middle of the page, ' +
+    'move with the arrow keys and press Enter again.',
 };
 
 /** Positions are in user space, so that they stay in place when the zoom changes meanwhile. */

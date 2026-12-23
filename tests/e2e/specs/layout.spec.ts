@@ -109,6 +109,9 @@ test('E14 a mark can be made, discussed and removed with the keyboard alone', as
   // The layer went away with its page. Enter leads to the new one and does not place anything yet.
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('drawing-layer')).toBeFocused();
+  await expect(page.getByTestId('crosshair')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('crosshair')).toBeVisible();
   await expect(page.getByLabel('Comment', { exact: true })).toHaveCount(0);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');

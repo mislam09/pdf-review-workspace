@@ -7,7 +7,7 @@ import { ViewerMessage } from './ViewerMessage';
 interface Hint {
   readonly pointer: string;
   readonly touch: ReactNode;
-  /** How to do the same with the keyboard, after Enter has moved it from the tool to the page. */
+  /** The same with the keyboard. One Enter moves it from the tool to the page, the next shows the crosshair. */
   readonly keyboard: string | null;
 }
 
@@ -28,12 +28,12 @@ const HINTS: Record<Exclude<ReviewTool, 'select'>, Hint> = {
   area: {
     pointer: 'Drag across the page to mark an area.',
     touch: 'Drag across the page to mark an area.',
-    keyboard: 'Keyboard: Enter, arrow keys to move, Enter at two opposite corners.',
+    keyboard: 'Keyboard: Enter until a crosshair appears, arrow keys to move it, Enter at two opposite corners.',
   },
   note: {
     pointer: 'Click where the note belongs.',
     touch: 'Tap where the note belongs.',
-    keyboard: 'Keyboard: Enter, arrow keys to move, Enter to place it.',
+    keyboard: 'Keyboard: Enter until a crosshair appears, arrow keys to move it, Enter to place the note.',
   },
 };
 
