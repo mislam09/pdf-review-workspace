@@ -207,8 +207,9 @@
 }
 
 .crosshair {
-  /* Shows some of the page beyond the crosshair when the view follows it. */
-  scroll-margin: min(40px, 10vh);
+  /* Shows some of the page beyond the crosshair when the view follows it. Below, the hint of the tool
+     covers part of the view. */
+  scroll-margin: min(40px, 10vh) 40px min(110px, 20vh);
   fill: none;
   stroke: #1b2126;
   stroke-width: 2;

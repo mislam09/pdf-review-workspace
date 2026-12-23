@@ -145,15 +145,17 @@ for (const { name, width, height, zoomIn = 0, fontSize = 16 } of [
   { name: 'a small window with text of twice the size', width: 640, height: 400, fontSize: 32 },
   { name: 'a tiny window with large text', width: 320, height: 256, fontSize: 24 },
 ]) {
-  test(`E14 the keyboard crosshair is always in sight in ${name}`, async ({ playwright, baseURL }) => {
+  test(`E14 the keyboard crosshair is in sight wherever it goes in ${name}`, async ({ playwright, baseURL }) => {
     const browser = await playwright.chromium.launch({ args: [`--blink-settings=defaultFontSize=${fontSize}`] });
     const page = await browser.newPage({ baseURL, viewport: { width, height } });
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(error.message));
     await page.goto('/');
     await openPdf(page, SHARED_FILE);
     for (let steps = 0; steps < zoomIn; steps += 1) await page.getByRole('button', { name: 'Zoom in' }).click();
     const crosshair = page.getByTestId('crosshair');
     const hint = page.getByText('Keyboard: Enter until').locator('xpath=ancestor::div[1]');
-    /** This share of the crosshair is in view, and no hint can be seen over it. */
+    /** This share of the crosshair is in view, and shows through a hint that covers it. */
     const expectInSight = async (ratio: number) => {
       await expect(crosshair).toBeInViewport({ ratio });
       await expect.poll(async () => {
@@ -167,8 +169,9 @@ for (const { name, width, height, zoomIn = 0, fontSize = 16 } of [
           }
           return least;
         });
-        // It steps aside only as long as it has to.
-        return isApart === (opacity === 1) ? 'in sight' : `apart ${isApart}, opacity ${opacity}`;
+        // The hint fades only as long as it has to, and never vanishes, because messages can have buttons.
+        const isRight = isApart ? opacity === 1 : opacity > 0 && opacity < 0.5;
+        return isRight ? 'in sight' : `apart ${isApart}, opacity ${opacity}`;
       }).toBe('in sight');
     };
 
@@ -195,11 +198,58 @@ for (const { name, width, height, zoomIn = 0, fontSize = 16 } of [
       // In a corner of the page, three quarters of it lie outside.
       await expectInSight(0.2);
     }
+    // Neither a changed window nor the many steps of a held key after a pause get it out of step.
+    await page.setViewportSize({ width, height: height + 90 });
+    await expectInSight(0.2);
+    await page.getByTestId('drawing-layer').evaluate((layer) => {
+      for (let step = 0; step < 200; step += 1) {
+        layer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true, repeat: true }));
+      }
+    });
+    await expectInSight(0.2);
+    expect(problems).toEqual([]);
     await page.keyboard.press('Enter');
     await expect(page.getByLabel('Comment', { exact: true })).toBeFocused();
     await browser.close();
   });
 }
+
+test('E14 a tap never presses a button that cannot be seen', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 800, height: 600 }, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto('/');
+  await openPdf(page, SHARED_FILE);
+  await page.getByRole('radio', { name: 'Add note' }).focus();
+  await page.keyboard.press('Space');
+  for (let presses = 0; presses < 3; presses += 1) await page.keyboard.press('Enter');
+  await page.keyboard.type('Not saved yet');
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Unsaved text was discarded.')).toBeVisible();
+  await page.getByRole('radio', { name: 'Highlight area' }).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  const [close, message] = [page.getByRole('button', { name: 'Close message' }), page.getByText('Unsaved text was discarded.')];
+  for (let step = 0; step < 90; step += 1) await page.keyboard.press('ArrowDown');
+  const isCovered = await page.getByTestId('crosshair').evaluate((cross) => cross.getBoundingClientRect().bottom > innerHeight - 160);
+  expect(isCovered).toBe(true);
+  const least = await message.evaluate((element) => {
+    let opacity = 1;
+    for (let around: Element | null = element; around; around = around.parentElement) {
+      opacity = Math.min(opacity, Number(getComputedStyle(around).opacity));
+    }
+    return opacity;
+  });
+  expect(least).toBeGreaterThan(0.2);
+  // What looks like a button is one, and what looks like the page is the page.
+  const box = await close.boundingBox();
+  if (!box) throw new Error('The button is expected');
+  await page.touchscreen.tap(box.x - 40, box.y - 40);
+  await expect(message).toBeVisible();
+  await page.getByRole('button', { name: 'Restore text' }).tap();
+  await expect(page.getByLabel('Comment', { exact: true })).toHaveValue('Not saved yet');
+  await context.close();
+});
 
 test('E14 the pointer marks the right spot while the keyboard crosshair is shown', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 650 });

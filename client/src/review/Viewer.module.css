@@ -28,13 +28,9 @@
   box-shadow: var(--shadow-page);
 }
 
-/* Made transparent rather than hidden, so that screen readers do not announce the message again. */
-.message[data-aside='true'] {
-  opacity: 0;
-}
-
-.message[data-aside='true'] button {
-  pointer-events: none;
+/* The crosshair shows through. The message can still be seen, because its buttons still work. */
+.message[data-covers-crosshair='true'] {
+  opacity: 0.3;
 }
 
 @media (max-width: 899px) {

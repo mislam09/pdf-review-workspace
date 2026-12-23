@@ -67,12 +67,10 @@ export function DrawingLayer({
   // Nobody should have to place a mark at a spot they do not see.
   const reportCrosshair = useEffectEvent((crosshair: Element | null) => onCrosshairMove?.(crosshair));
   useEffect(() => {
-    const crosshair = crosshairPath.current;
-    if (!crosshair) return;
-    crosshair.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    reportCrosshair(crosshair);
-    return () => reportCrosshair(null);
+    crosshairPath.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    reportCrosshair(crosshairPath.current);
   }, [crosshairAt, viewport]);
+  useEffect(() => () => reportCrosshair(null), []);
 
   useEffect(() => {
     if (!isDragging) return;

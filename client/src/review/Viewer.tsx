@@ -4,7 +4,6 @@ import {
   useImperativeHandle,
   useLayoutEffect,
   useRef,
-  useState,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -42,13 +41,20 @@ export function Viewer({ zoom, pageRef, viewRef, onTurnPage, message, ref, ...pa
   const isTouch = useRef(false);
   const crosshair = useRef<Element | null>(null);
   const messageLayer = useRef<HTMLDivElement>(null);
-  const [isMessageAside, setMessageAside] = useState(false);
 
-  /** The message steps aside while it would cover the crosshair. Moving the page instead would misplace marks. */
-  const uncoverCrosshair = () => {
-    const box = messageLayer.current?.querySelector('[data-tone]');
-    setMessageAside(crosshair.current !== null && box != null && isOverlapping(crosshair.current, box));
-  };
+  /**
+   * Makes the message see-through while it covers the crosshair. Moving the page instead would misplace
+   * marks. This is no state, because it would render the view again for each step of a held arrow key.
+   */
+  const uncoverCrosshair = useCallback(() => {
+    const layer = messageLayer.current;
+    const box = layer?.querySelector('[data-tone]');
+    if (!layer) return;
+    layer.dataset.coversCrosshair = String(crosshair.current !== null && box != null && isOverlapping(crosshair.current, box));
+  }, []);
+
+  // Another message can have another size.
+  useLayoutEffect(uncoverCrosshair, [message, uncoverCrosshair]);
 
   const drawingLayer = () => scroller.current?.querySelector<HTMLElement>('[role="application"]');
   useImperativeHandle(ref, () => ({
@@ -60,12 +66,15 @@ export function Viewer({ zoom, pageRef, viewRef, onTurnPage, message, ref, ...pa
     (element: HTMLDivElement) => {
       scroller.current = element;
       const stopMeasuring = viewRef(element);
+      const observer = new ResizeObserver(uncoverCrosshair);
+      observer.observe(element);
       return () => {
         scroller.current = null;
+        observer.disconnect();
         stopMeasuring();
       };
     },
-    [viewRef],
+    [viewRef, uncoverCrosshair],
   );
 
   const rememberProgress = () => {
@@ -142,7 +151,7 @@ export function Viewer({ zoom, pageRef, viewRef, onTurnPage, message, ref, ...pa
           )}
         </div>
       </div>
-      <div ref={messageLayer} className={styles.message} data-aside={isMessageAside}>
+      <div ref={messageLayer} className={styles.message}>
         {message}
       </div>
     </main>
